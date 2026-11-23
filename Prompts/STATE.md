@@ -32,7 +32,7 @@ S01-T04 (research) runs in subagent:research → docs/RESEARCH.md. Main does S01
 | S01-T01 | Repo skeleton, .gitignore, empty sln (4 projects) | .gitignore, Quarantine.sln, src/* | - | main | DONE | `dotnet build` ok |
 | S01-T02 | Tooling: 7-Zip, DOSBox Staging, fetch_tools.ps1, SETUP.md | tools/fetch_tools.ps1, docs/SETUP.md | - | main | DONE | script idempotent, tools found |
 | S01-T03 | Clone reference repos, record licenses, THIRD_PARTY_NOTICES | reference/, THIRD_PARTY_NOTICES.md | - | main | DONE | both cloned, licenses recorded |
-| S01-T04 | Research notes (Seabrook docs, moddingwiki, Bourassa, newer sources) | docs/RESEARCH.md | T03 | subagent:research | IN_PROGRESS | every source has a URL |
+| S01-T04 | Research notes (Seabrook docs, moddingwiki, Bourassa, newer sources) | docs/RESEARCH.md | T03 | subagent:research | DONE | every source has a URL |
 | S01-T05 | Canonical data: extract ISO, inspect + apply patch, merge, setx env var | C:\Games\Quarantine*, docs/DATA_SOURCES.md | - | main | IN_PROGRESS | DATA_SOURCES.md covers 3 sources |
 | S01-T06 | tools/run_original.bat (DOSBox, CD mount) | tools/run_original.bat | T02,T05 | main | TODO | launches patched CD game |
 | S01-T07 | Cli `inventory` command -> docs/DATA_INVENTORY.md | src/Quarantine.Cli | T05 | main | TODO | counts compared vs Seabrook |
@@ -40,7 +40,6 @@ S01-T04 (research) runs in subagent:research → docs/RESEARCH.md. Main does S01
 | S01-T09 | docs/ARCHITECTURE.md | docs/ARCHITECTURE.md | - | main | TODO | pipeline + plan 02-10 |
 
 ## Lanes / active workers
-- subagent:research: S01-T04 (docs/RESEARCH.md only)
 - main: S01-T05
 
 ## Log
@@ -48,3 +47,4 @@ S01-T04 (research) runs in subagent:research → docs/RESEARCH.md. Main does S01
 - 2026-11-23 17:30 main: S01-T01 done. SDK 10 builds net8.0; .NET 8 SDK install skipped (8.0 runtimes present)
 - 2026-11-23 17:21 main: S01-T02 done (7-Zip, DOSBox Staging installed; fetch_tools.ps1). Accidental gamefiles/ commit undone with user OK; gamefiles/ ignored. Data copied to C:\Games\Quarantine_src
 - 2026-11-23 17:23 main: S01-T03 done. Seabrook repo is MIT (not Apache-2.0); quarantine-decode is GPL-3.0 → read-only, no code copied
+- 2026-11-23 17:47 subagent:research: S01-T04 done (docs/RESEARCH.md). Our CD SKIPIT.EXE SHA-256 = Seabrook's 27039b62… (same build)
