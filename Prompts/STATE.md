@@ -1,5 +1,5 @@
 # Quarantine Port — Run State
-STATUS: RUNNING            <!-- RUNNING | NEEDS_USER | DONE -->
+STATUS: NEEDS_USER         <!-- RUNNING | NEEDS_USER | DONE -->
 Current step: 01
 Updated: 2026-11-23 17:15
 
@@ -7,6 +7,9 @@ Updated: 2026-11-23 17:15
 S01-T04 (research) runs in subagent:research → docs/RESEARCH.md. Main does S01-T05: originals are in C:\Games\Quarantine_src (dos/ = 15 MB DOS version, iso/ = Quarantine.nrg + pre-extracted Files/, patch/ = DOS4GW.EXE + SETUP.EXE). Extract .nrg to C:\Games\Quarantine_work\cd, compare with Files/, read INSTALL/SETUP, apply patch, build C:\Games\Quarantine, setx QUARANTINE_DOS_DIR, write docs/DATA_SOURCES.md.
 
 ## Open question
+Run the CD installer by hand (scripted keystrokes failed 5 times: its y/n prompts read the BIOS keyboard, AUTOTYPE can't type ':').
+Run `tools\install_original.bat` and answer: any key, `C:\Q` Enter, `y`, `2` (complete install), `y`, `n`. Then write "installed" under User input.
+After that, main: check C:\Games\Quarantine_work\install\Q has ~550 files + CD.DAT/CDTYPE.DAT/NORMAL.DAT/Q.BAT, copy the patch's DOS4GW.EXE + SETUP.EXE over it (record hashes), build C:\Games\Quarantine, setx QUARANTINE_DOS_DIR.
 
 ## User input
 
@@ -48,3 +51,4 @@ S01-T04 (research) runs in subagent:research → docs/RESEARCH.md. Main does S01
 - 2026-11-23 17:21 main: S01-T02 done (7-Zip, DOSBox Staging installed; fetch_tools.ps1). Accidental gamefiles/ commit undone with user OK; gamefiles/ ignored. Data copied to C:\Games\Quarantine_src
 - 2026-11-23 17:23 main: S01-T03 done. Seabrook repo is MIT (not Apache-2.0); quarantine-decode is GPL-3.0 → read-only, no code copied
 - 2026-11-23 17:47 subagent:research: S01-T04 done (docs/RESEARCH.md). Our CD SKIPIT.EXE SHA-256 = Seabrook's 27039b62… (same build)
+- 2026-11-23 17:48 main: S01-T05 partial. NRG = mixed-mode (data + 11 audio tracks), split to cue/bin in Quarantine_work\cdimage. Scripted install failed; NEEDS_USER to run tools\install_original.bat
