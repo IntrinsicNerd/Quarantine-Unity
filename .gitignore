@@ -2,3 +2,50 @@
 Prompts/logs/
 # Prompt pack download
 QuarantinePrompts_*.zip
+
+# Third-party clones and binaries (fetch scripts in tools/ stay tracked)
+reference/
+tools/*/
+
+# Export output / imported game data (copyrighted, never commit)
+extracted/
+UnityProject/Assets/_Imported/
+UnityProject/Library/
+UnityProject/Temp/
+UnityProject/Logs/
+UnityProject/UserSettings/
+Temp/
+Logs/
+
+# Build output
+bin/
+obj/
+*.user
+.vs/
+
+# Original game file extensions (case-insensitive on Windows; listed both ways for git on other OSes)
+*.MAP
+*.map
+*.BLK
+*.blk
+*.BSP
+*.bsp
+*.SPR
+*.spr
+*.IMG
+*.img
+*.VOC
+*.voc
+*.FLI
+*.fli
+*.ENC
+*.enc
+*.OBJ
+*.obj
+*.EXE
+*.exe
+*.DAT
+*.dat
+
+# User-supplied game data dropped into the repo folder
+gamefiles/

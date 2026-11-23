@@ -4,7 +4,7 @@ Current step: 01
 Updated: 2026-11-23 17:15
 
 ## Next action
-Plan step 01: read Prompts/01_bootstrap_and_research.md, break it into sub-tasks on the Board, then start S01-T01.
+Do S01-T02: install 7-Zip + DOSBox Staging via winget, write tools/fetch_tools.ps1 and docs/SETUP.md.
 
 ## Open question
 
@@ -29,9 +29,19 @@ Plan step 01: read Prompts/01_bootstrap_and_research.md, break it into sub-tasks
 ## Board (current step)
 | ID | Task | Owns | Deps | Owner | Status | Acceptance |
 |----|------|------|------|-------|--------|------------|
+| S01-T01 | Repo skeleton, .gitignore, empty sln (4 projects) | .gitignore, Quarantine.sln, src/* | - | main | DONE | `dotnet build` ok |
+| S01-T02 | Tooling: 7-Zip, DOSBox Staging, fetch_tools.ps1, SETUP.md | tools/fetch_tools.ps1, docs/SETUP.md | - | main | TODO | script idempotent, tools found |
+| S01-T03 | Clone reference repos, record licenses, THIRD_PARTY_NOTICES | reference/, THIRD_PARTY_NOTICES.md | - | main | TODO | both cloned, licenses recorded |
+| S01-T04 | Research notes (Seabrook docs, moddingwiki, Bourassa, newer sources) | docs/RESEARCH.md | T03 | main | TODO | every source has a URL |
+| S01-T05 | Canonical data: extract ISO, inspect + apply patch, merge, setx env var | C:\Games\Quarantine*, docs/DATA_SOURCES.md | user data | main | BLOCKED (no data at C:\Games\Quarantine_src) | DATA_SOURCES.md covers 3 sources |
+| S01-T06 | tools/run_original.bat (DOSBox, CD mount) | tools/run_original.bat | T02,T05 | main | TODO | launches patched CD game |
+| S01-T07 | Cli `inventory` command -> docs/DATA_INVENTORY.md | src/Quarantine.Cli | T05 | main | TODO | counts compared vs Seabrook |
+| S01-T08 | docs/FORMATS.md with hex checks | docs/FORMATS.md | T04,T05 | main | TODO | every inventory type covered |
+| S01-T09 | docs/ARCHITECTURE.md | docs/ARCHITECTURE.md | - | main | TODO | pipeline + plan 02-10 |
 
 ## Lanes / active workers
 none
 
 ## Log
 - 2026-11-23 17:15 main: runner initialized (git init, STATE.md, session-start block in CLAUDE.md)
+- 2026-11-23 17:30 main: S01-T01 done. SDK 10 builds net8.0; .NET 8 SDK install skipped (8.0 runtimes present)
