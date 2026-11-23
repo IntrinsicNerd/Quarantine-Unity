@@ -4,7 +4,7 @@ Current step: 01
 Updated: 2026-11-23 17:15
 
 ## Next action
-Do S01-T02: install 7-Zip + DOSBox Staging via winget, write tools/fetch_tools.ps1 and docs/SETUP.md.
+Do S01-T03: clone mattseabrook/Quarantine and colinbourassa/quarantine-decode into reference/, record licenses in THIRD_PARTY_NOTICES.md. Data copied to C:GamesQuarantine_src (dos, iso=.nrg+Files/, patch=DOS4GW.EXE+SETUP.EXE). S01-T05 is unblocked.
 
 ## Open question
 
@@ -30,7 +30,7 @@ Do S01-T02: install 7-Zip + DOSBox Staging via winget, write tools/fetch_tools.p
 | ID | Task | Owns | Deps | Owner | Status | Acceptance |
 |----|------|------|------|-------|--------|------------|
 | S01-T01 | Repo skeleton, .gitignore, empty sln (4 projects) | .gitignore, Quarantine.sln, src/* | - | main | DONE | `dotnet build` ok |
-| S01-T02 | Tooling: 7-Zip, DOSBox Staging, fetch_tools.ps1, SETUP.md | tools/fetch_tools.ps1, docs/SETUP.md | - | main | TODO | script idempotent, tools found |
+| S01-T02 | Tooling: 7-Zip, DOSBox Staging, fetch_tools.ps1, SETUP.md | tools/fetch_tools.ps1, docs/SETUP.md | - | main | DONE | script idempotent, tools found |
 | S01-T03 | Clone reference repos, record licenses, THIRD_PARTY_NOTICES | reference/, THIRD_PARTY_NOTICES.md | - | main | TODO | both cloned, licenses recorded |
 | S01-T04 | Research notes (Seabrook docs, moddingwiki, Bourassa, newer sources) | docs/RESEARCH.md | T03 | main | TODO | every source has a URL |
 | S01-T05 | Canonical data: extract ISO, inspect + apply patch, merge, setx env var | C:\Games\Quarantine*, docs/DATA_SOURCES.md | user data | main | BLOCKED (no data at C:\Games\Quarantine_src) | DATA_SOURCES.md covers 3 sources |
@@ -45,3 +45,4 @@ none
 ## Log
 - 2026-11-23 17:15 main: runner initialized (git init, STATE.md, session-start block in CLAUDE.md)
 - 2026-11-23 17:30 main: S01-T01 done. SDK 10 builds net8.0; .NET 8 SDK install skipped (8.0 runtimes present)
+- 2026-11-23 17:21 main: S01-T02 done (7-Zip, DOSBox Staging installed; fetch_tools.ps1). Accidental gamefiles/ commit undone with user OK; gamefiles/ ignored. Data copied to C:\Games\Quarantine_src
