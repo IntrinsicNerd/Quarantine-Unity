@@ -1,0 +1,40 @@
+# Backlog: original bugs and quality-of-life toggles
+
+Source: Ross's Game Dungeon, "Quarantine" (video transcript, reviewed 2026-11-23). These are one reviewer's observations; **none is verified against the game or `SKIPIT.EXE` yet.**
+
+Scope: CLAUDE.md puts full gameplay (fares, missions, combat, shops) out of scope. The "In scope now" items fit the ambient-city plan; the rest only applies if a later prompt adds gameplay.
+
+## Bugs reported in the original
+| # | Bug | Where | Fix idea | Scope |
+|---|---|---|---|---|
+| B1 | Opening the map during the Parklands boss fight sends the boss's health off the meter and reports him 35 km away, outside the map. | PCITY boss mission | Keep the boss state independent of the map screen; clamp positions to map bounds. | Gameplay |
+| B2 | The radar/destination marker points at the wrong street, often behind a large building. | All fare/mission destinations | Snap destinations to the nearest drivable road cell (COLLDAT lane class). | Gameplay (helper could be reused for traffic) |
+| B3 | The widely copied final password "KEMO CITY IS A NICE PLACE TO VISIT" is wrong. The working code is "KEMO CITY A NICE PLACE TO VISIT". | Password screen | Not a game bug. If a level select is added, accept both spellings. | Gameplay |
+| B4 | A boss killed after the timer expires doesn't count. | Timed boss missions | A design choice; make it a toggle (G3). | Gameplay |
+| B5 | Bought armor seems to vanish almost instantly; he suspects the AI targets armored cabs more. Unproven. | Shops/damage | Check the damage code in SKIPIT.EXE before porting combat. | Gameplay |
+| B6 | Small, cluttered viewport; weapons cover the view; low-res mode. | HUD | **Done in step 07**: clean no-HUD mode and widescreen. | — |
+
+## In scope now (cab and ambient city)
+| ID | Toggle / feature | Why | Where |
+|---|---|---|---|
+| Q1 | **Collision bounce strength** (Original 25% … soft) | "Ricochet backwards… like an air hockey puck". Our cab reproduces the original 25% bounce. | `HovercabTuning` (step 07 follow-up) |
+| Q2 | **Hover drift** (Original / Arcade grip) | Heavy drift when braking or turning. **Our step 07 cab doesn't model drift**, so it is probably tighter than the original. A faithful port should add it as the Original default. | Step 07 follow-up |
+| Q3 | **Rear-view mirror / look back** | Constantly rear-ended with no way to see behind. | Camera, small |
+| Q4 | **Traffic aggression** (Original / Calm) | Rear-ending, ramming, mine-dropping. "Calm" likely suits an ambient city. | Step 08 |
+| Q5 | **Traffic density** | "Road rage simulator". | Step 08 (settings toggle exists) |
+| Q6 | **Pedestrian types**: hailing a cab, standing in the road, jaywalking, "psychos" (guns, molotovs), people jumping off buildings and walking over | The original's behaviours, as observed. | Step 09 |
+| Q7 | **Surveillance blimps** as ambient flyers (`BLIMSPR1/2.SPR`) | Part of the original's atmosphere. | Step 08 or 10 |
+| Q8 | **Your own music** alongside the 11 CD tracks | The installer itself suggested playing your own CDs. | Step 10 |
+
+## If gameplay is added later
+| ID | Toggle | Why |
+|---|---|---|
+| G1 | Damage taken ×0.25 / ×0.5 / ×1, plus invulnerable | The strongest armor is gone before you cross town. |
+| G2 | Armor strength multiplier; auto-repair or cheaper repairs | Constant trips to the repair bay. |
+| G3 | Mission timers off / ×1.5 / ×2; "late kill still counts" | Every job is timed; bosses must die before the clock runs out (B4). |
+| G4 | No "two more fares" penalty after a failure | He calls the core fare loop tedious. |
+| G5 | Mine/hazard density (mines, blimp drops, snipers) | Relentless hazards. |
+| G6 | Unlimited ammo; unlimited battery (no power-grid limit); nitro always available | Resource upkeep. |
+| G7 | Accurate radar (B2) | Wrong destination markers. |
+| G8 | Level select / both password spellings (B3) | |
+| G9 | No copy-protection prompt | Our port has none anyway. |

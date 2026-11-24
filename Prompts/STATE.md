@@ -20,9 +20,9 @@ Plan step 08 (Prompts/08_traffic.md). Inputs: COLLDAT lane class per block (5 di
 | 05 | 05_unity_project_setup.md | DONE | |
 | 06 | 06_unity_world_import.md | DONE | |
 | 07 | 07_camera_and_hovercab.md | DONE | |
-| 08 | 08_traffic.md | TODO | |
-| 09 | 09_pedestrians.md | TODO | |
-| 10 | 10_polish_and_build.md | TODO | CD has 11 Red Book music tracks (cue/bin in QUARANTINE_CD_DIR) |
+| 08 | 08_traffic.md | TODO | include docs/BACKLOG.md Q4 aggression, Q5 density, Q7 blimps |
+| 09 | 09_pedestrians.md | TODO | include docs/BACKLOG.md Q6 ped types |
+| 10 | 10_polish_and_build.md | TODO | BACKLOG Q8 own music; CD has 11 Red Book music tracks (cue/bin in QUARANTINE_CD_DIR) |
 | 10b | 10b_enhanced_visuals.md | TODO | |
 | 11 | 11_OPTIONAL_reverse_engineer_ai.md | SKIPPED (optional — user must opt in) | |
 
@@ -56,3 +56,4 @@ none
 - 2026-11-23 23:00 main: **Step 06 DONE**. Importer (texture arrays, chunks, billboards, colliders, Tile Inspector, debug tiles); 6 districts, 1,451 files, idempotent; Unity spawn render matches Explorer; benchmark 0.7-1.8 ms/frame at 1440p (RTX 4060)
 - 2026-11-23 23:15 main: step 07 planned. S07-T01 done (SupportZ moved into DistrictMesh, tested)
 - 2026-11-23 23:50 main: **Step 07 DONE**. Input System 1.14.0; fly cam; kinematic hovercab ported from driving.js (68 m/s, 1.25 m ride, box sweep); CAB.IMG cockpit overlay matches original; settings menu + PlayerPrefs; debug HUD. Drive test 0 failures in 3 districts (re-run by main)
+- 2026-11-24 00:10 main: docs/BACKLOG.md saved (bugs + QoL toggles from Ross's Game Dungeon review). Open follow-ups for step 07 cab: Q1 bounce slider, Q2 hover drift (not modelled), Q3 rear view. Added Quarantine > Play KCITY menu (PlayLauncher.cs)
