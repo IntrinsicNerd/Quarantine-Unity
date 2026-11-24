@@ -1,5 +1,27 @@
 # Progress
 
+## Step 02: format library + data-driven tests — DONE (2026-11-23), paused for the user before step 03
+**Done**
+- `Quarantine.Formats` (netstandard2.1, no dependencies) has a parser for every file type: MAP, BLK, BSP, SPR, IMG (with our own GIF LZW decoder), palette, all 43 DAT tables, ENC, VOC, FLI (header and frame walk), LZSS, ZZZ, KPG, GAM, plus `RawData` for the formats nobody has decoded (JUNK.SET, GAME.ENC, MISSIL*.IMG).
+- Every parser has `Read(Stream)` and `Load(path)`, throws a FormatException naming file and offset, and keeps unknown bytes.
+- `Textures.cs` holds the district table (index → stem, name, floor, sky, 16 banks) decoded from SKIPIT.EXE.
+- `GameData` gives case-insensitive discovery and cached typed accessors, with clear errors when the folder is wrong.
+
+**Verified** (`dotnet test` with data: 576 passed. Without data: 23 passed, 26 skipped, none failed.)
+- Every file of every type parses and is fully accounted for.
+- Cross-file checks:
+  - Every MAP block ID has a BLK slot, except SCITY ID 19.
+  - Every floor material resolves, and 27,381 of 27,388 wall materials resolve.
+  - Every SPR frame's pixel buffer is w×h.
+- The golden SPR test matches quarantine-decode's output exactly.
+
+**Not verified / known gaps** (details in FORMATS.md, Open questions)
+- 14 CITY placements reference OBJECTS.SPR images that don't exist, and 7 wall refs point at image 12 or 13 of 12-image banks.
+- 4 of the 6 shipped BSPs are stale. They aren't needed.
+- The pixel layout of 266 SPR banks (vehicles, peds, fonts) is unknown. Step 03 decides by eye.
+- The meanings of the BLK unknown bytes, the MAP marker bits, TRIGDAT, and the missing district-5 page of COLLDAT/TRIGDAT.
+- No format was skipped.
+
 ## Step 01: bootstrap, tooling, research — DONE (2026-11-23)
 **Done**
 - Repo skeleton, `.gitignore` (game extensions, `gamefiles/`, build output), and `Quarantine.sln` with 4 projects. `Formats` targets netstandard2.1.

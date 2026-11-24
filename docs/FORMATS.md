@@ -9,6 +9,28 @@ The spec later steps build on. Detail and citations for anything marked *Documen
 
 **Abbreviations.** SB = mattseabrook/Quarantine (MIT). QD = quarantine-decode (GPL, no code used). MW = ModdingWiki.
 
+**Step 02 (2026-11-23):** every format below has a parser in `src/Quarantine.Formats`. **Verified** now also means a `Quarantine.Formats.Tests` test parses every real file of that type and accounts for every byte (576 tests).
+
+## Districts and textures — **Verified** (decoded from SKIPIT.EXE, `Textures.cs`; test re-reads the EXE)
+| Index | Stem | In-game name | Floor atlas | Sky | Wall banks 0–14 | Bank 15 (placements) |
+|---|---|---|---|---|---|---|
+| 0 | CITY | Old Kemo | FLOOR.IMG | SKY.IMG | WALL1–15 | OBJECTS.SPR |
+| 1 | KCITY | Downtown Core | KFLOOR.IMG | KSKY.IMG | KWALL1–15 | KOBJECTS.SPR |
+| 2 | PCITY | The Parklands | PFLOOR.IMG | PSKY.IMG | PWALL1–6, then POBJECT1–9 as banks 6–14 | POBJECT9.SPR (placements use bank 6 + Placement.Bank) |
+| 3 | JCITY | The Projects | JFLOOR.IMG | JSKY.IMG | JWALL1–15 | JOBJECTS.SPR |
+| 4 | WCITY | The Wharf | WFLOOR.IMG | WSKY.IMG | WWALL1–15 | WOBJECTS.SPR |
+| 5 | SCITY | The Underground | SFLOOR.IMG | SKY.IMG (flat colour) | SWALL1–15 | SOBJECTS.SPR (no placements) |
+
+- Sources: EXE tables DS:66B0 (MAP), ADAC (BLK), ADC4 (BSP), 6680 (floor), 6698 (sky), C7DC (names), and 64E8 + 64·district (banks). The `%d` in TEXTURE/DATA/ANIM/OBJ/FLOOR`%d`.DAT is this index.
+- **Floor materials:** the image byte is the atlas tile (0–14). All 9,156 floor refs resolve.
+- **Wall materials:** 27,381 of 27,388 resolve. Seven point at image 12 or 13 of a 12-entry bank; the exact list is asserted in WorldTests.
+  - CITY slot 73 (bank 1, image 13)
+  - JCITY slot 32 (bank 1, image 13)
+  - JCITY slot 52 (bank 5, image 12)
+- **Placements:** 3,278 of 3,292 resolve. The 14 that don't are all in CITY (see open questions).
+- `KWALL.SPR` and `KWALL0.SPR` are never referenced by the EXE.
+- The EXE's MAP→BLK table DS:ABA8 is exactly id−1 for all 128 IDs.
+
 All integers are little-endian unless stated.
 
 ## Coordinates and units (Documented, SB; RESEARCH §3)
@@ -51,10 +73,10 @@ All integers are little-endian unless stated.
 - Rule: block ID N → BLK slot N−1. ID 0 = empty (Documented, SB).
 - **Verified for 5 districts:** every used ID has a non-empty slot N−1. In PCITY, 106 IDs map one-to-one onto 106 non-empty slots.
   - The direct reading (slot N) fails: CITY ID 100, PCITY 41/49/116 and JCITY 85/112 would land on empty slots.
-- **Exception: SCITY ID 19.** It's used by 4 cells, but SCITY has only slots 0–10 filled, so neither rule gives it a block. See open questions.
-- In the CD build, the EXE's 128-entry table (`DS:ABA8`) is authoritative. Step 04 will check this visually.
+- **Exception: SCITY ID 19.** It's used by 4 cells, but SCITY has only slots 0–10 filled. The EXE table is plain id−1, so those 4 cells really have no block (probably empty in-game). Step 04 will confirm visually.
 
-## BLK: block geometry library (6 files) — header and sizes **Verified**, records Documented
+## BLK: block geometry library (6 files) — **Verified** structure; field meanings Documented
+`Blk.cs` parses every record losslessly (raw bytes kept, unknowns named `Unknown0x..`). For every non-empty slot, floors + wall material counts (sectioned walls take one per repeat) fill exactly n2/16 pairs, which confirms the 4-variant material layout.
 | Offset | Type | Field |
 |---|---|---|
 | 0 | u16 | version = 1 |
@@ -70,11 +92,12 @@ All integers are little-endian unless stated.
   - Placement (12 bytes): x, y, z, bank, image, scale/64.
 - Wall flags come from `TEXTURE%d.DAT`.
 
-## BSP: precomputed split trees (6 files) — Documented
-- According to SB, the game *writes* this at load time from BLK, so it's build output.
-- It's a recursive stream with big-endian i32 planes (RESEARCH §6).
-- **Hex check:** all six start with a plausible stream (`00` splitter, big-endian height, then ±1 bytes). We didn't parse further.
-- A Unity depth buffer makes it unnecessary. Low priority.
+## BSP: precomputed split trees (6 files) — **Verified** structure; 4 of 6 files are stale
+- The game *writes* this at load time from BLK (SB), so the shipped files are build output.
+- Recursive stream: u8 splitter ordinal, big-endian i32 plane (item type 0 = wall: 4 ints; 2 = floor: 1 int), one ±1 side byte per remaining item, then the children.
+- **KCITY and SCITY** decode exactly against their BLKs.
+- **CITY, JCITY, PCITY and WCITY diverge** (CITY slot 55, JCITY 126, PCITY 114, WCITY 126). They contain side bytes the EXE's builder can't write, so they came from older BLKs. `Bsp.cs` reports the divergence point instead of throwing.
+- Not needed in Unity: the depth buffer replaces it, and the game rebuilds it anyway.
 
 ## SPR: image bank (366 files) — **Verified**
 | Offset | Type | Field |
@@ -84,21 +107,25 @@ All integers are little-endian unless stated.
 | 1 + 2N | bytes | the pixels of each entry, `w*h` palette indices each, back to back |
 - **Verified:** size = `1 + 2N + Σ w·h` for **all 366** files. There are no zero-size entries.
 - **Verified:** all 83 files of 49,177 bytes are wall banks of 12 × 64×64.
-- Pixel order (Documented, SB):
-  - Wall and object banks are row-major (linear).
-  - UI and font banks are 4-plane VGA, with `w/4` bytes per row per plane.
-  - Which files are which isn't fully listed. Step 02 decides by eye.
+- **Golden check:** our WALL1.SPR decode (with the FLOOR.IMG palette) is RGB-identical to quarantine-decode's `spr2ppm` output. `tools/make_golden.ps1` builds and runs it locally, and only the SHA-256 is stored.
+- Pixel order (`SprFile.KnownLayout`):
+  - **Linear:** wall banks, *OBJECTS, CITYOBJ, BLAMMOG, CITYGUN, ETRACERS, FONT (from SB's code).
+  - **Planar** (4 VGA planes, `w/4` bytes per row): COPYFONT, SAVEFONT, ASKFONT, OPTIONC, WAYP2, MAPICONS, WHEELSPR.
+  - **Unknown:** the other 266, including BODA* (vehicles) and PED* (pedestrians). Step 03's Explorer decides by eye.
 - **New: `GUN1.NEW` (179 bytes) is an SPR-format file.** It's 1 entry of 11×16, and `1+2+176 = 179`. (Verified)
 
 ## IMG: full-screen picture (48 files) — **Verified**
 - 43 files: GIF87a with the signature replaced by `IMAGEX`.
   - Width and height at 0x06/0x08 are 320×200 in all 43.
   - Flags at 0x0A & 0x87 = 0x87 in all 43, i.e. a global 256-colour table at 0x0D.
-  - Then come standard GIF blocks and LZW (Documented, MW and SB).
+  - Then come standard GIF blocks and LZW. Our own decoder in `Img.cs` reads them.
+  - **Verified:** all 43 are identical in structure: one 320×200 image at 0,0, no extensions, no local table, not interlaced, LZW min code size 8, and every stream ends with the end code, with nothing after the trailer.
 - 5 files, `MISSIL0-4.IMG`, are **text**, not images. They're colon/comma-separated integers, e.g. `:` `,60` `,41,41,24,24` `,500,10`. Their meaning is unknown.
 - Floor atlases (`*FLOOR.IMG`): 5×3 tiles of 64×64 (Documented).
 
-## DAT: small data and config files (43) — text formats **Verified** by hex view, meanings Documented
+## DAT: small data and config files (43) — **Verified** (all 43 parse and round-trip byte-exact), meanings Documented
+- The text files are strict CRLF ASCII. TEXTURE files carry a bit-legend trailer (the files disagree on how they number the bits). We follow 1 = transparent, 2 = double-sided, 4 = animated, 8 = non-solid, as SB does.
+- BAY: bytes +12..+35 are always zero, and +36 is an i32 from 1 to 19 (meaning unknown).
 | Files | Format (verified) | Meaning (Documented, RESEARCH §9) |
 |---|---|---|
 | `TEXTURE0-5` | 12 hex digits per line, CRLF | wall flags by bank/image: transparent, back-face, animated, non-solid |
@@ -106,7 +133,7 @@ All integers are little-endian unless stated.
 | `DATA0-5` | text, 88 bytes. Line 1: `:r:g:b  Depth Shade RGB` (fractions) | depth-shade colour |
 | `ANIM0-5` | `sNN:bank,image:...` | animated wall textures |
 | `OBJ0-5` | one line of digits, then `EOF` and comments | placement interaction class |
-| `COLLDAT`, `TRIGDAT` | `,`-prefixed decimal lists, CRLF | per-block lane/collision class; TRIGDAT unknown |
+| `COLLDAT`, `TRIGDAT` | `,`-prefixed decimal lists, CRLF. **640 values = 5 district pages of 128, not 6**: district 5 (SCITY) has no page | per-block lane/collision class; TRIGDAT unknown |
 | `BAY0-4` | binary 40-byte records (BAY0 first record: type 1, district 0, i32 x = 96,512, i32 y = 26,368) | garage/shop map positions |
 | `CONFIG` 1 byte (`05`), `INPUT` 2 bytes (`K\n`), `SOUND` 2 bytes | install settings | |
 | `CD`, `CDTYPE`, `NORMAL` | written by the installer: `D:\`, `01 00`, `C:\Q ` | CD drive, install type, install path |
@@ -118,21 +145,22 @@ All integers are little-endian unless stated.
 - `GAME.ENC`: binary, encoding unclear (XOR 0x55 is only 90% printable). Unknown.
 
 ## VOC: sound effects (38) — **Verified**
-- Every file starts with the `Creative Voice File` magic, the header u16 at 0x14 = 0x1A, and its first block is type 1 (8-bit PCM).
-- The rate comes from the time-constant byte (Documented).
+- Every file is exactly one type-1 block (codec 0, 8-bit unsigned mono) plus a terminator, with no trailing bytes. Header version 0x010A, data offset 0x1A.
+- Sample rates seen: 8,000, 10,989, 11,111 (most files) and 22,222 Hz.
 
 ## FLI: animations (3) — **Verified**
 - Standard Autodesk FLI: magic 0xAF11, 320×200×8, speed 5.
 - The size field equals the file size, and frame 0 has magic 0xF1FA.
 - Frames: TITLE 30, INTRO 258, END 201 (matches SB).
+- Each file has exactly one extra frame after the declared ones: the standard FLI loop-back ("ring") frame. That's SB's "uncovered bytes". With it counted, the frames account for every byte.
 - ffmpeg decodes this format.
 
 ## ZZZ: city map screens (4) — **Verified** palette
 - 768-byte 6-bit palette, then LZSS (Documented: 11-bit distance; RESEARCH §16).
-- Each file decodes to 320×200, and the four together form the 640×400 KEMO map (Documented).
+- **Verified:** each decodes to exactly 64,000 bytes (320×200), using all its input. The four together form the 640×400 KEMO map (Documented).
 
 ## KPG: garage animations (4) — **Verified** header
-- u16 1, u16 33, then u16-length-prefixed LZSS blocks (Documented). Not needed.
+- u16 1, u16 33, then exactly 32 u16-length-prefixed LZSS blocks per file. **Verified:** they account for the whole file. Not needed.
 
 ## GAM: save slots (5) — **Verified** empty form
 - An empty slot is 16 bytes: `0NO GAME SAVED\r\n`. The layout of an occupied slot depends on the EXE (Documented). Out of scope.
@@ -149,11 +177,17 @@ All integers are little-endian unless stated.
 - Duck TrueMotion 1, 320×184. Intro and outro videos. Out of scope.
 
 ## Open questions
-1. **SCITY block ID 19** is used by 4 cells, but SCITY has only BLK slots 0–10. Is it intentionally empty, or does the EXE's `DS:ABA8` table remap it? Check visually in step 04.
+0. **CITY placements overrun OBJECTS.SPR.** CITY.BLK placements use images 0–48, but OBJECTS.SPR has 23 entries, so 14 of 539 don't resolve: slots 0, 1, 3, 9, 10, 15, 16, 19, 21, 78, 79 and 80, images 23/26/43/48, all in cells the MAP uses.
+   - CITYOBJ.SPR has 14 entries (19 in the DOS release), so it doesn't explain them.
+   - `KOBJECTS.SPR` has exactly 49 entries. Maybe a coincidence, maybe the real bank.
+   - Settle visually in step 04 by comparing with the running game.
+0b. **Wall images 12/13 in 12-entry banks** (7 refs). TEXTURE%d.DAT uses 14 columns per bank, so the engine may allow 14 images per bank. What does the game draw there?
+1. **SCITY block ID 19** is used by 4 cells, but SCITY has only BLK slots 0–10, and the EXE table doesn't remap it. Probably empty cells; check visually in step 04.
 2. **MAP bits 10–15** take many values (up to 63) in five districts, not just mines 1–3. What are they? Possibly spawn points for pedestrians, traffic or fares. This matters for steps 08–09.
 3. MAP bit 7 is never set on disk. Confirm it's runtime-only.
 4. The undocumented ¾ of the BLK material-pair bytes, and other unknown record bytes (RESEARCH §21.3).
-5. Which SPR banks are planar (UI/fonts) and which are linear. Step 02 will check by rendering.
+5. The layout of 266 SPR banks (BODA, PED, fonts, icons) isn't known. The Explorer will show both decodes so it can be decided by eye.
+5b. COLLDAT/TRIGDAT have no page for district 5 (SCITY). Does the game read past the end, or does SCITY have no lanes?
 6. `MISSIL*.IMG` text fields, `JUNK.SET`, `GAME.ENC`, `TRIGDAT.DAT`, and the `FLOOR%d.DAT` values.
 7. The DOS (Dec 1994) release has a different `CITY.MAP` (one byte), `CITYGUN.SPR` and `CITYOBJ.SPR` (docs/DATA_SOURCES.md). We use the CD files.
 8. CLAUDE.md says Seabrook's repo is Apache-2.0, but its LICENSE says **MIT**.
