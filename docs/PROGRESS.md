@@ -1,5 +1,46 @@
 # Progress
 
+## Step 06: district importer + scenes — DONE (2026-11-23)
+**Done**
+- Menu **Quarantine ▸ Import ▸ All Districts** (and one item per district). Each import deletes and regenerates `Assets/_Imported/<STEM>`.
+  - It builds geometry with `DistrictMesh`. The scale is 16 engine units = 1 m (`QuarantineWorld.EngineUnitsPerMetre`, the only conversion).
+  - It uses 8×8-cell chunks and produces a district prefab and a scene.
+- Textures: two `Texture2DArray`s per district, point-filtered with mipmaps on (with an off option):
+  - 64×64 surfaces: floor tiles, wall banks and a magenta layer for missing textures.
+  - Billboard sprites, padded to equal layer sizes.
+- Shader `Quarantine/District`: hand-written URP unlit. It reads the layer index from a UV channel, alpha-clips at 0.5, shades faces as the Explorer does, and turns billboards to face the camera in the vertex shader. Fog is a global keyword, off by default.
+- Colliders:
+  - Per chunk, a MeshCollider covering floors and solid walls.
+  - Street props with contact class 4–8 get BoxColliders; trees (class 9) get triggers.
+- Debug:
+  - An "uncombined tiles" import mode, with each tile as its own object carrying `TileInfo`.
+  - `ChunkInfo` maps each triangle back to its source.
+  - **Quarantine ▸ Tile Inspector**: click a surface to see its tile and texture; toggles show chunk boundaries and colliders.
+- Batch commands: `ImportAllBatch`, `RenderSpawnBatch`, `BenchmarkBatch`.
+- Far clip 8,400 m. MSAA 4×, no TAA, no bloom.
+- **Deviation:** the district scenes and prefabs are in `Assets/_Imported/Scenes/` (gitignored), not `Assets/Quarantine/Scenes/`, because they're built from game data (CLAUDE.md rule 1). Re-run the import to recreate them.
+- **No `KEMO_All` scene:** no global layout is known, so the districts are separate spaces.
+
+**Verified**
+- Re-importing gives the same 1,451 files, with 0 errors and no shader errors.
+- Unity's spawn render matches the Explorer render the user confirmed in step 04.
+- Benchmark (RTX 4060, 2560×1440, MSAA 4×, GPU-synced, 3 views per district):
+  - Every view takes **0.7–1.8 ms per frame**, at 0–337 draws and up to 292k triangles.
+  - The worst case is the WCITY oblique view: 1.79 ms, 238 draws, 196k triangles.
+  - Memory per district: textures 8–30 MB, meshes 2–69 MB (readable CPU copies included).
+
+**Not verified**
+- Nobody has used the interactive editor yet: the Tile Inspector's clicking and preview, the menus and the progress bar.
+- There's no Play-mode fly camera; that's step 07.
+- Placement colliders are rough boxes (sprite width × height × width), about 32k in PCITY.
+
+**Known gaps:**
+- Roofs are open.
+- No distance darkening or sky panorama.
+- Animated textures show their base frame only.
+- Mipmaps may thin out alpha-clipped sprites in the distance.
+- `SupportZ` (ground height at a point) is duplicated in the Explorer and the importer. It should move to `DistrictLayout` when step 07 needs it for the cab.
+
 ## Step 05: Unity project + Formats DLL integration — DONE (2026-11-23)
 **Done**
 - `UnityProject/` on Unity 6000.0.45f1 with URP 17.0.4: folders `Assets/Quarantine/{Runtime,Editor,Plugins,Scenes,Settings}`, asmdefs `Quarantine.Runtime` and `Quarantine.Editor` (editor-only), and `Assets/_Imported/` (gitignored).

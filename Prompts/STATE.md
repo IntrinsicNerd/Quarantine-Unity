@@ -4,7 +4,7 @@ Current step: 03
 Updated: 2026-11-23 18:45
 
 ## Next action
-subagent:importer is doing S06-T01. When it reports: run Import All in batch mode twice (idempotent), check 0 errors, view its spawn render PNG next to docs/screenshots/compare/ours_spawn.png, read the benchmark numbers, check git status (nothing from _Imported), then S06-T02 docs + commit "Step 06: district importer + scenes".
+Plan step 07 (Prompts/07_camera_and_hovercab.md). First move SupportZ (ground height at a point; duplicated in Explorer WorldRenderer + Unity DistrictImporter) into Formats DistrictLayout/DistrictMesh with a test, since the cab needs it. Spawn: DistrictLayout.SpawnPoint in District_KCITY scene ("Spawn" object exists).
 
 ## Open question
 
@@ -18,7 +18,7 @@ subagent:importer is doing S06-T01. When it reports: run Import All in batch mod
 | 03 | 03_asset_explorer_gui.md | DONE | Tools menu = GUI for inventory/validate/nrg2cue; user to eyeball sprites |
 | 04 | 04_world_format_validation.md | DONE | check SCITY ID 19 + MAP marker bits visually |
 | 05 | 05_unity_project_setup.md | DONE | |
-| 06 | 06_unity_world_import.md | IN_PROGRESS | |
+| 06 | 06_unity_world_import.md | DONE | |
 | 07 | 07_camera_and_hovercab.md | TODO | |
 | 08 | 08_traffic.md | TODO | |
 | 09 | 09_pedestrians.md | TODO | |
@@ -29,11 +29,9 @@ subagent:importer is doing S06-T01. When it reports: run Import All in batch mod
 ## Board (current step)
 | ID | Task | Owns | Deps | Owner | Status | Acceptance |
 |----|------|------|------|-------|--------|------------|
-| S06-T01 | Importer: texture arrays, block meshes from DistrictMesh, 8x8 chunks by material, billboards, colliders, debug tile mode, district scenes/prefabs (in _Imported: derived from game data, rule 1), Tile Inspector, render settings, batch import + spawn render + benchmark | UnityProject/Assets/Quarantine/** | - | subagent:importer | IN_PROGRESS | one-click idempotent import; spawn render matches Explorer; benchmark logged |
-| S06-T02 | Verify, docs, commit | docs/* | T01 | main | TODO | acceptance |
 
 ## Lanes / active workers
-- subagent:importer S06-T01
+none
 
 ## Log
 - 2026-11-23 17:15 main: runner initialized (git init, STATE.md, session-start block in CLAUDE.md)
@@ -55,3 +53,4 @@ subagent:importer is doing S06-T01. When it reports: run Import All in batch mod
 - 2026-11-23 22:05 main: step 05 planned. Unity 6000.0.45f1 installed + licensed (batchmode probe ok). S05-T01 done: GameData.Parse/IsDataFormat (Exporter delegates)
 - 2026-11-23 22:30 main: **Step 05 DONE**. UnityProject (6000.0.45f1, URP 17.0.4), DLL sync, settings + Validate (550 files 0 fail inside Unity), smoke sprite correct, 0 compile errors
 - 2026-11-23 22:40 main: step 06 planned (single lane). Deviation: district scenes/prefabs go to Assets/_Imported/Scenes (gitignored) not Assets/Quarantine/Scenes, because they are derived from game data (CLAUDE.md rule 1 beats step prompt)
+- 2026-11-23 23:00 main: **Step 06 DONE**. Importer (texture arrays, chunks, billboards, colliders, Tile Inspector, debug tiles); 6 districts, 1,451 files, idempotent; Unity spawn render matches Explorer; benchmark 0.7-1.8 ms/frame at 1440p (RTX 4060)
