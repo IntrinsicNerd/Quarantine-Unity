@@ -1,0 +1,99 @@
+using System;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
+
+namespace Quarantine
+{
+    public enum HudMode { Original, Clean }
+    public enum LightingPreset { Original, Enhanced }
+
+    /// <summary>Player-facing settings. One JSON blob in PlayerPrefs under <c>prefix + "Settings"</c>; everything applies live.</summary>
+    [Serializable]
+    public sealed class GameSettings
+    {
+        public const string DefaultPrefix = "Quarantine.";
+        public const string MipBiasProperty = "_QuarantineMipBias";
+        public const string EnhancedKeyword = "QUARANTINE_ENHANCED";
+
+        // Display
+        public int width, height;               // 0 = keep the current resolution
+        public FullScreenMode fullScreenMode = FullScreenMode.FullScreenWindow;
+        public bool vSync = true;
+        public int frameCap;                    // 0 = unlimited
+        // Camera
+        [Tooltip("Horizontal FOV at 4:3 (Hor+ on wider screens). 64 = the DOS renderer (2·atan(160/256)).")]
+        public float fov = 64f;
+        public float drawDistance = 10000f;
+        public HudMode hud = HudMode.Original;
+        public bool hudStretch;                 // false = pillarbox the 4:3 dash
+        // Look
+        public bool fog;
+        public float fogDistance = 400f;
+        public bool mipmaps = true;
+        public float renderScale = 1f;
+        public LightingPreset lighting = LightingPreset.Original;
+        // World (stored only; wired up in steps 08–09)
+        public bool traffic = true, pedestrians = true;
+
+        [NonSerialized] public string prefix = DefaultPrefix;
+
+        public static GameSettings Load(string prefix = DefaultPrefix)
+        {
+            var s = new GameSettings();
+            string json = PlayerPrefs.GetString(prefix + "Settings", "");
+            if (json.Length > 0)
+            {
+                try { JsonUtility.FromJsonOverwrite(json, s); }
+                catch (Exception e) { Debug.LogWarning("Quarantine: settings reset, could not read them: " + e.Message); }
+            }
+            s.prefix = prefix;
+            return s;
+        }
+
+        public void Save()
+        {
+            PlayerPrefs.SetString(prefix + "Settings", JsonUtility.ToJson(this));
+            PlayerPrefs.Save();
+        }
+
+        static UniversalRenderPipelineAsset runtimeUrp;
+
+        /// <summary>Applies everything that isn't read per frame by <see cref="PlayerRig"/> (FOV, HUD).</summary>
+        public void Apply(Camera cam)
+        {
+            if (width > 0 && height > 0 && (Screen.width != width || Screen.height != height || Screen.fullScreenMode != fullScreenMode))
+                Screen.SetResolution(width, height, fullScreenMode);
+            else if (Screen.fullScreenMode != fullScreenMode) Screen.fullScreenMode = fullScreenMode;
+            QualitySettings.vSyncCount = vSync ? 1 : 0;
+            Application.targetFrameRate = frameCap > 0 ? frameCap : -1;
+
+            if (cam != null) cam.farClipPlane = Mathf.Max(10f, drawDistance);
+            foreach (var rs in UnityEngine.Object.FindObjectsByType<QuarantineRenderSettings>(FindObjectsSortMode.None))
+            {
+                rs.fog = fog;
+                rs.fogEnd = Mathf.Max(1f, fogDistance);
+                rs.fogStart = rs.fogEnd * 0.25f;
+                rs.Apply();
+            }
+            // The arrays carry baked mips; "off" pins sampling to level 0 with a large negative bias (District.shader).
+            Shader.SetGlobalFloat(MipBiasProperty, mipmaps ? 0f : -16f);
+            if (lighting == LightingPreset.Enhanced) Shader.EnableKeyword(EnhancedKeyword); else Shader.DisableKeyword(EnhancedKeyword);
+
+            // Render scale lives on the URP asset; change a runtime copy so the tracked asset never gets dirtied.
+            if (GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset urp)
+            {
+                if (urp != runtimeUrp)
+                {
+                    var original = QualitySettings.renderPipeline;
+                    runtimeUrp = UnityEngine.Object.Instantiate(urp);
+                    runtimeUrp.name = urp.name + " (runtime)";
+                    QualitySettings.renderPipeline = runtimeUrp;
+                    // Quality settings are a project asset in the editor: put the tracked URP asset back when play mode ends.
+                    Application.quitting += () => { QualitySettings.renderPipeline = original; runtimeUrp = null; };
+                }
+                runtimeUrp.renderScale = Mathf.Clamp(renderScale, 0.25f, 2f);
+            }
+        }
+    }
+}

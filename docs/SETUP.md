@@ -15,6 +15,10 @@ Run `tools\fetch_tools.ps1` once per machine. It installs everything below throu
 - `Quarantine.Formats.dll` gets into `UnityProject/Assets/Quarantine/Plugins/` automatically after every `dotnet build` of Formats, or by running `tools\sync_formats_to_unity.ps1` (Release). The DLL is gitignored; its `.meta` is tracked.
 - Data path inside Unity: **Quarantine ▸ Settings…** (stored in EditorPrefs and never committed; defaults to `QUARANTINE_DOS_DIR`). **Validate data** runs the same checks as `Quarantine.Cli validate`.
 - Smoke test: **Quarantine ▸ Debug ▸ Load Palette + One Sprite**.
+- Play: open `District_KCITY` and press Play.
+  - Driving: arrows/WASD, Z to hop.
+  - Toggles: F1 fly mode, F2 cab ↔ fly, H HUD, F3 debug HUD, Esc settings.
+  - Tune the cab live in `Assets/Quarantine/Settings/HovercabTuning.asset`.
 - Import the city: **Quarantine ▸ Import ▸ All Districts** (about 80 s). Then open a scene from `Assets/_Imported/Scenes/District_<STEM>.unity`, e.g. `District_KCITY` (Downtown Core, where a new game starts). These files are generated and gitignored, so re-import on a new machine. Import options are in `Assets/Quarantine/Settings/QuarantineImportSettings.asset`.
 - Batch mode: `Unity.exe -batchmode -quit -projectPath UnityProject -executeMethod Quarantine.Editor.DataValidator.RunBatch` (or `SmokeTest.RunBatch -smokeOut file.png`). Pass `-dataPath <dir>` if the env var isn't visible.
 - Not installed: the `com.unity.ide.visualstudio` package. Add it in Package Manager if Unity doesn't open scripts in Visual Studio 2022.

@@ -1,0 +1,162 @@
+using System.Linq;
+using System.Text;
+using Quarantine.Formats;
+using UnityEngine;
+using UnityEngine.UIElements;
+using NVec3 = System.Numerics.Vector3;
+
+namespace Quarantine
+{
+    /// <summary>UI Toolkit settings menu (Esc) and debug HUD (F3), built in code on the prefab's UIDocument.</summary>
+    [RequireComponent(typeof(UIDocument))]
+    public sealed class PlayerUI : MonoBehaviour
+    {
+        public PlayerRig rig;
+
+        VisualElement menu;
+        Label debug, hint;
+        DistrictRoot district;
+        float fpsTimer; int fpsFrames; float fps;
+
+        void Start() // not OnEnable: PlayerRig.Awake must have loaded the settings first
+        {
+            var root = GetComponent<UIDocument>().rootVisualElement;
+            root.Clear();
+            debug = new Label { name = "debug-hud" };
+            debug.style.position = Position.Absolute; debug.style.left = 8; debug.style.top = 8;
+            debug.style.color = Color.white; debug.style.backgroundColor = new Color(0, 0, 0, 0.6f);
+            debug.style.paddingLeft = debug.style.paddingRight = 6; debug.style.paddingTop = debug.style.paddingBottom = 4;
+            debug.style.fontSize = 13;
+            root.Add(debug);
+            hint = new Label("Esc settings · F1 fly · F2 cab↔fly · F3 debug · H HUD");
+            hint.style.position = Position.Absolute; hint.style.right = 8; hint.style.bottom = 6;
+            hint.style.color = new Color(1, 1, 1, 0.5f); hint.style.fontSize = 11;
+            root.Add(hint);
+            menu = BuildMenu();
+            root.Add(menu);
+            rig.Changed += Refresh;
+            Refresh();
+        }
+
+        void OnDestroy() { if (rig != null) rig.Changed -= Refresh; }
+
+        void Refresh()
+        {
+            if (menu == null) return;
+            menu.style.display = rig.MenuOpen ? DisplayStyle.Flex : DisplayStyle.None;
+            debug.style.display = rig.DebugHud ? DisplayStyle.Flex : DisplayStyle.None;
+        }
+
+        VisualElement BuildMenu()
+        {
+            var s = rig.Settings;
+            var panel = new ScrollView { name = "settings-menu" };
+            panel.style.position = Position.Absolute;
+            panel.style.left = new Length(50, LengthUnit.Percent); panel.style.top = new Length(50, LengthUnit.Percent);
+            panel.style.translate = new Translate(new Length(-50, LengthUnit.Percent), new Length(-50, LengthUnit.Percent));
+            panel.style.width = 520; panel.style.maxHeight = new Length(90, LengthUnit.Percent);
+            panel.style.backgroundColor = new Color(0.08f, 0.06f, 0.12f, 0.94f);
+            panel.style.paddingLeft = panel.style.paddingRight = panel.style.paddingTop = panel.style.paddingBottom = 12;
+            var title = new Label("Settings");
+            title.style.fontSize = 20; title.style.unityFontStyleAndWeight = FontStyle.Bold; title.style.color = Color.white;
+            panel.Add(title);
+
+            void Changed() { rig.ApplySettings(); s.Save(); }
+            void Section(string text) { var l = new Label(text); l.style.marginTop = 10; l.style.color = new Color(1f, 0.85f, 0.3f); panel.Add(l); }
+
+            Section("Display");
+            var res = Screen.resolutions.Select(r => $"{r.width}x{r.height}").Distinct().Reverse().ToList();
+            string cur = s.width > 0 ? $"{s.width}x{s.height}" : $"{Screen.width}x{Screen.height}";
+            if (!res.Contains(cur)) res.Insert(0, cur);
+            var resField = new DropdownField("Resolution", res, cur);
+            resField.RegisterValueChangedCallback(e => { var p = e.newValue.Split('x'); s.width = int.Parse(p[0]); s.height = int.Parse(p[1]); Changed(); });
+            panel.Add(resField);
+            panel.Add(Enum("Window mode", s.fullScreenMode, v => { s.fullScreenMode = v; Changed(); }));
+            panel.Add(Toggle("VSync", s.vSync, v => { s.vSync = v; Changed(); }));
+            panel.Add(SliderI("Frame cap (0 = off)", s.frameCap, 0, 240, v => { s.frameCap = v; Changed(); }));
+
+            Section("Camera");
+            panel.Add(Slider("FOV (horizontal at 4:3, clean HUD / fly)", s.fov, 40, 120, v => { s.fov = v; Changed(); }));
+            panel.Add(Slider("Draw distance (m)", s.drawDistance, 100, 20000, v => { s.drawDistance = v; Changed(); }));
+            panel.Add(Enum("HUD", s.hud, v => { s.hud = v; Changed(); }));
+            panel.Add(Toggle("Stretch dashboard to screen width", s.hudStretch, v => { s.hudStretch = v; Changed(); }));
+
+            Section("Graphics");
+            panel.Add(Toggle("Fog", s.fog, v => { s.fog = v; Changed(); }));
+            panel.Add(Slider("Fog distance (m)", s.fogDistance, 50, 5000, v => { s.fogDistance = v; Changed(); }));
+            panel.Add(Toggle("Mipmaps", s.mipmaps, v => { s.mipmaps = v; Changed(); }));
+            panel.Add(Slider("Render scale", s.renderScale, 0.25f, 2f, v => { s.renderScale = v; Changed(); }));
+            panel.Add(Enum("Lighting", s.lighting, v => { s.lighting = v; Changed(); }));
+
+            Section("World (used from steps 08–09)");
+            panel.Add(Toggle("Traffic", s.traffic, v => { s.traffic = v; Changed(); }));
+            panel.Add(Toggle("Pedestrians", s.pedestrians, v => { s.pedestrians = v; Changed(); }));
+
+            var close = new Button(() => { rig.MenuOpen = false; Refresh(); }) { text = "Resume (Esc)" };
+            close.style.marginTop = 12;
+            panel.Add(close);
+            return panel;
+        }
+
+        static Toggle Toggle(string label, bool value, System.Action<bool> set)
+        {
+            var t = new Toggle(label) { value = value };
+            t.RegisterValueChangedCallback(e => set(e.newValue));
+            return t;
+        }
+
+        static Slider Slider(string label, float value, float lo, float hi, System.Action<float> set)
+        {
+            var f = new Slider(label, lo, hi) { value = value, showInputField = true };
+            f.RegisterValueChangedCallback(e => set(e.newValue));
+            return f;
+        }
+
+        static SliderInt SliderI(string label, int value, int lo, int hi, System.Action<int> set)
+        {
+            var f = new SliderInt(label, lo, hi) { value = value, showInputField = true };
+            f.RegisterValueChangedCallback(e => set(e.newValue));
+            return f;
+        }
+
+        static EnumField Enum<T>(string label, T value, System.Action<T> set) where T : System.Enum
+        {
+            var f = new EnumField(label, value);
+            f.RegisterValueChangedCallback(e => set((T)e.newValue));
+            return f;
+        }
+
+        void Update()
+        {
+            fpsFrames++; fpsTimer += Time.unscaledDeltaTime;
+            if (fpsTimer >= 0.25f) { fps = fpsFrames / fpsTimer; fpsFrames = 0; fpsTimer = 0; }
+            if (rig.DebugHud) debug.text = DebugText();
+        }
+
+        public string DebugText()
+        {
+            if (district == null) district = FindAnyObjectByType<DistrictRoot>();
+            var p = rig.mode == PlayerRig.Mode.Cab ? rig.cab.position : rig.cam.transform.position;
+            var e = DistrictLayout.UnityToEngine(new NVec3(p.x, p.y, p.z) * QuarantineWorld.EngineUnitsPerMetre);
+            int cx = Mathf.FloorToInt(e.X / DistrictLayout.CellSize), cy = Mathf.FloorToInt(e.Y / DistrictLayout.CellSize);
+            var sb = new StringBuilder();
+            sb.AppendLine($"FPS {fps:0}   mode {rig.mode}   HUD {rig.Settings.hud}");
+            sb.AppendLine($"district {(district != null ? district.stem : "?")}   cell ({cx}, {cy})");
+            if (district != null && district.mapWords != null && cx >= 0 && cy >= 0 && cx < district.width && cy < district.height)
+            {
+                var c = new MapCell((ushort)district.Word(cx, cy));
+                int slot = BlkFile.SlotForBlockId(c.BlockId);
+                sb.AppendLine($"BlockId {c.BlockId}   word 0x{c.Raw:X4}   variant {c.Variant}   marker {c.Marker}{(c.Latch ? "   latch" : "")}");
+                sb.AppendLine($"BLK slot {slot}: floors {district.SlotCount(slot, 0)} walls {district.SlotCount(slot, 1)} mats {district.SlotCount(slot, 2)} placements {district.SlotCount(slot, 3)}");
+            }
+            else sb.AppendLine("outside the map");
+            sb.AppendLine($"unity ({p.x:0.00}, {p.y:0.00}, {p.z:0.00}) m");
+            sb.AppendLine($"engine ({e.X:0}, {e.Y:0}, {e.Z:0})");
+            if (rig.mode == PlayerRig.Mode.Cab)
+                sb.Append($"speed {rig.cab.speed:0.0} m/s ({rig.cab.speed * 3.6f:0} km/h)   steer {rig.cab.steering:0.00}   hover {rig.cab.position.y - rig.cab.SupportY + rig.cab.tuning.rideHeight:0.00} m{(rig.cab.Airborne ? "   airborne" : "")}");
+            else
+                sb.Append($"fly speed {rig.FlySpeed:0.#} m/s (scroll to change, Shift ×{rig.cab.tuning.flyFastMultiplier:0})");
+            return sb.ToString();
+        }
+    }
+}

@@ -3,6 +3,7 @@
     "rootNamespace": "Quarantine.Editor",
     "references": [
         "Quarantine.Runtime",
+        "Unity.InputSystem",
         "Unity.RenderPipelines.Core.Runtime",
         "Unity.RenderPipelines.Universal.Runtime"
     ],

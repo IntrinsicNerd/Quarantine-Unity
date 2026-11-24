@@ -28,6 +28,7 @@ Shader "Quarantine/District"
             #pragma require 2darray
             #pragma shader_feature_local _BILLBOARD
             #pragma multi_compile _ QUARANTINE_FOG
+            #pragma multi_compile _ QUARANTINE_ENHANCED
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
 
             TEXTURE2D_ARRAY(_MainArr);
@@ -40,6 +41,8 @@ Shader "Quarantine/District"
             // Set by QuarantineRenderSettings: rgb, and (start, end) view distance in metres.
             float4 _QuarantineFogColor;
             float4 _QuarantineFogParams;
+            // GameSettings: mipmaps off = -16 (always level 0; the arrays keep their baked mips).
+            float _QuarantineMipBias;
 
             struct Attributes
             {
@@ -81,13 +84,17 @@ Shader "Quarantine/District"
             {
                 // Layers are stored bottom-up (Unity rows), with a padded frame in the top-left of its layer.
                 float2 uv = float2(i.uv.x * i.scale.x, 1 - i.uv.y * i.scale.y);
-                half4 c = SAMPLE_TEXTURE2D_ARRAY(_MainArr, sampler_MainArr, uv, i.tex.x);
+                half4 c = SAMPLE_TEXTURE2D_ARRAY_BIAS(_MainArr, sampler_MainArr, uv, i.tex.x, _QuarantineMipBias);
                 if (i.tex.z > 0.5) clip(c.a - 0.5); // palette index 0 is see-through
                 half shade = i.tex.y;
             #ifndef UNITY_COLORSPACE_GAMMA
                 shade = SRGBToLinear(shade); // the Explorer multiplies in sRGB
             #endif
                 half3 rgb = c.rgb * shade;
+            #if QUARANTINE_ENHANCED
+                // Placeholder "Enhanced" look: cool ambient tint and a gentle distance falloff (the shader stays unlit).
+                rgb *= half3(0.92, 0.95, 1.1) * lerp(1.15, 0.6, saturate(i.viewDepth / 600.0));
+            #endif
             #if QUARANTINE_FOG
                 rgb = lerp(rgb, _QuarantineFogColor.rgb, saturate((i.viewDepth - _QuarantineFogParams.x) / max(1e-3, _QuarantineFogParams.y - _QuarantineFogParams.x)));
             #endif

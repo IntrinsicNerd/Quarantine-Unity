@@ -1,0 +1,58 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6d4a6256a90f12f48ac3bdc560c6869f, type: 3}
+  m_Name: HovercabTuning
+  m_EditorClassIdentifier: 
+  tickRate: 35
+  thrust:
+  - 6
+  - 8
+  - 12
+  - 16
+  - 14
+  - 14
+  - 12
+  - 12
+  - 10
+  - 10
+  - 8
+  - 8
+  - 6
+  - 4
+  - 4
+  - 4
+  - 2
+  - 0
+  thrustBand: 4
+  brake: 29.53
+  coast: 4.375
+  reverseMax: 12.5
+  steerRate: 2.04
+  centreRate: 3.13
+  yawDegPerMetre: 3.75
+  steerCurve: 1
+  rideHeight: 1.25
+  cornerStepLimit: 1.25
+  gravity: 64.6
+  hopSpeed: 17.5
+  hopAccel: 229.7
+  hopFallMax: 26.25
+  bounce: 0.25
+  headOnAngle: 45
+  slideYaw: 5
+  skin: 0.03
+  bodySize: {x: 1.875, y: 1.6875, z: 4.875}
+  bodyClearance: 0.5
+  flySpeed: 20
+  flyFastMultiplier: 5
+  mouseSensitivity: 0.1
+  gamepadLookSpeed: 120

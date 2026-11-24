@@ -1,5 +1,40 @@
 # Progress
 
+## Step 07: camera, hovercab, settings — DONE (2026-11-23)
+**Done**
+- Input System 1.14.0 (Input System only) with one actions asset covering keyboard/mouse and gamepad.
+- **Free-fly camera** (F1; F2 switches between cab and fly).
+- **Hovercab:** a kinematic controller on the original's fixed 35 Hz tick, with constants ported from Seabrook's `driving.js` (MIT, file:line in the code):
+  - Top speed 68 m/s, from the thrust table. Brake 29.5 m/s², reverse cap 12.5 m/s, turn radius about 15 m at full lock.
+  - Ride height 1.25 m (20 units). Z is a small hop, as in the original, not a boost.
+  - A box sweep stops it tunnelling through walls: 25% bounce on head-on hits, a slide on glancing ones.
+  - Tuning lives in `Settings/HovercabTuning.asset` and can be edited live.
+- **Cockpit overlay:** built from `CAB.IMG` at runtime. Palette index 0 is the windscreen. It can be pillarboxed or stretched, and H gives a clean no-HUD mode. In Original HUD mode the DOS projection is used (64° × 42.7°).
+- **Settings (Esc):** resolution/window, VSync, frame cap, FOV, fog and distance, draw distance, mipmaps (a runtime mip bias), render scale up to 2×, Original/Enhanced lighting, and traffic/pedestrian toggles (stored only). They apply live and persist in PlayerPrefs.
+- **Debug HUD (F3):** FPS, district, cell, BlockId, raw word/variant/marker, and position in Unity and engine units.
+- A `Player` prefab is placed by the importer at each district's Spawn:
+  - KCITY uses the real new-game spawn.
+  - Other districts use the open street cell nearest the centre.
+
+**Verified (batch)**
+- Drive test, 2,800 ticks per district, with full throttle, circles and reversing into walls:
+  - **0 failures** in KCITY, CITY and WCITY.
+  - Hover held at exactly 1.25 m, never airborne, and no wall ever crossed (linecast every tick).
+  - Top speed 68.06 m/s.
+- Cockpit render matches the original spawn screenshot.
+- The settings round-trip test passes.
+- A play-mode smoke test (menu, HUD, fly toggle, settings) has 0 errors. The debug HUD shows cell (135,19), BlockId 36 at spawn.
+
+**Needs a human (not verifiable in batch)**
+- Driving feel, gamepad, mouse sensitivity, and how the menu looks.
+- Resolution and VSync changes, which only work in a build.
+- Ramps and upper decks: the drive test stayed on street level.
+
+**Gaps**
+- No hands or steering-wheel sprite, and the dash readouts are empty.
+- No cab model in fly mode, no ceiling check during a hop, and no respawn off-map.
+- Enhanced lighting is a placeholder.
+
 ## Step 06: district importer + scenes — DONE (2026-11-23)
 **Done**
 - Menu **Quarantine ▸ Import ▸ All Districts** (and one item per district). Each import deletes and regenerates `Assets/_Imported/<STEM>`.

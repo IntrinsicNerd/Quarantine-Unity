@@ -192,23 +192,17 @@ namespace Quarantine.Editor
             c.groups = groups.Count;
             double tMesh = sw.Elapsed.TotalSeconds;
 
-            // Camera: the new-game spawn in KCITY, else above the district centre.
+            // Spawn: the new-game spawn in KCITY, else an open street cell near the district centre (RoadSpawnPose).
             Vector3 camPos; Quaternion camRot;
             var spawnDistrict = Textures.Districts[DistrictLayout.NewGameSpawn.District];
-            if (d.Stem == spawnDistrict.Stem)
-            {
-                SpawnPose(mesh, out camPos, out camRot);
-                var spawn = new GameObject(SpawnName);
-                spawn.transform.SetPositionAndRotation(camPos, camRot);
-            }
-            else
-            {
-                var centre = new Vector3(QuarantineWorld.Metres(mesh.Map.Width * DistrictLayout.CellSize) / 2, 60, -QuarantineWorld.Metres(mesh.Map.Height * DistrictLayout.CellSize) / 2);
-                camPos = centre; camRot = Quaternion.Euler(30, 90, 0);
-            }
-            var cam = CreateCamera("Main Camera", far);
-            cam.tag = "MainCamera";
-            cam.transform.SetPositionAndRotation(camPos, camRot);
+            if (d.Stem == spawnDistrict.Stem) SpawnPose(mesh, out camPos, out camRot);
+            else RoadSpawnPose(mesh, faces, out camPos, out camRot);
+            var spawn = new GameObject(SpawnName);
+            spawn.transform.SetPositionAndRotation(camPos, camRot);
+            // The tracked Player prefab (cab, camera, cockpit, UI) at the spawn; it brings the MainCamera.
+            var player = (GameObject)PrefabUtility.InstantiatePrefab(PlayerSetup.LoadOrBuild(), scene);
+            player.transform.SetPositionAndRotation(camPos, camRot);
+            player.GetComponentInChildren<Camera>().farClipPlane = far;
             new GameObject("Render Settings", typeof(QuarantineRenderSettings));
 
             Progress($"{d.Stem}: saving", p0 + pw * 0.92f);
@@ -504,6 +498,70 @@ namespace Quarantine.Editor
             float z = m.SupportZ(sp.Position.X, sp.Position.Y);
             pos = QuarantineWorld.Position(new NVec3(sp.Position.X, sp.Position.Y, z - DistrictLayout.CabRideHeight));
             rot = Quaternion.Euler(0, DistrictLayout.HeadingToUnityYaw(sp.Heading), 0);
+        }
+
+        /// <summary>Spawn for districts without a known start: the cell nearest the district centre whose 3×3 neighbourhood
+        /// has no walls or placements and whose floor is at the district's most common (street) level; heading along the
+        /// longest wall-free run of cells. Cab origin at ride height above that floor.</summary>
+        static void RoadSpawnPose(DistrictMesh m, List<MeshFace> faces, out Vector3 pos, out Quaternion rot)
+        {
+            int w = m.Map.Width, h = m.Map.Height;
+            var blocked = new bool[w, h];
+            foreach (var f in faces) if (f.Kind != FaceKind.Floor) blocked[f.CellX, f.CellY] = true;
+            bool Free(int x, int y) => x >= 0 && y >= 0 && x < w && y < h && !blocked[x, y];
+            var open = new List<(int X, int Y, float Z)>();
+            for (int y = 1; y < h - 1; y++)
+                for (int x = 1; x < w - 1; x++)
+                {
+                    bool ok = true;
+                    for (int dy = -1; dy <= 1 && ok; dy++) for (int dx = -1; dx <= 1 && ok; dx++) ok = Free(x + dx, y + dy);
+                    if (!ok) continue;
+                    var c = DistrictLayout.CellOrigin(x, y);
+                    float z = m.SupportZ(c.X + 256, c.Y + 256);
+                    if (z != 0) open.Add((x, y, z));
+                }
+            if (open.Count == 0)
+            {
+                // Tunnels (SCITY) have walls in every cell: fall back to cell centres at least 48 units (3 m) from any wall
+                // or placement edge in the 3×3 neighbourhood.
+                var byCell = faces.Where(f => f.Kind != FaceKind.Floor).GroupBy(f => (f.CellX, f.CellY)).ToDictionary(x => x.Key, x => x.ToList());
+                for (int y = 0; y < h; y++)
+                    for (int x = 0; x < w; x++)
+                    {
+                        var c = DistrictLayout.CellOrigin(x, y);
+                        float cxp = c.X + 256, cyp = c.Y + 256, z = m.SupportZ(cxp, cyp);
+                        if (z == 0) continue;
+                        float clear = float.MaxValue;
+                        for (int dy = -1; dy <= 1; dy++)
+                            for (int dx = -1; dx <= 1; dx++)
+                                if (byCell.TryGetValue((x + dx, y + dy), out var list))
+                                    foreach (var f in list)
+                                    {
+                                        if (f.Kind == FaceKind.Placement) { clear = Mathf.Min(clear, new Vector2(f.Center.X - cxp, f.Center.Y - cyp).magnitude - f.Width / 2); continue; }
+                                        for (int i = 0, j = f.Vertices.Length - 1; i < f.Vertices.Length; j = i++)
+                                            clear = Mathf.Min(clear, SegmentDistance(cxp, cyp, f.Vertices[j].X, f.Vertices[j].Y, f.Vertices[i].X, f.Vertices[i].Y));
+                                    }
+                        if (clear >= 48) open.Add((x, y, z));
+                    }
+            }
+            if (open.Count == 0) throw new InvalidOperationException("no open street cell for a spawn");
+            float street = open.GroupBy(o => o.Z).OrderByDescending(g => g.Count()).First().Key;
+            var best = open.Where(o => o.Z == street).OrderBy(o => (o.X - w / 2f) * (o.X - w / 2f) + (o.Y - h / 2f) * (o.Y - h / 2f)).First();
+            // Engine headings: 0 = +Y (south), 1440 = +X (east), 2880 = north, 4320 = west (DistrictLayout remarks).
+            var dirs = new[] { (0, 1, 0), (1, 0, 1440), (0, -1, 2880), (-1, 0, 4320) };
+            int Run((int, int, int) d) { int n = 0; while (Free(best.X + d.Item1 * (n + 1), best.Y + d.Item2 * (n + 1))) n++; return n; }
+            int heading = dirs.OrderByDescending(Run).First().Item3;
+            pos = QuarantineWorld.Position(new NVec3(best.X * DistrictLayout.CellSize + 256, best.Y * DistrictLayout.CellSize + 256, street - DistrictLayout.CabRideHeight));
+            rot = Quaternion.Euler(0, DistrictLayout.HeadingToUnityYaw(heading), 0);
+            Debug.Log($"Quarantine: {m.Map.Width}x{m.Map.Height} district spawn at open street cell ({best.X},{best.Y}), floor Z {street}, heading {heading} ({open.Count} open cells)");
+        }
+
+        static float SegmentDistance(float px, float py, float ax, float ay, float bx, float by)
+        {
+            var ab = new Vector2(bx - ax, by - ay);
+            var ap = new Vector2(px - ax, py - ay);
+            float t = ab.sqrMagnitude > 0 ? Mathf.Clamp01(Vector2.Dot(ap, ab) / ab.sqrMagnitude) : 0;
+            return (ap - ab * t).magnitude;
         }
 
         static void EnsureFolder(string path)
