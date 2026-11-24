@@ -9,7 +9,7 @@ Scope: CLAUDE.md puts full gameplay (fares, missions, combat, shops) out of scop
 |---|---|---|---|---|
 | B1 | Opening the map during the Parklands boss fight sends the boss's health off the meter and reports him 35 km away, outside the map. | PCITY boss mission | Keep the boss state independent of the map screen; clamp positions to map bounds. | Gameplay |
 | B2 | The radar/destination marker points at the wrong street, often behind a large building. | All fare/mission destinations | Snap destinations to the nearest drivable road cell (COLLDAT lane class). | Gameplay (helper could be reused for traffic) |
-| B3 | The widely copied final password "KEMO CITY IS A NICE PLACE TO VISIT" is wrong. The working code is "KEMO CITY A NICE PLACE TO VISIT". | Password screen | Not a game bug. If a level select is added, accept both spellings. | Gameplay |
+| B3 | The widely copied final password "KEMO CITY IS A NICE PLACE TO VISIT" is wrong. The working code is "KEMO CITY A NICE PLACE TO VISIT". | Password screen | Not a game bug. If a level select is added, accept both spellings, plus the easter-egg third spelling "KEMO SITY A NICE PLACE TO VISIT" (GameRevolution's typo in the review; user request). Compare case-insensitively. | Gameplay |
 | B4 | A boss killed after the timer expires doesn't count. | Timed boss missions | A design choice; make it a toggle (G3). | Gameplay |
 | B5 | Bought armor seems to vanish almost instantly; he suspects the AI targets armored cabs more. Unproven. | Shops/damage | Check the damage code in SKIPIT.EXE before porting combat. | Gameplay |
 | B6 | Small, cluttered viewport; weapons cover the view; low-res mode. | HUD | **Done in step 07**: clean no-HUD mode and widescreen. | — |
@@ -36,5 +36,5 @@ Scope: CLAUDE.md puts full gameplay (fares, missions, combat, shops) out of scop
 | G5 | Mine/hazard density (mines, blimp drops, snipers) | Relentless hazards. |
 | G6 | Unlimited ammo; unlimited battery (no power-grid limit); nitro always available | Resource upkeep. |
 | G7 | Accurate radar (B2) | Wrong destination markers. |
-| G8 | Level select / both password spellings (B3) | |
+| G8 | Level select; final password accepts all three spellings (B3): "KEMO CITY A NICE PLACE TO VISIT" (real), "KEMO CITY IS A NICE PLACE TO VISIT" (the widely copied version), "KEMO SITY A NICE PLACE TO VISIT" (easter egg) | Keep the easter egg even if nothing else from G8 is built. |
 | G9 | No copy-protection prompt | Our port has none anyway. |
