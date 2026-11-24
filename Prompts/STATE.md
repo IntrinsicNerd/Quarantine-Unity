@@ -4,7 +4,7 @@ Current step: 03
 Updated: 2026-11-23 18:45
 
 ## Next action
-subagent:geometry is writing DistrictLayout/DistrictMesh (S04-T02). When it reports: verify LayoutTests, commit, then dispatch S04-T03 (Explorer map + 3D views on DistrictMesh). Meanwhile the user takes reference shots per docs/REFERENCE_SHOTS.md (S04-T04). Step 04 ends with a MANDATORY user visual OK (S04-T05).
+subagent:viewer is building the Explorer map + 3D views (S04-T03). When it reports: build, run --selftest, render the spawn view and compare with docs/screenshots/reference/image0001.png, then S04-T05: show the user side-by-sides and ASK for confirmation (mandatory gate).
 
 ## Open question
 
@@ -29,9 +29,14 @@ subagent:geometry is writing DistrictLayout/DistrictMesh (S04-T02). When it repo
 ## Board (current step)
 | ID | Task | Owns | Deps | Owner | Status | Acceptance |
 |----|------|------|------|-------|--------|------------|
+| S04-T01 | run_original.bat saves Ctrl+F5 shots (raw+upscaled) to docs/screenshots/reference; REFERENCE_SHOTS.md | tools/run_original.bat, docs/REFERENCE_SHOTS.md | - | main | DONE | instructions given |
+| S04-T02 | DistrictLayout (axes, heading, spawn) + DistrictMesh (faces from MAP+BLK, port of Seabrook district-mesh.js) + LayoutTests | Formats/DistrictLayout.cs, DistrictMesh.cs; Tests/LayoutTests.cs | - | subagent:geometry | DONE | 9 tests; all districts build; spawn floor ok; 92.8% edge continuity |
+| S04-T03 | Explorer: top-down MAP view (overlays, hover, click) + 3D viewport (block, neighbourhood, whole district, free-fly, wireframe, placements) + spawn-view camera preset | src/Quarantine.Explorer/* (+ NuGet OpenTK) | T02 | subagent:viewer | TODO | all 6 districts render, no gaps/flips |
+| S04-T04 | Reference screenshots from original game | docs/screenshots/reference (gitignored) | T01 | user | DONE | 8 shots, notes.txt |
+| S04-T05 | Match viewpoints, compare, PROGRESS.md, USER CONFIRMS >=2 match (gate) | docs/* | T03,T04 | main | TODO | user OK |
 
 ## Lanes / active workers
-none
+- subagent:viewer S04-T03
 
 ## Log
 - 2026-11-23 17:15 main: runner initialized (git init, STATE.md, session-start block in CLAUDE.md)
@@ -46,3 +51,5 @@ none
 - 2026-11-23 19:00 subagent:export: S03-T02 done. validate: 550 files, 0 fail (7 raw, 9 non-data). export --type all: 5,120 files, 0 errors, 8 s. 583 tests pass
 - 2026-11-23 19:10 main: **Step 03 DONE**. Explorer (tree/search, SPR/IMG/palette/textures/VOC/ENC/FLI panes, property grid + hex, log, export menu, --selftest) + Quarantine.Export + CLI export/dump-json/validate. Self-test 9 panes PASS; screenshots in docs/screenshots (gitignored) sent to user. 583 tests pass
 - 2026-11-23 19:20 main: step 04 planned; S04-T01 done (capture dir + REFERENCE_SHOTS.md); geometry subagent dispatched
+- 2026-11-23 19:35 user: S04-T04 reference shots taken (8). Key: #1 spawn facing E (known pose), #5 under structure east of spawn, #6 CP-logo walls, #7 city map
+- 2026-11-23 19:45 subagent:geometry: S04-T02 done. Engine X=east, Y=south, Z=down; Unity=(x,-z,-y), no mirroring. Faces: CITY 74.8k, KCITY 114k, PCITY 70k, JCITY 142k, WCITY 129k, SCITY 4.3k. 0 vertices outside cells; 92.8% floor-edge continuity; spawn floor ok
