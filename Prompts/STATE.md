@@ -4,7 +4,7 @@ Current step: 03
 Updated: 2026-11-23 18:45
 
 ## Next action
-Two subagents run step 03 (Board S03-T02, S03-T03). When they report: build, run `dotnet test`, run `Quarantine.Cli validate` and `export --type all`, launch the Explorer and take screenshots (S03-T04), then commit.
+Plan step 04 (Prompts/04_world_format_validation.md) on the Board. Carry over: CITY placements vs OBJECTS/KOBJECTS, wall image 12/13 refs, SCITY ID 19, MAP marker bits. Step 04 ends with a MANDATORY user visual-confirmation gate.
 
 ## Open question
 
@@ -15,7 +15,7 @@ Two subagents run step 03 (Board S03-T02, S03-T03). When they report: build, run
 |------|------|--------|-------|
 | 01 | 01_bootstrap_and_research.md | DONE | user still to eyeball run_original.bat |
 | 02 | 02_format_library.md | DONE | 576 tests; gate: CITY placements/OBJECTS.SPR open |
-| 03 | 03_asset_explorer_gui.md | IN_PROGRESS | must include an inventory view (rule 4: GUI for every tool) |
+| 03 | 03_asset_explorer_gui.md | DONE | Tools menu = GUI for inventory/validate/nrg2cue; user to eyeball sprites |
 | 04 | 04_world_format_validation.md | TODO | check SCITY ID 19 + MAP marker bits visually |
 | 05 | 05_unity_project_setup.md | TODO | |
 | 06 | 06_unity_world_import.md | TODO | |
@@ -29,13 +29,9 @@ Two subagents run step 03 (Board S03-T02, S03-T03). When they report: build, run
 ## Board (current step)
 | ID | Task | Owns | Deps | Owner | Status | Acceptance |
 |----|------|------|------|-------|--------|------------|
-| S03-T01 | Quarantine.Export project + API stubs (Png, Wav, JsonDump, Render, Exporter) | src/Quarantine.Export/ExportApi.cs, csproj refs | - | main | DONE | builds |
-| S03-T02 | Implement Export + CLI export/dump-json/validate + tests | src/Quarantine.Export/*, src/Quarantine.Cli/*, Tests/ExportTests.cs | T01 | subagent:export | DONE | export --type all ok, validate table all pass |
-| S03-T03 | Explorer GUI: tree+search, folder picker, SPR/IMG/palette/textures/VOC/ENC/FLI panes, property grid + hex, log, export menu | src/Quarantine.Explorer/* | T01 | subagent:explorer | IN_PROGRESS | builds; every pane opens its type |
-| S03-T04 | Integrate, screenshots, docs, acceptance | docs/* | T02,T03 | main | TODO | sprites look right; screenshots for user |
 
 ## Lanes / active workers
-- subagent:export S03-T02, subagent:explorer S03-T03 (disjoint projects)
+none
 
 ## Log
 - 2026-11-23 17:15 main: runner initialized (git init, STATE.md, session-start block in CLAUDE.md)
@@ -48,3 +44,4 @@ Two subagents run step 03 (Board S03-T02, S03-T03). When they report: build, run
 - 2026-11-23 18:22 main: **Step 02 DONE** (T01-T07): parsers for every format, GameData, 576 real-data tests pass (23 pass/26 skip without data); FORMATS.md promoted. NEEDS_USER gate: MAP/BLK/texture leftovers (CITY placements vs OBJECTS.SPR)
 - 2026-11-23 18:50 main: user said "proceed" at the step 02 gate. Step 03 planned; S03-T01 Export project scaffold done
 - 2026-11-23 19:00 subagent:export: S03-T02 done. validate: 550 files, 0 fail (7 raw, 9 non-data). export --type all: 5,120 files, 0 errors, 8 s. 583 tests pass
+- 2026-11-23 19:10 main: **Step 03 DONE**. Explorer (tree/search, SPR/IMG/palette/textures/VOC/ENC/FLI panes, property grid + hex, log, export menu, --selftest) + Quarantine.Export + CLI export/dump-json/validate. Self-test 9 panes PASS; screenshots in docs/screenshots (gitignored) sent to user. 583 tests pass

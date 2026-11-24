@@ -49,3 +49,6 @@ obj/
 
 # User-supplied game data dropped into the repo folder
 gamefiles/
+
+# Screenshots contain game art
+docs/screenshots/

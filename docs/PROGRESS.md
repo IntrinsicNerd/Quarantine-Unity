@@ -1,5 +1,32 @@
 # Progress
 
+## Step 03: asset explorer GUI + CLI exporter — DONE (2026-11-23)
+**Done**
+- `src/Quarantine.Explorer` (WinForms):
+  - **Left:** file tree with search, plus virtual Palettes/Textures nodes per district.
+  - **Center previews:**
+    - SPR: zoom, frame strip and stepper, play with fps, checkerboard, hover readout, a **Linear/Planar toggle** and a palette picker.
+    - IMG/ZZZ, Palette (16×16 grid), Textures (per-district `bank:image` grid plus floor tiles).
+    - VOC (waveform and play), ENC text, FLI (export to MP4 and open). MAP/BLK/BSP have a placeholder until step 04.
+  - **Right:** property grid (shows fields and `Unknown…` values) and a hex view that highlights the selected frame's bytes.
+  - **Bottom:** log pane.
+  - **Menus:** Export (selected / by type / everything / copy JSON / open folder), and Tools (inventory report, validate, NRG → cue/bin).
+  - On first run without the env var, a folder picker; the choice is saved in `%APPDATA%\QuarantineExplorer\settings.json`.
+  - `--selftest <dir>` renders 9 panes to PNGs.
+- `src/Quarantine.Export` (new, net8.0): the PNG writer (no dependencies), WAV, lossless JSON, the palette rule, and the exporter (FLI → MP4 via ffmpeg). It's shared by the Explorer and the CLI.
+- CLI commands: `export --type …`, `dump-json`, `validate`.
+
+**Verified**
+- `validate`: 550 files, 0 failures (534 parsed, 7 raw/undecoded, 9 non-data).
+- `export --type all`: 5,120 files into the gitignored `extracted/` in 8 s, 0 errors.
+- `dotnet test`: 583 passed.
+- Self-test: all 9 panes render non-blank. Screenshots are in `docs/screenshots/` (gitignored, since they show game art).
+
+**Not verified**
+- Nobody has clicked through the live UI yet: export menus, sound playback, MP4 open and the Tools menu.
+- Whether all 366 sprites "look right" needs your eye. In particular, the 266 SPR banks with unknown layout need the Linear/Planar toggle.
+- GameData isn't thread-safe while a background export runs (marked as a `shortcut:` comment).
+
 ## Step 02: format library + data-driven tests — DONE (2026-11-23), paused for the user before step 03
 **Done**
 - `Quarantine.Formats` (netstandard2.1, no dependencies) has a parser for every file type: MAP, BLK, BSP, SPR, IMG (with our own GIF LZW decoder), palette, all 43 DAT tables, ENC, VOC, FLI (header and frame walk), LZSS, ZZZ, KPG, GAM, plus `RawData` for the formats nobody has decoded (JUNK.SET, GAME.ENC, MISSIL*.IMG).

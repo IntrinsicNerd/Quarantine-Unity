@@ -7,8 +7,9 @@ original files (%QUARANTINE_DOS_DIR%, never in the repo)
    ▼
 Quarantine.Formats   netstandard2.1 class library: every parser, no UI deps (same DLL in .NET and Unity)
    │                 (today: Inventory, NrgImage)
-   ├──► Quarantine.Explorer   WinForms GUI: browse, preview, hex view, export   (step 03)
-   ├──► Quarantine.Cli        batch export / inventory / nrg2cue              (step 01+)
+   ├──► Quarantine.Export     net8.0: PNG/WAV/JSON writers, palette rule, exporter (shared by the two below)
+   ├──► Quarantine.Explorer   WinForms GUI: browse, preview, hex view, export, Tools menu   (step 03)
+   ├──► Quarantine.Cli        export / dump-json / validate / inventory / nrg2cue           (step 01+)
    └──► Unity importer        editor scripts read the originals at import time → UnityProject/Assets/_Imported (gitignored)
                                    │
                                    ▼
