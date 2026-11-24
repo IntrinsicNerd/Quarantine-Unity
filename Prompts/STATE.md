@@ -27,7 +27,10 @@ Step 02 says: stop and report before step 03 if MAP/BLK/textures are not fully u
 | 10b | 10b_enhanced_visuals.md | TODO | |
 | 11 | 11_OPTIONAL_reverse_engineer_ai.md | SKIPPED (optional — user must opt in) | |
 
-
+## Board (current step)
+| ID | Task | Owns | Deps | Owner | Status | Acceptance |
+|----|------|------|------|-------|--------|------------|
+
 ## Lanes / active workers
 none
 
