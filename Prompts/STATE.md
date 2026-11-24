@@ -4,7 +4,7 @@ Current step: 03
 Updated: 2026-11-23 18:45
 
 ## Next action
-Plan step 05 (Prompts/05_unity_project_setup.md). First check Unity Hub / editor install state; a Unity license needs the user to sign in to Unity Hub (gate if not done).
+subagent:unity is doing S05-T02 (UnityProject + DLL sync + settings + smoke test). When it reports: open the project in batch mode, check the log for "error CS", view the smoke-test PNG, check git status (no Library/_Imported/DLL), then S05-T03 docs + commit "Step 05: Unity project + Formats DLL integration".
 
 ## Open question
 
@@ -17,7 +17,7 @@ Plan step 05 (Prompts/05_unity_project_setup.md). First check Unity Hub / editor
 | 02 | 02_format_library.md | DONE | 576 tests; gate: CITY placements/OBJECTS.SPR open |
 | 03 | 03_asset_explorer_gui.md | DONE | Tools menu = GUI for inventory/validate/nrg2cue; user to eyeball sprites |
 | 04 | 04_world_format_validation.md | DONE | check SCITY ID 19 + MAP marker bits visually |
-| 05 | 05_unity_project_setup.md | TODO | |
+| 05 | 05_unity_project_setup.md | IN_PROGRESS | |
 | 06 | 06_unity_world_import.md | TODO | |
 | 07 | 07_camera_and_hovercab.md | TODO | |
 | 08 | 08_traffic.md | TODO | |
@@ -29,9 +29,12 @@ Plan step 05 (Prompts/05_unity_project_setup.md). First check Unity Hub / editor
 ## Board (current step)
 | ID | Task | Owns | Deps | Owner | Status | Acceptance |
 |----|------|------|------|-------|--------|------------|
+| S05-T01 | Move Exporter.Parse/IsDataFormat into GameData (netstandard) so Unity can validate | Formats/GameData.cs, Export/ExportApi.cs | - | main | DONE | 592 tests, validate unchanged |
+| S05-T02 | UnityProject (Unity 6000.0.45f1, URP), folder layout + asmdefs, tools/sync_formats_to_unity.ps1 + post-build, QuarantineSettings + Settings window + Validate, Debug smoke test, Unity .gitignore | UnityProject/*, tools/sync_formats_to_unity.ps1, .gitignore, Formats csproj post-build | T01 | subagent:unity | IN_PROGRESS | batchmode open with 0 errors; smoke sprite correct |
+| S05-T03 | Verify, docs (SETUP/ARCHITECTURE/PROGRESS), commit | docs/* | T02 | main | TODO | acceptance |
 
 ## Lanes / active workers
-none
+- subagent:unity S05-T02
 
 ## Log
 - 2026-11-23 17:15 main: runner initialized (git init, STATE.md, session-start block in CLAUDE.md)
@@ -50,3 +53,4 @@ none
 - 2026-11-23 19:45 subagent:geometry: S04-T02 done. Engine X=east, Y=south, Z=down; Unity=(x,-z,-y), no mirroring. Faces: CITY 74.8k, KCITY 114k, PCITY 70k, JCITY 142k, WCITY 129k, SCITY 4.3k. 0 vertices outside cells; 92.8% floor-edge continuity; spawn floor ok
 - 2026-11-23 21:45 subagent:viewer: S04-T03 done. Explorer map pane + OpenTK 4.9.4 3D view (offscreen FBO), --render/--render-spawn. main: spawn render matches shot #1; east+700 matches shot #5 incl. street pickups. Known diffs: no distance darkening, no sky panorama, roofs open, SCITY sparse floors. NEEDS_USER gate
 - 2026-11-23 21:55 main: **Step 04 DONE**. User confirmed spawn + under-structure renders match the original game. DistrictLayout/DistrictMesh verified; Explorer map + 3D views. 592 tests
+- 2026-11-23 22:05 main: step 05 planned. Unity 6000.0.45f1 installed + licensed (batchmode probe ok). S05-T01 done: GameData.Parse/IsDataFormat (Exporter delegates)

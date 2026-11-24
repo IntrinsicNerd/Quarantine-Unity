@@ -179,9 +179,9 @@ public static class Exporter
     public static readonly string[] Types = { "spr", "img", "voc", "enc", "fli", "all" };
 
     /// <summary>Extensions that are programs/scripts/video containers, not game data formats (validate reports them as skipped).</summary>
-    public static readonly string[] NonDataExtensions = { ".EXE", ".386", ".DRV", ".BAT", ".AVI" };
+    public static string[] NonDataExtensions => GameData.NonDataExtensions;
 
-    public static bool IsDataFormat(string fileName) => !NonDataExtensions.Contains(Path.GetExtension(fileName).ToUpperInvariant());
+    public static bool IsDataFormat(string fileName) => GameData.IsDataFormat(fileName);
 
     /// <summary>Default output: &lt;repo&gt;/extracted (found by walking up to Quarantine.sln), else ./extracted.</summary>
     public static string DefaultOutDir()
@@ -251,30 +251,7 @@ public static class Exporter
     /// (MISSIL*.IMG and other non-IMAGEX → RawData), VOC Voc, ENC EncFile (GAME.ENC/unknown kinds → RawData), FLI Fli,
     /// DAT whatever DatTables.Load returns, ZZZ Zzz, KPG Kpg, GAM Gam, SET RawData.
     /// Non-data files (NonDataExtensions) and unknown extensions throw NotSupportedException.</remarks>
-    public static object Parse(GameData g, string fileName)
-    {
-        string name = Path.GetFileName(fileName).ToUpperInvariant();
-        string path = g.PathOf(name);
-        switch (Path.GetExtension(name))
-        {
-            case ".MAP": return MapFile.Load(path);
-            case ".BLK": return BlkFile.Load(path);
-            case ".BSP": return BspFile.Load(path, BlkFile.Load(g.PathOf(Path.ChangeExtension(name, ".BLK"))));
-            case ".SPR": case ".NEW": return g.GetSprite(name); // GUN1.NEW is SPR format (FORMATS.md)
-            case ".IMG":
-                using (var s = g.Open(name)) if (!ImgFile.IsImagex(s)) return RawData.Load(path);
-                return g.GetImg(name);
-            case ".VOC": return Voc.Load(path);
-            case ".ENC": return EncFile.KindFor(name) == EncKind.Unknown ? RawData.Load(path) : EncFile.Load(path);
-            case ".FLI": return Fli.Load(path);
-            case ".DAT": return DatTables.Load(path);
-            case ".ZZZ": return Zzz.Load(path);
-            case ".KPG": return Kpg.Load(path);
-            case ".GAM": return Gam.Load(path);
-            case ".SET": return RawData.Load(path);
-        }
-        throw new NotSupportedException(IsDataFormat(name) ? $"{name}: unknown file type" : $"{name}: not a data format (program/script/video)");
-    }
+    public static object Parse(GameData g, string fileName) => g.Parse(fileName); // lives in Formats so Unity can use it
 
     /// <summary>ffmpeg.exe on PATH, else the known install folder, else null.</summary>
     public static string? FindFfmpeg()

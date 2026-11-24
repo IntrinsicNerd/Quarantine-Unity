@@ -54,6 +54,38 @@ namespace Quarantine.Formats
         public SprFile GetBank(DistrictInfo d, int bank) =>
             bank >= 0 && bank < d.Banks.Length ? GetSprite(d.Banks[bank]) : throw new ArgumentOutOfRangeException(nameof(bank), bank, "bank must be 0-15");
 
+        /// <summary>Extensions that are programs/scripts/video, not game data (skipped by validate).</summary>
+        public static readonly string[] NonDataExtensions = { ".EXE", ".386", ".DRV", ".BAT", ".AVI" };
+
+        public static bool IsDataFormat(string fileName) => !NonDataExtensions.Contains(Path.GetExtension(fileName).ToUpperInvariant());
+
+        /// <summary>Parses any known game file into its Formats object (MapFile, SprFile, Voc, ...) by extension/name.
+        /// Formats nobody has decoded come back as RawData. Shared by the CLI, Explorer and Unity (moved here from Quarantine.Export).</summary>
+        public object Parse(string fileName)
+        {
+            string name = Path.GetFileName(fileName).ToUpperInvariant();
+            string path = PathOf(name);
+            switch (Path.GetExtension(name))
+            {
+                case ".MAP": return MapFile.Load(path);
+                case ".BLK": return BlkFile.Load(path);
+                case ".BSP": return BspFile.Load(path, BlkFile.Load(PathOf(Path.ChangeExtension(name, ".BLK"))));
+                case ".SPR": case ".NEW": return GetSprite(name); // GUN1.NEW is SPR format (FORMATS.md)
+                case ".IMG":
+                    using (var s = Open(name)) if (!ImgFile.IsImagex(s)) return RawData.Load(path);
+                    return GetImg(name);
+                case ".VOC": return Voc.Load(path);
+                case ".ENC": return EncFile.KindFor(name) == EncKind.Unknown ? (object)RawData.Load(path) : EncFile.Load(path);
+                case ".FLI": return Fli.Load(path);
+                case ".DAT": return DatTables.Load(path);
+                case ".ZZZ": return Zzz.Load(path);
+                case ".KPG": return Kpg.Load(path);
+                case ".GAM": return Gam.Load(path);
+                case ".SET": return RawData.Load(path);
+            }
+            throw new NotSupportedException(IsDataFormat(name) ? $"{name}: unknown file type" : $"{name}: not a data format (program/script/video)");
+        }
+
         T Get<T>(string name, Func<string, T> load) where T : class
         {
             if (cache.TryGetValue(name, out var o)) return (T)o;
