@@ -13,6 +13,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Quarantine.Explorer", "src\
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Quarantine.Cli", "src\Quarantine.Cli\Quarantine.Cli.csproj", "{BE6D47D3-510D-40D3-8DCC-66CFE805D814}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Quarantine.Export", "src\Quarantine.Export\Quarantine.Export.csproj", "{9FC43744-94F6-47EB-B128-8DB248B3671D}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -71,6 +73,18 @@ Global
 		{BE6D47D3-510D-40D3-8DCC-66CFE805D814}.Release|x64.Build.0 = Release|Any CPU
 		{BE6D47D3-510D-40D3-8DCC-66CFE805D814}.Release|x86.ActiveCfg = Release|Any CPU
 		{BE6D47D3-510D-40D3-8DCC-66CFE805D814}.Release|x86.Build.0 = Release|Any CPU
+		{9FC43744-94F6-47EB-B128-8DB248B3671D}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{9FC43744-94F6-47EB-B128-8DB248B3671D}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{9FC43744-94F6-47EB-B128-8DB248B3671D}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{9FC43744-94F6-47EB-B128-8DB248B3671D}.Debug|x64.Build.0 = Debug|Any CPU
+		{9FC43744-94F6-47EB-B128-8DB248B3671D}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{9FC43744-94F6-47EB-B128-8DB248B3671D}.Debug|x86.Build.0 = Debug|Any CPU
+		{9FC43744-94F6-47EB-B128-8DB248B3671D}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{9FC43744-94F6-47EB-B128-8DB248B3671D}.Release|Any CPU.Build.0 = Release|Any CPU
+		{9FC43744-94F6-47EB-B128-8DB248B3671D}.Release|x64.ActiveCfg = Release|Any CPU
+		{9FC43744-94F6-47EB-B128-8DB248B3671D}.Release|x64.Build.0 = Release|Any CPU
+		{9FC43744-94F6-47EB-B128-8DB248B3671D}.Release|x86.ActiveCfg = Release|Any CPU
+		{9FC43744-94F6-47EB-B128-8DB248B3671D}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -80,5 +94,6 @@ Global
 		{E04EB485-50A6-435D-A46B-C7326E4B9ACE} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 		{EFC87918-C522-4143-94A0-4F8BAD99B97A} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 		{BE6D47D3-510D-40D3-8DCC-66CFE805D814} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
+		{9FC43744-94F6-47EB-B128-8DB248B3671D} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 	EndGlobalSection
 EndGlobal

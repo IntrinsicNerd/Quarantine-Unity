@@ -2,6 +2,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Quarantine.Formats\Quarantine.Formats.csproj" />
+    <ProjectReference Include="..\Quarantine.Export\Quarantine.Export.csproj" />
   </ItemGroup>
 
   <PropertyGroup>
