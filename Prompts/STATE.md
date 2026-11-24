@@ -35,7 +35,7 @@ Do S01-T07: add an `inventory` command to src/Quarantine.Cli (walk %QUARANTINE_D
 | S01-T04 | Research notes (Seabrook docs, moddingwiki, Bourassa, newer sources) | docs/RESEARCH.md | T03 | subagent:research | DONE | every source has a URL |
 | S01-T05 | Canonical data: extract ISO, inspect + apply patch, merge, setx env var | C:\Games\Quarantine*, docs/DATA_SOURCES.md | - | main | DONE | DATA_SOURCES.md covers 3 sources |
 | S01-T06 | tools/run_original.bat (DOSBox, CD mount) | tools/run_original.bat | T02,T05 | main | DONE (user to eyeball) | reaches mode 13h, no errors |
-| S01-T07 | Cli `inventory` + `nrg2cue` commands -> docs/DATA_INVENTORY.md | src/Quarantine.Cli | T05 | main | TODO | counts compared vs Seabrook |
+| S01-T07 | Cli `inventory` + `nrg2cue` commands -> docs/DATA_INVENTORY.md | src/Quarantine.Cli | T05 | main | DONE | counts compared vs Seabrook |
 | S01-T08 | docs/FORMATS.md with hex checks | docs/FORMATS.md | T04,T05 | main | TODO | every inventory type covered |
 | S01-T09 | docs/ARCHITECTURE.md | docs/ARCHITECTURE.md | - | main | TODO | pipeline + plan 02-10 |
 
@@ -50,3 +50,4 @@ Do S01-T07: add an `inventory` command to src/Quarantine.Cli (walk %QUARANTINE_D
 - 2026-11-23 17:47 subagent:research: S01-T04 done (docs/RESEARCH.md). Our CD SKIPIT.EXE SHA-256 = Seabrook's 27039b62… (same build)
 - 2026-11-23 17:48 main: S01-T05 partial. NRG = mixed-mode (data + 11 audio tracks), split to cue/bin in Quarantine_work\cdimage. Scripted install failed; NEEDS_USER to run tools\install_original.bat
 - 2026-11-23 18:10 main: user ran installer (complete). S01-T05 done: patch = 2 replacement files; canonical = C:\Games\Quarantine\Q; env vars set. S01-T06 done: run_original.bat reaches mode 13h. DOS version is a later build; CITY.MAP differs by 1 byte, CITYGUN/CITYOBJ.SPR differ
+- 2026-11-23 18:06 main: S01-T07 done. inventory + nrg2cue (Formats/Inventory.cs, NrgImage.cs; 3 tests pass; C# split = byte-identical to verified split). Counts match Seabrook corpus exactly

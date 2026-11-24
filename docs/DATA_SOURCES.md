@@ -44,6 +44,15 @@ Originals live in `C:\Games\Quarantine_src\` and are never modified. Everything 
 
 All other files with the same name are byte-identical. No `BLK` or `BSP` differs.
 
+## Inventory vs. the references
+`docs/DATA_INVENTORY.md` (made by `Quarantine.Cli inventory`) lists the canonical folder: 550 files. Compared with the Seabrook corpus counts (docs/RESEARCH.md §2):
+- **Exact match:** SPR 366 / 7,739,993 bytes, IMG 48 / 881,437, VOC 38 / 564,100, BLK/BSP/MAP 6 each with the same byte totals, KPG 4, ZZZ 4, ENC 10, FLI 3.
+- DAT is 43 here vs 40, because the installer generates `CD.DAT`, `CDTYPE.DAT` and `NORMAL.DAT`. Without them it's 40 files / 14,743 bytes, an exact match.
+- The 555-file total also counts the CD-only files that aren't installed (AVIs, Duck players, `INSTALL.EXE`...).
+- `SKIPIT.EXE` matches Seabrook's SHA-256.
+
+**Conclusion: the references describe this exact CD version.** No version warning is needed.
+
 ## Canonical layout
 ```
 C:\Games\Quarantine\Q\          <- QUARANTINE_DOS_DIR  (complete CD install + patch, 550 files)
