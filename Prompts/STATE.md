@@ -32,7 +32,7 @@ Four subagents are writing parsers (Board T02-T05). When they report: check each
 | S02-T01 | Shared core: FormatError, TestData + [GameDataFact]/[GameDataTheory] skip attrs | Formats/FormatError.cs, Tests/TestData.cs | - | main | DONE | builds, tests pass |
 | S02-T02 | World: MAP (tile word fields), BLK (lossless records), BSP stream, wall/floor/object texture resolution | Formats/Map.cs, Blk.cs, Bsp.cs, Textures.cs; Tests/WorldTests.cs | T01 | subagent:world | IN_PROGRESS | every MAP/BLK/BSP parses + consumes file; ids/materials resolve |
 | S02-T03 | DAT tables: TEXTURE/FLOOR/DATA/ANIM/OBJ/COLLDAT/TRIGDAT/BAY/config | Formats/DatTables.cs; Tests/DatTests.cs | T01 | subagent:dat | DONE | every DAT parses |
-| S02-T04 | Images: Palette (IMAGEX table), SPR (+planar), IMG (IMAGEX GIF LZW), golden SPR vs quarantine-decode | Formats/Palette.cs, Spr.cs, Img.cs; Tests/ImageTests.cs; tools/golden/ | T01 | subagent:images | IN_PROGRESS | all 366 SPR + 43 IMG decode; golden hash matches |
+| S02-T04 | Images: Palette (IMAGEX table), SPR (+planar), IMG (IMAGEX GIF LZW), golden SPR vs quarantine-decode | Formats/Palette.cs, Spr.cs, Img.cs; Tests/ImageTests.cs; tools/golden/ | T01 | subagent:images | DONE | all 366 SPR + 43 IMG decode; golden hash matches |
 | S02-T05 | Misc: VOC, ENC, FLI header, LZSS+ZZZ, KPG, GAM, SET/NEW raw | Formats/Voc.cs, Enc.cs, Fli.cs, Lzss.cs, Zzz.cs, Kpg.cs, Gam.cs, RawData.cs; Tests/MiscTests.cs | T01 | subagent:misc | DONE | every file parses |
 | S02-T06 | GameData discovery + cross-file invariant tests | Formats/GameData.cs; Tests/GameDataTests.cs | T02-T05 | main | TODO | invariants pass |
 | S02-T07 | FORMATS.md promotion, PROGRESS.md, acceptance | docs/* | T06 | main | TODO | dotnet test passes with + without data |
@@ -46,3 +46,4 @@ Four subagents are writing parsers (Board T02-T05). When they report: check each
 - 2026-11-23 18:12 main: step 02 planned; S02-T01 done (shared core); dispatching 4 parser subagents
 - 2026-11-23 18:18 subagent:misc: S02-T05 done, 71 tests pass (VOC/ENC/FLI/LZSS/ZZZ/KPG/GAM/SET). New: FLI 'uncovered bytes' = 1 ring frame each; BSTOCK/ENEMY plain u16
 - 2026-11-23 18:18 subagent:dat: S02-T03 done, 49 tests pass, all 43 DAT round-trip byte-exact. New: COLLDAT/TRIGDAT have 5 district pages not 6
+- 2026-11-23 18:19 subagent:images: S02-T04 done, 424 tests pass; own GIF LZW decoder; golden WALL1.SPR RGB hash matches quarantine-decode (built with MSYS2 gcc, tools/make_golden.ps1). Planar list: 7 UI banks; 266 SPR layout unknown → by-eye in step 03
