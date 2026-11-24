@@ -4,7 +4,7 @@ Current step: 03
 Updated: 2026-11-23 18:45
 
 ## Next action
-Plan step 08 (Prompts/08_traffic.md). Inputs: COLLDAT lane class per block (5 district pages; none for SCITY), MAP marker bits 10-15, BODA* vehicle sprites (layout unknown - check in Explorer), GameSettings traffic toggle (stored, not wired). 10b may run alongside 08/09 (RUNNER section 3).
+subagent:traffic-research is writing docs/TRAFFIC.md (S08-T01). When it reports: read it, decide vehicle visuals (BODA layering / angles) and whether any path data exists, then dispatch S08-T02 (Formats: auto-classifier + lane graph + tests) and S08-T03 (Unity: classifier window, vehicles, AI, spawning).
 
 ## Open question
 
@@ -20,7 +20,7 @@ Plan step 08 (Prompts/08_traffic.md). Inputs: COLLDAT lane class per block (5 di
 | 05 | 05_unity_project_setup.md | DONE | |
 | 06 | 06_unity_world_import.md | DONE | |
 | 07 | 07_camera_and_hovercab.md | DONE | |
-| 08 | 08_traffic.md | TODO | include docs/BACKLOG.md Q4 aggression, Q5 density, Q7 blimps |
+| 08 | 08_traffic.md | IN_PROGRESS | include docs/BACKLOG.md Q4 aggression, Q5 density, Q7 blimps |
 | 09 | 09_pedestrians.md | TODO | include docs/BACKLOG.md Q6 ped types |
 | 10 | 10_polish_and_build.md | TODO | BACKLOG Q8 own music; CD has 11 Red Book music tracks (cue/bin in QUARANTINE_CD_DIR) |
 | 10b | 10b_enhanced_visuals.md | TODO | |
@@ -29,9 +29,13 @@ Plan step 08 (Prompts/08_traffic.md). Inputs: COLLDAT lane class per block (5 di
 ## Board (current step)
 | ID | Task | Owns | Deps | Owner | Status | Acceptance |
 |----|------|------|------|-------|--------|------------|
+| S08-T01 | Research: Seabrook traffic notes, BODA sprite structure/angles, lane data (COLLDAT, DS:0x614C), MAP markers, Ross review observations -> docs/TRAFFIC.md | docs/TRAFFIC.md | - | subagent:traffic-research | IN_PROGRESS | every claim sourced |
+| S08-T02 | Formats: TileClassifier auto-guess + LaneGraph builder + tests | Formats/Traffic*.cs, Tests | T01 | TBD | TODO | graph tests pass on all districts |
+| S08-T03 | Unity: Tile Classifier window + TileClassification SO (COMMITTED, user OK), lane gizmos, DirectionalBillboard, vehicle AI, spawning, pooling, settings wiring, 10-min soak test | UnityProject/Assets/Quarantine/** | T02 | TBD | TODO | 10 min soak no pileups/stuck |
+| S08-T04 | Verify, docs, commit | docs/* | T03 | main | TODO | acceptance |
 
 ## Lanes / active workers
-none
+- subagent:traffic-research S08-T01
 
 ## Log
 - 2026-11-23 17:15 main: runner initialized (git init, STATE.md, session-start block in CLAUDE.md)
@@ -57,3 +61,4 @@ none
 - 2026-11-23 23:15 main: step 07 planned. S07-T01 done (SupportZ moved into DistrictMesh, tested)
 - 2026-11-23 23:50 main: **Step 07 DONE**. Input System 1.14.0; fly cam; kinematic hovercab ported from driving.js (68 m/s, 1.25 m ride, box sweep); CAB.IMG cockpit overlay matches original; settings menu + PlayerPrefs; debug HUD. Drive test 0 failures in 3 districts (re-run by main)
 - 2026-11-24 00:10 main: docs/BACKLOG.md saved (bugs + QoL toggles from Ross's Game Dungeon review). Open follow-ups for step 07 cab: Q1 bounce slider, Q2 hover drift (not modelled), Q3 rear view. Added Quarantine > Play KCITY menu (PlayLauncher.cs)
+- 2026-11-24 00:20 user: driving feel OK (step 07 human check). User OK to COMMIT TileClassification assets (block-ID tags only, no game content). Step 08 planned
