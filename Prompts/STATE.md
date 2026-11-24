@@ -30,7 +30,7 @@ Two subagents run step 03 (Board S03-T02, S03-T03). When they report: build, run
 | ID | Task | Owns | Deps | Owner | Status | Acceptance |
 |----|------|------|------|-------|--------|------------|
 | S03-T01 | Quarantine.Export project + API stubs (Png, Wav, JsonDump, Render, Exporter) | src/Quarantine.Export/ExportApi.cs, csproj refs | - | main | DONE | builds |
-| S03-T02 | Implement Export + CLI export/dump-json/validate + tests | src/Quarantine.Export/*, src/Quarantine.Cli/*, Tests/ExportTests.cs | T01 | subagent:export | IN_PROGRESS | export --type all ok, validate table all pass |
+| S03-T02 | Implement Export + CLI export/dump-json/validate + tests | src/Quarantine.Export/*, src/Quarantine.Cli/*, Tests/ExportTests.cs | T01 | subagent:export | DONE | export --type all ok, validate table all pass |
 | S03-T03 | Explorer GUI: tree+search, folder picker, SPR/IMG/palette/textures/VOC/ENC/FLI panes, property grid + hex, log, export menu | src/Quarantine.Explorer/* | T01 | subagent:explorer | IN_PROGRESS | builds; every pane opens its type |
 | S03-T04 | Integrate, screenshots, docs, acceptance | docs/* | T02,T03 | main | TODO | sprites look right; screenshots for user |
 
@@ -47,3 +47,4 @@ Two subagents run step 03 (Board S03-T02, S03-T03). When they report: build, run
 - 2026-11-23 18:20 subagent:world: S02-T02 done, 28 tests pass. District idx 0-5 = CITY,KCITY,PCITY,JCITY,WCITY,SCITY (from EXE). Banks from EXE DS:64E8. DS:ABA8 = id-1 for all ids. 7 wall refs hit image 12/13 of 12-entry banks; 14 CITY placements exceed OBJECTS.SPR (23 entries, images used 0..48; KOBJECTS has 49); 4 of 6 BSPs are stale vs their BLK
 - 2026-11-23 18:22 main: **Step 02 DONE** (T01-T07): parsers for every format, GameData, 576 real-data tests pass (23 pass/26 skip without data); FORMATS.md promoted. NEEDS_USER gate: MAP/BLK/texture leftovers (CITY placements vs OBJECTS.SPR)
 - 2026-11-23 18:50 main: user said "proceed" at the step 02 gate. Step 03 planned; S03-T01 Export project scaffold done
+- 2026-11-23 19:00 subagent:export: S03-T02 done. validate: 550 files, 0 fail (7 raw, 9 non-data). export --type all: 5,120 files, 0 errors, 8 s. 583 tests pass
