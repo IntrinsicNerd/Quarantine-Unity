@@ -405,26 +405,7 @@ sealed class DistrictGpu
         return p;
     }
 
-    /// <summary>Z of the lowest upward-facing floor of the cell containing (x, y), or 0 when none.
-    /// shortcut: picks the lowest floor, so under a bridge you get the street; take a hint height if bridges matter.</summary>
-    public float SupportZ(float x, float y)
-    {
-        int cx = (int)Math.Floor(x / DistrictLayout.CellSize), cy = (int)Math.Floor(y / DistrictLayout.CellSize);
-        if (cx < 0 || cy < 0 || cx >= Mesh.Map.Width || cy >= Mesh.Map.Height) return 0;
-        float best = float.NaN;
-        foreach (var f in Mesh.BuildCell(cx, cy))
-            if (f.Kind == FaceKind.Floor && !f.Ceiling && Inside(f.Vertices, x, y) && !(f.Vertices[0].Z <= best))
-                best = f.Vertices[0].Z;
-        return float.IsNaN(best) ? 0 : best;
-    }
-
-    static bool Inside(Vector3[] v, float x, float y)
-    {
-        bool inside = false;
-        for (int i = 0, j = v.Length - 1; i < v.Length; j = i++)
-            if ((v[i].Y > y) != (v[j].Y > y) && x <= (v[j].X - v[i].X) * (y - v[i].Y) / (v[j].Y - v[i].Y) + v[i].X) inside = !inside;
-        return inside;
-    }
+    public float SupportZ(float x, float y) => Mesh.SupportZ(x, y);
 
     /// <summary>The new-game camera: KCITY spawn, cab eye height, game FOV, level, facing the spawn heading.</summary>
     public Camera SpawnCamera(float eyeHeight = Camera.GameEyeHeight, float fov = 0)

@@ -501,28 +501,9 @@ namespace Quarantine.Editor
         static void SpawnPose(DistrictMesh m, out Vector3 pos, out Quaternion rot)
         {
             var sp = DistrictLayout.NewGameSpawn;
-            float z = SupportZ(m, sp.Position.X, sp.Position.Y);
+            float z = m.SupportZ(sp.Position.X, sp.Position.Y);
             pos = QuarantineWorld.Position(new NVec3(sp.Position.X, sp.Position.Y, z - DistrictLayout.CabRideHeight));
             rot = Quaternion.Euler(0, DistrictLayout.HeadingToUnityYaw(sp.Heading), 0);
-        }
-
-        /// <summary>Z of the lowest upward-facing floor of the cell containing (x, y), or 0 (port of Explorer DistrictGpu.SupportZ).</summary>
-        static float SupportZ(DistrictMesh m, float x, float y)
-        {
-            int cx = (int)Math.Floor(x / DistrictLayout.CellSize), cy = (int)Math.Floor(y / DistrictLayout.CellSize);
-            if (cx < 0 || cy < 0 || cx >= m.Map.Width || cy >= m.Map.Height) return 0;
-            float best = float.NaN;
-            foreach (var f in m.BuildCell(cx, cy))
-                if (f.Kind == FaceKind.Floor && !f.Ceiling && Inside(f.Vertices, x, y) && !(f.Vertices[0].Z <= best)) best = f.Vertices[0].Z;
-            return float.IsNaN(best) ? 0 : best;
-        }
-
-        static bool Inside(NVec3[] v, float x, float y)
-        {
-            bool inside = false;
-            for (int i = 0, j = v.Length - 1; i < v.Length; j = i++)
-                if ((v[i].Y > y) != (v[j].Y > y) && x <= (v[j].X - v[i].X) * (y - v[i].Y) / (v[j].Y - v[i].Y) + v[i].X) inside = !inside;
-            return inside;
         }
 
         static void EnsureFolder(string path)

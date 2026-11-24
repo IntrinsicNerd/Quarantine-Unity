@@ -147,6 +147,15 @@ public class LayoutTests
         Assert.Contains(under, f => Math.Abs(f.Vertices[0].Z - (s.Position.Z + DistrictLayout.CabRideHeight)) <= 4);
     }
 
+    [GameDataFact]
+    public void SupportZ_finds_the_spawn_floor_and_is_zero_off_map()
+    {
+        var s = DistrictLayout.NewGameSpawn;
+        var m = DistrictMesh.Load(Game(), Textures.Districts[s.District]);
+        Assert.Equal(s.Position.Z + DistrictLayout.CabRideHeight, m.SupportZ(s.Position.X, s.Position.Y), 3);
+        Assert.Equal(0f, m.SupportZ(-1000, -1000));
+    }
+
     static bool Contains(Vector3[] poly, Vector3 p)
     {
         bool inside = false;

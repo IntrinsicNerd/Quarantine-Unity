@@ -4,7 +4,7 @@ Current step: 03
 Updated: 2026-11-23 18:45
 
 ## Next action
-Plan step 07 (Prompts/07_camera_and_hovercab.md). First move SupportZ (ground height at a point; duplicated in Explorer WorldRenderer + Unity DistrictImporter) into Formats DistrictLayout/DistrictMesh with a test, since the cab needs it. Spawn: DistrictLayout.SpawnPoint in District_KCITY scene ("Spawn" object exists).
+subagent:cab is doing S07-T02. When it reports: Unity batch compile (0 error CS), run its DriveTest batch (no fall-through / no wall pass-through), look at its cockpit PNGs, check git status (no game data), then docs + commit "Step 07: camera, hovercab, settings".
 
 ## Open question
 
@@ -19,7 +19,7 @@ Plan step 07 (Prompts/07_camera_and_hovercab.md). First move SupportZ (ground he
 | 04 | 04_world_format_validation.md | DONE | check SCITY ID 19 + MAP marker bits visually |
 | 05 | 05_unity_project_setup.md | DONE | |
 | 06 | 06_unity_world_import.md | DONE | |
-| 07 | 07_camera_and_hovercab.md | TODO | |
+| 07 | 07_camera_and_hovercab.md | IN_PROGRESS | |
 | 08 | 08_traffic.md | TODO | |
 | 09 | 09_pedestrians.md | TODO | |
 | 10 | 10_polish_and_build.md | TODO | CD has 11 Red Book music tracks (cue/bin in QUARANTINE_CD_DIR) |
@@ -29,9 +29,12 @@ Plan step 07 (Prompts/07_camera_and_hovercab.md). First move SupportZ (ground he
 ## Board (current step)
 | ID | Task | Owns | Deps | Owner | Status | Acceptance |
 |----|------|------|------|-------|--------|------------|
+| S07-T01 | Move SupportZ into DistrictMesh (was duplicated in Explorer + importer) + test | Formats/DistrictMesh.cs, Explorer/WorldRenderer.cs, Unity DistrictImporter.cs, LayoutTests | - | main | DONE | 593 tests; Unity 0 errors |
+| S07-T02 | Input System; free-fly cam (F1/F2); hovercab (ported tuning, raycast hover, wall slide) + tuning SO; dashboard overlay from game data; settings menu (Esc, PlayerPrefs); debug HUD (F3); Player prefab placed by importer; batch DriveTest + cockpit render | UnityProject/Assets/Quarantine/**, Packages/manifest.json, ProjectSettings | T01 | subagent:cab | IN_PROGRESS | drive test passes; settings persist |
+| S07-T03 | Verify, docs, commit | docs/* | T02 | main | TODO | acceptance |
 
 ## Lanes / active workers
-none
+- subagent:cab S07-T02
 
 ## Log
 - 2026-11-23 17:15 main: runner initialized (git init, STATE.md, session-start block in CLAUDE.md)
@@ -54,3 +57,4 @@ none
 - 2026-11-23 22:30 main: **Step 05 DONE**. UnityProject (6000.0.45f1, URP 17.0.4), DLL sync, settings + Validate (550 files 0 fail inside Unity), smoke sprite correct, 0 compile errors
 - 2026-11-23 22:40 main: step 06 planned (single lane). Deviation: district scenes/prefabs go to Assets/_Imported/Scenes (gitignored) not Assets/Quarantine/Scenes, because they are derived from game data (CLAUDE.md rule 1 beats step prompt)
 - 2026-11-23 23:00 main: **Step 06 DONE**. Importer (texture arrays, chunks, billboards, colliders, Tile Inspector, debug tiles); 6 districts, 1,451 files, idempotent; Unity spawn render matches Explorer; benchmark 0.7-1.8 ms/frame at 1440p (RTX 4060)
+- 2026-11-23 23:15 main: step 07 planned. S07-T01 done (SupportZ moved into DistrictMesh, tested)
