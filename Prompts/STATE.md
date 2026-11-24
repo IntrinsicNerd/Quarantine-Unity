@@ -4,7 +4,7 @@ Current step: 02
 Updated: 2026-11-23 18:30
 
 ## Next action
-Plan step 02: read Prompts/02_format_library.md and docs/FORMATS.md (verified layouts + open questions), break the step into sub-tasks on the Board (one parser per format family; candidates for parallel subagents: SPR+IMG/palette, MAP+BLK, DAT tables, ENC/VOC/FLI/ZZZ), then start the first one.
+Four subagents are writing parsers (Board T02-T05). When they report: check each one's files exist and `dotnet test` passes with QUARANTINE_DOS_DIR set; commit each lane as S02-T0n. If a session restarted and a lane's files are missing/incomplete, re-dispatch that lane. Then do S02-T06 (GameData.cs).
 
 ## Open question
 
@@ -29,10 +29,18 @@ Plan step 02: read Prompts/02_format_library.md and docs/FORMATS.md (verified la
 ## Board (current step)
 | ID | Task | Owns | Deps | Owner | Status | Acceptance |
 |----|------|------|------|-------|--------|------------|
+| S02-T01 | Shared core: FormatError, TestData + [GameDataFact]/[GameDataTheory] skip attrs | Formats/FormatError.cs, Tests/TestData.cs | - | main | DONE | builds, tests pass |
+| S02-T02 | World: MAP (tile word fields), BLK (lossless records), BSP stream, wall/floor/object texture resolution | Formats/Map.cs, Blk.cs, Bsp.cs, Textures.cs; Tests/WorldTests.cs | T01 | subagent:world | IN_PROGRESS | every MAP/BLK/BSP parses + consumes file; ids/materials resolve |
+| S02-T03 | DAT tables: TEXTURE/FLOOR/DATA/ANIM/OBJ/COLLDAT/TRIGDAT/BAY/config | Formats/DatTables.cs; Tests/DatTests.cs | T01 | subagent:dat | IN_PROGRESS | every DAT parses |
+| S02-T04 | Images: Palette (IMAGEX table), SPR (+planar), IMG (IMAGEX GIF LZW), golden SPR vs quarantine-decode | Formats/Palette.cs, Spr.cs, Img.cs; Tests/ImageTests.cs; tools/golden/ | T01 | subagent:images | IN_PROGRESS | all 366 SPR + 43 IMG decode; golden hash matches |
+| S02-T05 | Misc: VOC, ENC, FLI header, LZSS+ZZZ, KPG, GAM, SET/NEW raw | Formats/Voc.cs, Enc.cs, Fli.cs, Lzss.cs, Zzz.cs, Kpg.cs, Gam.cs, RawData.cs; Tests/MiscTests.cs | T01 | subagent:misc | IN_PROGRESS | every file parses |
+| S02-T06 | GameData discovery + cross-file invariant tests | Formats/GameData.cs; Tests/GameDataTests.cs | T02-T05 | main | TODO | invariants pass |
+| S02-T07 | FORMATS.md promotion, PROGRESS.md, acceptance | docs/* | T06 | main | TODO | dotnet test passes with + without data |
 
 ## Lanes / active workers
-none
+- subagent:world S02-T02, subagent:dat S02-T03, subagent:images S02-T04, subagent:misc S02-T05 (parallel, disjoint files)
 
 ## Log
 - 2026-11-23 17:15 main: runner initialized (git init, STATE.md, session-start block in CLAUDE.md)
 - 2026-11-23 18:30 main: **Step 01 DONE** (T01–T09). Skeleton + tools; reference repos (Seabrook = MIT, quarantine-decode = GPL, read-only); RESEARCH.md; canonical patched CD install at C:\Games\Quarantine\Q (user ran installer by hand); run_original.bat reaches mode 13h; inventory matches Seabrook corpus exactly; FORMATS.md verified against all files. Accidental gamefiles/ commit was undone with user OK.
+- 2026-11-23 18:12 main: step 02 planned; S02-T01 done (shared core); dispatching 4 parser subagents
