@@ -10,7 +10,8 @@ Quarantine.Formats   netstandard2.1 class library: every parser, no UI deps (sam
    ├──► Quarantine.Export     net8.0: PNG/WAV/JSON writers, palette rule, exporter (shared by the two below)
    ├──► Quarantine.Explorer   WinForms GUI: browse, preview, hex view, export, Tools menu   (step 03)
    ├──► Quarantine.Cli        export / dump-json / validate / inventory / nrg2cue           (step 01+)
-   └──► Unity importer        editor scripts read the originals at import time → UnityProject/Assets/_Imported (gitignored)
+   └──► UnityProject (Unity 6000.0.45f1, URP)   the DLL is copied to Assets/Quarantine/Plugins by a post-build step;
+        Quarantine.Runtime / Quarantine.Editor asmdefs; the importer (step 06) reads the originals → Assets/_Imported (gitignored)
                                    │
                                    ▼
                               district scenes/prefabs → runtime (camera, cab, traffic, peds)

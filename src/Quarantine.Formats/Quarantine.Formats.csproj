@@ -5,4 +5,12 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
+  <!-- Copy the built DLL + PDB into the Unity project, only when that folder exists (so CI / other checkouts don't break). -->
+  <PropertyGroup>
+    <UnityPluginsDir>$(MSBuildThisFileDirectory)..\..\UnityProject\Assets\Quarantine\Plugins\</UnityPluginsDir>
+  </PropertyGroup>
+  <Target Name="CopyToUnity" AfterTargets="Build" Condition="Exists('$(UnityPluginsDir)')">
+    <Copy SourceFiles="$(TargetPath);$(TargetDir)$(TargetName).pdb" DestinationFolder="$(UnityPluginsDir)" SkipUnchangedFiles="true" />
+  </Target>
+
 </Project>

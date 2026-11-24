@@ -52,3 +52,30 @@ gamefiles/
 
 # Screenshots contain game art
 docs/screenshots/
+
+# Unity project (UnityProject/): generated folders and IDE files. ProjectSettings/, Packages/ and Assets/**.meta stay tracked.
+UnityProject/[Oo]bj/
+UnityProject/[Bb]uild/
+UnityProject/[Bb]uilds/
+UnityProject/[Mm]emoryCaptures/
+UnityProject/[Rr]ecordings/
+UnityProject/.vs/
+UnityProject/.vscode/
+UnityProject/.idea/
+UnityProject/*.csproj
+UnityProject/*.sln
+UnityProject/*.slnx
+UnityProject/*.suo
+UnityProject/*.pidb
+UnityProject/*.booproj
+UnityProject/*.svd
+UnityProject/sysinfo.txt
+UnityProject/*.apk
+UnityProject/*.aab
+UnityProject/*.unitypackage
+UnityProject/crashlytics-build.properties
+UnityProject/Assets/_Imported.meta
+UnityProject/Assets/StreamingAssets/aa*
+# Formats DLL is build output (tools/sync_formats_to_unity.ps1); its .meta stays tracked to keep the GUID and import settings.
+UnityProject/Assets/Quarantine/Plugins/Quarantine.Formats.dll
+UnityProject/Assets/Quarantine/Plugins/Quarantine.Formats.pdb

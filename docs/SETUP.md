@@ -9,6 +9,15 @@ Run `tools\fetch_tools.ps1` once per machine. It installs everything below throu
 | 7-Zip | opening the CD image | `winget install 7zip.7zip` | `C:\Program Files\7-Zip\7z.exe` |
 | DOSBox Staging | running the original game | `winget install DOSBoxStaging.DOSBoxStaging` | `%LOCALAPPDATA%\Programs\DOSBox Staging\dosbox.exe` |
 
+## Unity
+- Editor **6000.0.45f1** (Unity 6 LTS) via Unity Hub. You sign in to the Hub once for the licence; batch mode then works.
+- Open `UnityProject/` in the Hub. The project uses URP 17.0.4.
+- `Quarantine.Formats.dll` gets into `UnityProject/Assets/Quarantine/Plugins/` automatically after every `dotnet build` of Formats, or by running `tools\sync_formats_to_unity.ps1` (Release). The DLL is gitignored; its `.meta` is tracked.
+- Data path inside Unity: **Quarantine ▸ Settings…** (stored in EditorPrefs and never committed; defaults to `QUARANTINE_DOS_DIR`). **Validate data** runs the same checks as `Quarantine.Cli validate`.
+- Smoke test: **Quarantine ▸ Debug ▸ Load Palette + One Sprite**.
+- Batch mode: `Unity.exe -batchmode -quit -projectPath UnityProject -executeMethod Quarantine.Editor.DataValidator.RunBatch` (or `SmokeTest.RunBatch -smokeOut file.png`). Pass `-dataPath <dir>` if the env var isn't visible.
+- Not installed: the `com.unity.ide.visualstudio` package. Add it in Package Manager if Unity doesn't open scripts in Visual Studio 2022.
+
 ## Game data
 - Originals (never modified): `C:\Games\Quarantine_src\{dos,iso,patch}`
 - Canonical patched install: `C:\Games\Quarantine\Q` (see `docs/DATA_SOURCES.md`).

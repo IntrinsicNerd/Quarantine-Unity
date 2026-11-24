@@ -1,5 +1,23 @@
 # Progress
 
+## Step 05: Unity project + Formats DLL integration — DONE (2026-11-23)
+**Done**
+- `UnityProject/` on Unity 6000.0.45f1 with URP 17.0.4: folders `Assets/Quarantine/{Runtime,Editor,Plugins,Scenes,Settings}`, asmdefs `Quarantine.Runtime` and `Quarantine.Editor` (editor-only), and `Assets/_Imported/` (gitignored).
+- DLL sync: a post-build target in the Formats csproj, plus `tools/sync_formats_to_unity.ps1`.
+- `GameData.Parse` / `IsDataFormat` moved into Formats, so Unity validates with the same code as the CLI.
+- `QuarantinePaths`: in the editor the path comes from EditorPrefs, in builds from `quarantine_data_path.txt` next to the exe, falling back to the env var. `QuarantineSettings` asset (holds no path). Settings window with Validate data. Smoke test menu and `SmokeTest.RunBatch`.
+
+**Verified**
+- Batch-mode open: 0 compile errors.
+- Validate from inside Unity: 550 files, 0 failures. That's the same result as the CLI.
+- Smoke test: WALL1 frame 0 comes out as a 64×64 RGBA32 point-filtered texture with the correct colours (the same image as the Explorer shows).
+- Git tracks only scripts, settings and `.meta` files: no Library, `_Imported`, DLL or game data.
+
+**Not verified**
+- Nobody has opened the project in the interactive editor yet (the smoke-test scene is only checked in batch mode).
+- No VS 2022 IDE package is installed.
+- Every Formats build, Debug included, overwrites the plugin DLL.
+
 ## Step 04: world rendering validated in Explorer — DONE (2026-11-23, **user confirmed 2 viewpoints match**)
 **Done**
 - `Quarantine.Formats/DistrictLayout.cs` + `DistrictMesh.cs`: the shared tile→world math Unity will reuse. Ported from Seabrook's `district-mesh.js` (MIT).
