@@ -33,7 +33,12 @@ The spec later steps build on. Detail and citations for anything marked *Documen
 
 All integers are little-endian unless stated.
 
-## Coordinates and units (Documented, SB; RESEARCH §3)
+## Coordinates and units — **Verified** (step 04: spawn render matches the original game; code in `DistrictLayout.cs`)
+- Engine: **X = east, Y = south, Z = down** (right-handed). Unity: `(x, −z, −y)` gives X = east, Y = up, Z = north, with no mirroring.
+- Heading: 0 = south, 90 = east, counter-clockwise seen from above; 5,760 units per turn.
+- Eye = cab origin = 20 units above the supporting floor. Horizontal FOV is 64° (`2·atan(160/256)`).
+
+The original notes from SB (RESEARCH §3) are kept below.
 - One MAP cell is 512 world units. Block-local geometry is offset by `(cellX*512, cellY*512)`.
 - **Z is negative-up.** Floor Z = `20 + 4*heightByte`.
 - Heading: 5760 units per full turn.

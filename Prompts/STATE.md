@@ -1,13 +1,12 @@
 # Quarantine Port — Run State
-STATUS: NEEDS_USER         <!-- RUNNING | NEEDS_USER | DONE -->
+STATUS: RUNNING            <!-- RUNNING | NEEDS_USER | DONE -->
 Current step: 03
 Updated: 2026-11-23 18:45
 
 ## Next action
-Wait for the user's answer to the step 04 gate. If confirmed: S04-T05 docs (PROGRESS.md mismatches list, FORMATS.md), commit "Step 04: world rendering validated in explorer", then plan step 05. If not: fix what they point out.
+Plan step 05 (Prompts/05_unity_project_setup.md). First check Unity Hub / editor install state; a Unity license needs the user to sign in to Unity Hub (gate if not done).
 
 ## Open question
-MANDATORY step 04 gate: do our renders match the original game? Side-by-sides: docs/screenshots/compare/sidebyside_spawn.png (shot #1, exact spawn pose) and sidebyside_under_structure.png (shot #5, ~700 units east). Answer "match" / "no: <what differs>".
 
 ## User input
 
@@ -17,7 +16,7 @@ MANDATORY step 04 gate: do our renders match the original game? Side-by-sides: d
 | 01 | 01_bootstrap_and_research.md | DONE | user still to eyeball run_original.bat |
 | 02 | 02_format_library.md | DONE | 576 tests; gate: CITY placements/OBJECTS.SPR open |
 | 03 | 03_asset_explorer_gui.md | DONE | Tools menu = GUI for inventory/validate/nrg2cue; user to eyeball sprites |
-| 04 | 04_world_format_validation.md | IN_PROGRESS | check SCITY ID 19 + MAP marker bits visually |
+| 04 | 04_world_format_validation.md | DONE | check SCITY ID 19 + MAP marker bits visually |
 | 05 | 05_unity_project_setup.md | TODO | |
 | 06 | 06_unity_world_import.md | TODO | |
 | 07 | 07_camera_and_hovercab.md | TODO | |
@@ -30,11 +29,6 @@ MANDATORY step 04 gate: do our renders match the original game? Side-by-sides: d
 ## Board (current step)
 | ID | Task | Owns | Deps | Owner | Status | Acceptance |
 |----|------|------|------|-------|--------|------------|
-| S04-T01 | run_original.bat saves Ctrl+F5 shots (raw+upscaled) to docs/screenshots/reference; REFERENCE_SHOTS.md | tools/run_original.bat, docs/REFERENCE_SHOTS.md | - | main | DONE | instructions given |
-| S04-T02 | DistrictLayout (axes, heading, spawn) + DistrictMesh (faces from MAP+BLK, port of Seabrook district-mesh.js) + LayoutTests | Formats/DistrictLayout.cs, DistrictMesh.cs; Tests/LayoutTests.cs | - | subagent:geometry | DONE | 9 tests; all districts build; spawn floor ok; 92.8% edge continuity |
-| S04-T03 | Explorer: top-down MAP view (overlays, hover, click) + 3D viewport (block, neighbourhood, whole district, free-fly, wireframe, placements) + spawn-view camera preset | src/Quarantine.Explorer/* (+ NuGet OpenTK) | T02 | subagent:viewer | DONE | all 6 districts render, no gaps/flips |
-| S04-T04 | Reference screenshots from original game | docs/screenshots/reference (gitignored) | T01 | user | DONE | 8 shots, notes.txt |
-| S04-T05 | Match viewpoints, compare, PROGRESS.md, USER CONFIRMS >=2 match (gate) | docs/* | T03,T04 | main | TODO | user OK |
 
 ## Lanes / active workers
 none
@@ -55,3 +49,4 @@ none
 - 2026-11-23 19:35 user: S04-T04 reference shots taken (8). Key: #1 spawn facing E (known pose), #5 under structure east of spawn, #6 CP-logo walls, #7 city map
 - 2026-11-23 19:45 subagent:geometry: S04-T02 done. Engine X=east, Y=south, Z=down; Unity=(x,-z,-y), no mirroring. Faces: CITY 74.8k, KCITY 114k, PCITY 70k, JCITY 142k, WCITY 129k, SCITY 4.3k. 0 vertices outside cells; 92.8% floor-edge continuity; spawn floor ok
 - 2026-11-23 21:45 subagent:viewer: S04-T03 done. Explorer map pane + OpenTK 4.9.4 3D view (offscreen FBO), --render/--render-spawn. main: spawn render matches shot #1; east+700 matches shot #5 incl. street pickups. Known diffs: no distance darkening, no sky panorama, roofs open, SCITY sparse floors. NEEDS_USER gate
+- 2026-11-23 21:55 main: **Step 04 DONE**. User confirmed spawn + under-structure renders match the original game. DistrictLayout/DistrictMesh verified; Explorer map + 3D views. 592 tests

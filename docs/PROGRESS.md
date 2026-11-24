@@ -1,5 +1,34 @@
 # Progress
 
+## Step 04: world rendering validated in Explorer — DONE (2026-11-23, **user confirmed 2 viewpoints match**)
+**Done**
+- `Quarantine.Formats/DistrictLayout.cs` + `DistrictMesh.cs`: the shared tile→world math Unity will reuse. Ported from Seabrook's `district-mesh.js` (MIT).
+  - Engine axes: X = east, Y = south, Z = down. Unity = (x, −z, −y), so east/north/up are kept and nothing is mirrored.
+  - Heading: 5,760 units per turn; heading 90° = east.
+  - One cell = 512 units. Floor Z = 20 + 4·h. The eye is 20 units above the floor. Horizontal FOV is 64°.
+- Explorer:
+  - **Top-down map pane:** block IDs, variant/marker overlays, grid, textured view, hover readout, click to select.
+  - **OpenTK 3D view:** block, neighbourhood or whole district; free-fly; wireframe, normals, labels, placements, contact-class colours; Spawn view.
+  - **Headless renders:** `--render` and `--render-spawn`.
+- Reference shots from the original game: `docs/screenshots/reference/` (gitignored), with notes.
+
+**Verified**
+- **Spawn pose:** KCITY (135,19), heading east. Our render matches the game's shot: structure position and size, pillars, STOP sign, lamp posts. The user confirmed.
+- **About 700 units east, under the structure:** it matches, including the street pickups in the same places. The user confirmed.
+- **All 6 districts render** with no gaps or flipped walls, and no vertex leaves its cell. 92.8% of floor edges continue into the neighbouring cell. 592 tests pass in total.
+
+**Mismatches and differences** (all expected, none geometric)
+- The game darkens with distance (16 depth-shade remaps; RESEARCH §3); we don't yet.
+- The game shows a sky panorama (`*SKY.IMG`, upper 320×100); ours is a flat colour.
+- Roofs are open: Seabrook's roof infill wasn't ported. Unity needs a roof fill.
+- The top deck sits about 2–3 game pixels higher than in the game. That's within the screenshot's precision.
+
+**Open**
+- SCITY has only 387 floors against 3,910 walls. Is that the real data, or are floors dropped while building the mesh? Not investigated.
+- 20 unresolved wall faces in JCITY, and 922 CITY placements past `OBJECTS.SPR`. Both show as magenta.
+- The BSP filter hides 0 faces. Z-fighting wasn't seen in the renders we checked; Unity may still need a small depth bias for coplanar decals.
+- Contact classes seen: 0, 1, 4, 5, 6, 8 and 9 (trees). Classes 4 and 5 (slide) are the most common. They'll become colliders later.
+
 ## Step 03: asset explorer GUI + CLI exporter — DONE (2026-11-23)
 **Done**
 - `src/Quarantine.Explorer` (WinForms):
