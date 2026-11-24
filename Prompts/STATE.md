@@ -4,7 +4,7 @@ Current step: 03
 Updated: 2026-11-23 18:45
 
 ## Next action
-Plan step 04 (Prompts/04_world_format_validation.md) on the Board. Carry over: CITY placements vs OBJECTS/KOBJECTS, wall image 12/13 refs, SCITY ID 19, MAP marker bits. Step 04 ends with a MANDATORY user visual-confirmation gate.
+subagent:geometry is writing DistrictLayout/DistrictMesh (S04-T02). When it reports: verify LayoutTests, commit, then dispatch S04-T03 (Explorer map + 3D views on DistrictMesh). Meanwhile the user takes reference shots per docs/REFERENCE_SHOTS.md (S04-T04). Step 04 ends with a MANDATORY user visual OK (S04-T05).
 
 ## Open question
 
@@ -16,7 +16,7 @@ Plan step 04 (Prompts/04_world_format_validation.md) on the Board. Carry over: C
 | 01 | 01_bootstrap_and_research.md | DONE | user still to eyeball run_original.bat |
 | 02 | 02_format_library.md | DONE | 576 tests; gate: CITY placements/OBJECTS.SPR open |
 | 03 | 03_asset_explorer_gui.md | DONE | Tools menu = GUI for inventory/validate/nrg2cue; user to eyeball sprites |
-| 04 | 04_world_format_validation.md | TODO | check SCITY ID 19 + MAP marker bits visually |
+| 04 | 04_world_format_validation.md | IN_PROGRESS | check SCITY ID 19 + MAP marker bits visually |
 | 05 | 05_unity_project_setup.md | TODO | |
 | 06 | 06_unity_world_import.md | TODO | |
 | 07 | 07_camera_and_hovercab.md | TODO | |
@@ -45,3 +45,4 @@ none
 - 2026-11-23 18:50 main: user said "proceed" at the step 02 gate. Step 03 planned; S03-T01 Export project scaffold done
 - 2026-11-23 19:00 subagent:export: S03-T02 done. validate: 550 files, 0 fail (7 raw, 9 non-data). export --type all: 5,120 files, 0 errors, 8 s. 583 tests pass
 - 2026-11-23 19:10 main: **Step 03 DONE**. Explorer (tree/search, SPR/IMG/palette/textures/VOC/ENC/FLI panes, property grid + hex, log, export menu, --selftest) + Quarantine.Export + CLI export/dump-json/validate. Self-test 9 panes PASS; screenshots in docs/screenshots (gitignored) sent to user. 583 tests pass
+- 2026-11-23 19:20 main: step 04 planned; S04-T01 done (capture dir + REFERENCE_SHOTS.md); geometry subagent dispatched
