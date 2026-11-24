@@ -1,12 +1,13 @@
 # Quarantine Port — Run State
-STATUS: RUNNING            <!-- RUNNING | NEEDS_USER | DONE -->
+STATUS: NEEDS_USER         <!-- RUNNING | NEEDS_USER | DONE -->
 Current step: 03
 Updated: 2026-11-23 18:45
 
 ## Next action
-subagent:viewer is building the Explorer map + 3D views (S04-T03). When it reports: build, run --selftest, render the spawn view and compare with docs/screenshots/reference/image0001.png, then S04-T05: show the user side-by-sides and ASK for confirmation (mandatory gate).
+Wait for the user's answer to the step 04 gate. If confirmed: S04-T05 docs (PROGRESS.md mismatches list, FORMATS.md), commit "Step 04: world rendering validated in explorer", then plan step 05. If not: fix what they point out.
 
 ## Open question
+MANDATORY step 04 gate: do our renders match the original game? Side-by-sides: docs/screenshots/compare/sidebyside_spawn.png (shot #1, exact spawn pose) and sidebyside_under_structure.png (shot #5, ~700 units east). Answer "match" / "no: <what differs>".
 
 ## User input
 
@@ -31,12 +32,12 @@ subagent:viewer is building the Explorer map + 3D views (S04-T03). When it repor
 |----|------|------|------|-------|--------|------------|
 | S04-T01 | run_original.bat saves Ctrl+F5 shots (raw+upscaled) to docs/screenshots/reference; REFERENCE_SHOTS.md | tools/run_original.bat, docs/REFERENCE_SHOTS.md | - | main | DONE | instructions given |
 | S04-T02 | DistrictLayout (axes, heading, spawn) + DistrictMesh (faces from MAP+BLK, port of Seabrook district-mesh.js) + LayoutTests | Formats/DistrictLayout.cs, DistrictMesh.cs; Tests/LayoutTests.cs | - | subagent:geometry | DONE | 9 tests; all districts build; spawn floor ok; 92.8% edge continuity |
-| S04-T03 | Explorer: top-down MAP view (overlays, hover, click) + 3D viewport (block, neighbourhood, whole district, free-fly, wireframe, placements) + spawn-view camera preset | src/Quarantine.Explorer/* (+ NuGet OpenTK) | T02 | subagent:viewer | TODO | all 6 districts render, no gaps/flips |
+| S04-T03 | Explorer: top-down MAP view (overlays, hover, click) + 3D viewport (block, neighbourhood, whole district, free-fly, wireframe, placements) + spawn-view camera preset | src/Quarantine.Explorer/* (+ NuGet OpenTK) | T02 | subagent:viewer | DONE | all 6 districts render, no gaps/flips |
 | S04-T04 | Reference screenshots from original game | docs/screenshots/reference (gitignored) | T01 | user | DONE | 8 shots, notes.txt |
 | S04-T05 | Match viewpoints, compare, PROGRESS.md, USER CONFIRMS >=2 match (gate) | docs/* | T03,T04 | main | TODO | user OK |
 
 ## Lanes / active workers
-- subagent:viewer S04-T03
+none
 
 ## Log
 - 2026-11-23 17:15 main: runner initialized (git init, STATE.md, session-start block in CLAUDE.md)
@@ -53,3 +54,4 @@ subagent:viewer is building the Explorer map + 3D views (S04-T03). When it repor
 - 2026-11-23 19:20 main: step 04 planned; S04-T01 done (capture dir + REFERENCE_SHOTS.md); geometry subagent dispatched
 - 2026-11-23 19:35 user: S04-T04 reference shots taken (8). Key: #1 spawn facing E (known pose), #5 under structure east of spawn, #6 CP-logo walls, #7 city map
 - 2026-11-23 19:45 subagent:geometry: S04-T02 done. Engine X=east, Y=south, Z=down; Unity=(x,-z,-y), no mirroring. Faces: CITY 74.8k, KCITY 114k, PCITY 70k, JCITY 142k, WCITY 129k, SCITY 4.3k. 0 vertices outside cells; 92.8% floor-edge continuity; spawn floor ok
+- 2026-11-23 21:45 subagent:viewer: S04-T03 done. Explorer map pane + OpenTK 4.9.4 3D view (offscreen FBO), --render/--render-spawn. main: spawn render matches shot #1; east+700 matches shot #5 incl. street pickups. Known diffs: no distance darkening, no sky panorama, roofs open, SCITY sparse floors. NEEDS_USER gate

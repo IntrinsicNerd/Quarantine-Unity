@@ -118,14 +118,17 @@ sealed class MainForm : Form
         }
         var pals = new TreeNode("Palettes");
         var texs = new TreeNode("Textures");
+        var dists = new TreeNode("Districts (map + 3D)");
         foreach (var d in Textures.Districts.Where(d => g.Has(d.FloorImg)))
         {
             string p = $"{d.FloorImg} ({d.Name})", t = $"{d.Stem} ({d.Name})";
             if (Match(p) || Match("palette")) pals.Nodes.Add(new TreeNode(p) { Tag = new Item("palette", p, d) });
             if (Match(t) || Match("textures")) texs.Nodes.Add(new TreeNode(t) { Tag = new Item("textures", t, d) });
+            if ((Match(t) || Match("districts")) && g.Has(d.MapFile) && g.Has(d.BlkFile)) dists.Nodes.Add(new TreeNode(t) { Tag = new Item("district", t, d) });
         }
         if (pals.Nodes.Count > 0) tree.Nodes.Add(pals);
         if (texs.Nodes.Count > 0) tree.Nodes.Add(texs);
+        if (dists.Nodes.Count > 0) tree.Nodes.Add(dists);
         if (f != "") tree.ExpandAll();
         tree.EndUpdate();
     }
@@ -185,6 +188,11 @@ sealed class MainForm : Form
                     Highlight(0x0D, 768); // IMAGEX global colour table
                     view = Scrolled(new PaletteView((Palette)parsed));
                     break;
+                case "district":
+                    parsed = it.District;
+                    SetHex(it.District!.MapFile);
+                    view = new WorldView(g, it.District!, LogError);
+                    break;
                 case "textures":
                     parsed = it.District;
                     SetHex(null);
@@ -218,7 +226,8 @@ sealed class MainForm : Form
             case EncFile e: return TextView(EncText(e));
             case Fli f: return FliPreview(name, f);
             case MapFile or BlkFile or BspFile:
-                return new Label { Text = "3D/map preview: see step 04.\nParsed properties are on the right.", Padding = new Padding(12) };
+                return new WorldView(g, Textures.ForStem(Path.GetFileNameWithoutExtension(name))
+                    ?? throw new InvalidOperationException($"{name} is not a district file"), LogError);
             default:
                 return new Label { Text = $"No preview for {o.GetType().Name}: see the properties and hex view.", Padding = new Padding(12) };
         }

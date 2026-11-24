@@ -11,6 +11,8 @@ static class Program
         ApplicationConfiguration.Initialize();
         if (args.Length >= 2 && args[0] == "--selftest")
             return SelfTest.Run(args[1]);
+        if (args.Length >= 1 && (args[0] == "--render" || args[0] == "--render-spawn"))
+            return RenderCommand.Run(args);
 
         var g = DataFolder.Choose(forcePicker: false);
         if (g == null) return 1;
