@@ -15,7 +15,7 @@ namespace Quarantine.Editor
     {
         static readonly string[] Districts = { "CITY", "KCITY", "PCITY", "JCITY", "WCITY" };
 
-        static void Finish(StringBuilder log, bool pass)
+        internal static void Finish(StringBuilder log, bool pass)
         {
             string outPath = BatchArgs.Get("-out");
             if (!string.IsNullOrEmpty(outPath)) File.WriteAllText(outPath, log.ToString());
@@ -23,10 +23,10 @@ namespace Quarantine.Editor
             EditorApplication.Exit(pass ? 0 : 1);
         }
 
-        static GameData Data() => new GameData(BatchArgs.Get("-dataPath") ?? QuarantinePaths.DataPath);
+        internal static GameData Data() => new GameData(BatchArgs.Get("-dataPath") ?? QuarantinePaths.DataPath);
 
         /// <summary>Opens a district with default settings, the cab parked at the spawn, and traffic initialised.</summary>
-        static TrafficSystem Open(string stem, GameData g, out PlayerRig rig)
+        internal static TrafficSystem Open(string stem, GameData g, out PlayerRig rig)
         {
             EditorSceneManager.OpenScene(DistrictImporter.ScenePath(stem), OpenSceneMode.Single);
             rig = Object.FindAnyObjectByType<PlayerRig>() ?? throw new InvalidOperationException($"no Player in {stem}; re-import");
@@ -241,7 +241,7 @@ namespace Quarantine.Editor
             Finish(log, pass);
         }
 
-        static void Shot(TrafficSystem t, PlayerRig rig, string path, StringBuilder log, bool placeCamera = true)
+        internal static void Shot(TrafficSystem t, PlayerRig rig, string path, StringBuilder log, bool placeCamera = true)
         {
             const int w = 1920, h = 1080;
             var cam = rig.cam;

@@ -1,0 +1,444 @@
+using System;
+using System.Collections.Generic;
+using Quarantine.Formats;
+using UnityEngine;
+using NVec3 = System.Numerics.Vector3;
+using Random = System.Random;
+
+namespace Quarantine
+{
+    /// <summary>
+    /// Ambient pedestrians on the Formats SidewalkGraph (docs/TRAFFIC.md "Pedestrians"). Our own behaviour; the original's
+    /// ped AI is not recovered. Peds wander node to node at walk speed (walk frames advance with distance walked), sometimes
+    /// stand for a few seconds, take crosswalks only when no car is near, and scatter from the cab when it comes close and
+    /// fast (they run along the graph, so never into walls). A few stand at the kerb waving (the hail frames). No combat,
+    /// "psychos", jaywalking or roof jumpers: gameplay is out of scope. Ticked by TrafficSystem before the cars, which brake
+    /// for peds via <see cref="GapAhead"/>. Pooled; Tick allocates nothing.
+    /// </summary>
+    public sealed class PedestrianSystem : MonoBehaviour
+    {
+        public TrafficTuning tuning;
+        public PlayerRig rig;
+        public TrafficSystem traffic;
+
+        public int LivePeds { get; private set; }
+        public int TargetPeds { get; private set; }
+        public int FleeEvents { get; private set; }
+        public int Fleeing { get; private set; }
+        public int Hailing { get; private set; }
+        public int Waiting { get; private set; }
+        public string Status { get; private set; } = "not initialised";
+        public bool Ready => nodePos != null && spawnable != null && spawnable.Length > 0;
+        public WalkProbe Probe { get; private set; }
+        public SidewalkGraph Graph { get; private set; }
+
+        public enum State { Walk, Idle, Hail, Wait }
+
+        public sealed class Ped
+        {
+            public GameObject go;
+            public DirectionalBillboard bb;
+            public bool active, fleeing;
+            public int walker, edge, from, to, pending;
+            public float s, speed, timer, waited, anim, fleeUntil;
+            public State state;
+            public Vector3 pos, prevPos, fwd;
+        }
+
+        public readonly List<Ped> peds = new List<Ped>();
+
+        Vector3[] nodePos;
+        int[] adjStart, adjList, edgeA, edgeB;
+        bool[] edgeCross, nodeKerb;
+        float[] edgeLen;
+        int[] spawnable;              // nodes in components of at least minWalkIsland
+        int[] near; int nearCount;    // spawnable nodes inside the radius (refreshed every second)
+        SpriteBank[] banks;
+        Material material;
+        Random rng = new Random(99);
+        float countTimer, clock;
+        Camera viewCam;
+        readonly Plane[] frustum = new Plane[6];
+        Vector3 lastCab; bool haveCab;
+
+        // Spatial grid (unity XZ, 16 m cells) of active peds, rebuilt every tick for the cars' sensors.
+        const float GridCell = 16f;
+        Vector3 gridMin; int gridW, gridH;
+        int[] gridHead, pedNext, touched; int touchedCount;
+
+        GameSettings Settings => rig != null ? rig.Settings : null;
+
+        void OnDestroy()
+        {
+            if (banks != null) foreach (var b in banks) if (b != null) Destroy(b.Texture);
+            if (material != null) Destroy(material);
+        }
+
+        public void Init(GameData g, DistrictInfo d, TrafficMap map, DistrictMesh mesh, int seed = 99)
+        {
+            rng = new Random(seed);
+            foreach (var p in peds) Release(p);
+            Probe = new WalkProbe((x, y) => mesh.BuildCell(x, y), map.Width, map.Height);
+            Graph = SidewalkGraph.Build(map, Probe);
+            var gr = Graph;
+            int n = gr.Nodes.Count, m = gr.Edges.Count;
+            nodePos = new Vector3[n]; nodeKerb = new bool[n];
+            for (int i = 0; i < n; i++)
+            {
+                var nd = gr.Nodes[i];
+                nodePos[i] = QuarantineWorld.Position(new NVec3(nd.X, nd.Y, nd.Z));
+                nodeKerb[i] = map.IsRoad(nd.CellX, nd.CellY);
+            }
+            edgeA = new int[m]; edgeB = new int[m]; edgeCross = new bool[m]; edgeLen = new float[m];
+            for (int e = 0; e < m; e++)
+            {
+                var ed = gr.Edges[e];
+                edgeA[e] = ed.A; edgeB[e] = ed.B; edgeCross[e] = ed.Crosswalk; edgeLen[e] = Mathf.Max(0.01f, Vector3.Distance(nodePos[ed.A], nodePos[ed.B]));
+            }
+            adjStart = new int[n + 1];
+            var tmp = new List<int>();
+            for (int i = 0; i < n; i++) { adjStart[i] = tmp.Count; foreach (int e in gr.EdgesOf(i)) tmp.Add(e); }
+            adjStart[n] = tmp.Count; adjList = tmp.ToArray();
+            var comp = gr.Components(out var sizes);
+            var sp = new List<int>();
+            for (int i = 0; i < n; i++) if (sizes[comp[i]] >= tuning.minWalkIsland) sp.Add(i);
+            spawnable = sp.ToArray();
+            near = new int[spawnable.Length];
+
+            var a = QuarantineWorld.Position(new NVec3(0, 0, 0));
+            var b = QuarantineWorld.Position(new NVec3(map.Width * DistrictLayout.CellSize, map.Height * DistrictLayout.CellSize, 0));
+            gridMin = Vector3.Min(a, b);
+            var size = Vector3.Max(a, b) - gridMin;
+            gridW = Mathf.CeilToInt(size.x / GridCell) + 1; gridH = Mathf.CeilToInt(size.z / GridCell) + 1;
+            gridHead = new int[gridW * gridH];
+            for (int i = 0; i < gridHead.Length; i++) gridHead[i] = -1;
+            touched = new int[64]; touchedCount = 0;
+            pedNext = new int[64];
+
+            if (spawnable.Length == 0) { Status = $"{d.Stem}: no walkways"; return; }
+            if (banks == null)
+            {
+                float mpp = QuarantineWorld.Metres(tuning.unitsPerPixel) * tuning.pedScale;
+                var pal = g.GetPalette(d);
+                banks = new SpriteBank[PedSprites.Series.Length];
+                for (int i = 0; i < banks.Length; i++) banks[i] = PedSprites.Build(g, PedSprites.Series[i], pal, mpp);
+                material = new Material(tuning.vehicleShader != null ? tuning.vehicleShader : Shader.Find("Quarantine/Vehicle")) { name = "Pedestrians", hideFlags = HideFlags.DontSave };
+            }
+            Status = $"{d.Stem}: {n} walk nodes, {m} edges ({Count(edgeCross)} crosswalks), {spawnable.Length} spawnable; dropped {gr.DroppedNodes} nodes / {gr.DroppedEdges} edges";
+        }
+
+        static int Count(bool[] a) { int k = 0; foreach (bool b in a) if (b) k++; return k; }
+
+        /// <summary>Ped height in metres (walker A, front walk frame incl. shadow).</summary>
+        public float StandingHeight(GameData g) => PedSprites.StandingPixels(g, "H") * QuarantineWorld.Metres(tuning.unitsPerPixel) * tuning.pedScale;
+
+        // ---------- Spawning ----------
+        Vector3 CameraPos() => viewCam != null ? viewCam.transform.position : rig != null && rig.cam != null ? rig.cam.transform.position : Vector3.zero;
+
+        bool InView(Vector3 p)
+        {
+            if (viewCam == null) return false;
+            for (int i = 0; i < 6; i++) if (frustum[i].GetDistanceToPoint(p) < -2f) return false;
+            return true;
+        }
+
+        void ComputeTarget()
+        {
+            var s = Settings;
+            float radius = s?.pedRadius ?? 250, r2 = radius * radius;
+            var c = CameraPos();
+            nearCount = 0;
+            for (int i = 0; i < spawnable.Length; i++)
+            {
+                var d = nodePos[spawnable[i]] - c; d.y = 0;
+                if (radius <= 0 || d.sqrMagnitude < r2) near[nearCount++] = spawnable[i];
+            }
+            TargetPeds = Mathf.Min(Mathf.Clamp(s?.pedMax ?? 150, 0, 1000), Mathf.RoundToInt((s?.pedDensity ?? 0.05f) * nearCount));
+        }
+
+        bool TrySpawn(bool outOfView)
+        {
+            if (nearCount == 0) return false;
+            int node = near[rng.Next(nearCount)];
+            var p = nodePos[node];
+            float clear = tuning.pedSpawnClearance;
+            if ((p - CameraPos()).sqrMagnitude < clear * clear) return false;
+            if (outOfView && InView(p)) return false;
+            int deg = adjStart[node + 1] - adjStart[node];
+            if (deg == 0) return false;
+            int e = adjList[adjStart[node] + rng.Next(deg)];
+            if (edgeCross[e]) return false; // never start on the roadway
+            var ped = FreePed();
+            if (ped == null) return false;
+            ped.edge = e; ped.from = node; ped.to = Other(e, node); ped.s = 0;
+            ped.speed = tuning.walkSpeed + ((float)rng.NextDouble() * 2 - 1) * tuning.walkSpeedSpread;
+            ped.state = State.Walk; ped.fleeing = false; ped.anim = (float)rng.NextDouble() * 2; ped.timer = 0; ped.pending = -1;
+            if (nodeKerb[node] && rng.NextDouble() < tuning.hailShare) { ped.state = State.Hail; ped.timer = Range(tuning.hailSeconds); }
+            ped.walker = rng.Next(PedSprites.Walkers);
+            var bank = banks[rng.Next(banks.Length)];
+            ped.bb.Init(bank, rng.Next(bank.Colours), material);
+            UpdatePos(ped);
+            ped.prevPos = ped.pos;
+            ped.active = true;
+            ped.go.SetActive(true);
+            Place(ped, 1);
+            LivePeds++;
+            return true;
+        }
+
+        Ped FreePed()
+        {
+            for (int i = 0; i < peds.Count; i++) if (!peds[i].active) return peds[i];
+            if (peds.Count >= 1000) return null;
+            var go = new GameObject("Ped " + peds.Count, typeof(MeshFilter), typeof(MeshRenderer));
+            go.transform.SetParent(transform, false);
+            var p = new Ped { go = go, bb = go.AddComponent<DirectionalBillboard>() };
+            peds.Add(p);
+            if (pedNext.Length < peds.Count) Array.Resize(ref pedNext, peds.Count * 2); // pool growth only
+            if (touched.Length < peds.Count) Array.Resize(ref touched, peds.Count * 2);
+            return p;
+        }
+
+        void Release(Ped p)
+        {
+            if (!p.active) return;
+            p.active = false;
+            p.go.SetActive(false);
+            LivePeds--;
+        }
+
+        // ---------- Tick ----------
+        public void Tick(float dt, Camera cam)
+        {
+            if (!Ready) return;
+            viewCam = cam;
+            if (cam != null) GeometryUtility.CalculateFrustumPlanes(cam, frustum);
+            clock += dt;
+            var s = Settings;
+            ClearGrid();
+            if (s != null && !s.pedestrians)
+            {
+                for (int i = 0; i < peds.Count; i++) Release(peds[i]);
+                TargetPeds = 0; Fleeing = Hailing = Waiting = 0;
+                return;
+            }
+            countTimer -= dt;
+            if (countTimer <= 0) { countTimer = 1; ComputeTarget(); }
+
+            float radius = s?.pedRadius ?? 250;
+            var camPos = CameraPos();
+            bool trimmed = false;
+            for (int i = 0; i < peds.Count; i++)
+            {
+                var p = peds[i];
+                if (!p.active) continue;
+                var d = p.pos - camPos; d.y = 0;
+                if (radius > 0 && d.sqrMagnitude > radius * radius * 1.3f) Release(p);
+                else if (!trimmed && LivePeds > TargetPeds && !InView(p.pos)) { Release(p); trimmed = true; }
+            }
+            for (int k = 0; k < 4 && LivePeds < TargetPeds; k++) TrySpawn(true);
+
+            // The cab is a threat when close and fast (velocity from its motion, so a scripted or teleported cab counts too).
+            bool threat = false; Vector3 cabPos = Vector3.zero;
+            if (rig != null && rig.cab != null)
+            {
+                cabPos = rig.cab.position;
+                float v = haveCab ? Vector3.Distance(new Vector3(cabPos.x, 0, cabPos.z), new Vector3(lastCab.x, 0, lastCab.z)) / dt : 0;
+                threat = v > tuning.fleeCabSpeed;
+                lastCab = cabPos; haveCab = true;
+            }
+
+            Fleeing = Hailing = Waiting = 0;
+            for (int i = 0; i < peds.Count; i++)
+            {
+                var p = peds[i];
+                if (!p.active) continue;
+                p.prevPos = p.pos;
+                if (threat)
+                {
+                    var d = p.pos - cabPos;
+                    if (Mathf.Abs(d.y) < 6 && d.x * d.x + d.z * d.z < tuning.fleeRadius * tuning.fleeRadius) StartFlee(p, cabPos);
+                }
+                if (p.fleeing && clock > p.fleeUntil) p.fleeing = false;
+                Step(p, dt, cabPos);
+                if (p.fleeing) Fleeing++;
+                if (p.state == State.Hail) Hailing++;
+                if (p.state == State.Wait) Waiting++;
+                AddToGrid(i);
+                Animate(p);
+            }
+        }
+
+        void StartFlee(Ped p, Vector3 cab)
+        {
+            if (!p.fleeing) FleeEvents++;
+            p.fleeing = true;
+            p.fleeUntil = clock + tuning.fleeLinger;
+            if (p.state != State.Walk) { p.state = State.Walk; p.pending = -1; }
+            // Running toward the cab along this edge: turn round (still on the same edge, so still on the walkway).
+            var dir = nodePos[p.to] - p.pos;
+            if (dir.x * (cab.x - p.pos.x) + dir.z * (cab.z - p.pos.z) > 0) { (p.from, p.to) = (p.to, p.from); p.s = edgeLen[p.edge] - p.s; }
+        }
+
+        void Step(Ped p, float dt, Vector3 cab)
+        {
+            switch (p.state)
+            {
+                case State.Idle:
+                case State.Hail:
+                    p.timer -= dt;
+                    if (p.timer <= 0) p.state = State.Walk;
+                    return;
+                case State.Wait: // standing at the end of p.edge (node p.to) until the crosswalk p.pending is clear
+                    p.waited += dt; p.timer -= dt;
+                    if (p.timer > 0) return;
+                    p.timer = 0.25f;
+                    int go = CrossClear(p.pending) ? p.pending : p.waited > 10 ? Choose(p, p.to, cab, avoidCross: true) : -1;
+                    if (go < 0) return;
+                    Enter(p, go, p.to); p.s = 0; p.state = State.Walk;
+                    break;
+            }
+            float speed = p.fleeing ? tuning.fleeSpeed : p.speed;
+            p.s += speed * dt;
+            p.anim += speed * dt / tuning.strideLength;
+            int guard = 0;
+            while (p.s >= edgeLen[p.edge] && guard++ < 4)
+            {
+                p.s -= edgeLen[p.edge];
+                int at = p.to;
+                int next = Choose(p, at, cab);
+                if (next < 0) { p.s = 0; break; }
+                if (edgeCross[next] && !CrossClear(next))
+                {
+                    if (p.fleeing) { next = Choose(p, at, cab, avoidCross: true); if (next < 0) { p.s = 0; break; } }
+                    else { p.state = State.Wait; p.pending = next; p.timer = 0.25f; p.waited = 0; p.s = edgeLen[p.edge]; break; }
+                }
+                Enter(p, next, at);
+                if (!p.fleeing && !edgeCross[next] && rng.NextDouble() < tuning.idleChance) { p.state = State.Idle; p.timer = Range(tuning.idleSeconds); p.s = 0; break; }
+            }
+            UpdatePos(p);
+        }
+
+        void Enter(Ped p, int edge, int at)
+        {
+            p.edge = edge; p.from = at; p.to = Other(edge, at); p.pending = -1;
+        }
+
+        /// <summary>Next edge at node <paramref name="at"/>: away from the cab when fleeing, otherwise random (no U-turn unless a
+        /// dead end; crosswalks with crossChance).</summary>
+        int Choose(Ped p, int at, Vector3 cab, bool avoidCross = false)
+        {
+            int a = adjStart[at], b = adjStart[at + 1];
+            if (b == a) return -1;
+            if (p.fleeing)
+            {
+                int best = -1; float bestScore = float.MinValue;
+                var away = nodePos[at] - cab; away.y = 0; away.Normalize();
+                for (int k = a; k < b; k++)
+                {
+                    int e = adjList[k];
+                    if (edgeCross[e] && (avoidCross || !CrossClear(e))) continue;
+                    var d = nodePos[Other(e, at)] - nodePos[at]; d.y = 0;
+                    float score = Vector3.Dot(d.normalized, away);
+                    if (score > bestScore) { bestScore = score; best = e; }
+                }
+                return best;
+            }
+            float total = 0;
+            for (int k = a; k < b; k++) total += Weight(adjList[k], p.edge, b - a, avoidCross);
+            if (total <= 0) return p.edge; // dead end: turn back
+            float r = (float)rng.NextDouble() * total;
+            for (int k = a; k < b; k++) { float w = Weight(adjList[k], p.edge, b - a, avoidCross); r -= w; if (r <= 0 && w > 0) return adjList[k]; }
+            return p.edge;
+        }
+
+        float Weight(int e, int came, int degree, bool avoidCross) =>
+            e == came ? (degree == 1 ? 1 : 0) : edgeCross[e] ? (avoidCross ? 0 : tuning.crossChance) : 1;
+
+        int Other(int e, int n) => edgeA[e] == n ? edgeB[e] : edgeA[e];
+
+        /// <summary>No car within crossClearance of the crosswalk.</summary>
+        bool CrossClear(int e) => traffic == null || !traffic.AnyCarNear(nodePos[edgeA[e]], nodePos[edgeB[e]], tuning.crossClearance);
+
+        void UpdatePos(Ped p)
+        {
+            Vector3 a = nodePos[p.from], b = nodePos[p.to];
+            float t = Mathf.Clamp01(p.s / edgeLen[p.edge]);
+            p.pos = Vector3.Lerp(a, b, t);
+            var f = b - a; f.y = 0;
+            if (f.sqrMagnitude > 1e-6f) p.fwd = f.normalized;
+            else if (p.fwd == Vector3.zero) p.fwd = Vector3.forward;
+        }
+
+        void Animate(Ped p)
+        {
+            if (p.state == State.Hail) { p.bb.fixedFrame = PedSprites.Wave(p.walker, (int)(clock * 2.5f)); return; }
+            p.bb.fixedFrame = -1;
+            int phase = p.state == State.Walk ? (int)p.anim & 1 : 0;
+            p.bb.frameOffset = PedSprites.WalkBase(p.walker) + phase * 8;
+        }
+
+        float Range(Vector2 r) => Mathf.Lerp(r.x, r.y, (float)rng.NextDouble());
+
+        // ---------- Grid / car sensor ----------
+        void ClearGrid()
+        {
+            for (int i = 0; i < touchedCount; i++) gridHead[touched[i]] = -1;
+            touchedCount = 0;
+        }
+
+        int CellOf(Vector3 p)
+        {
+            int x = Mathf.FloorToInt((p.x - gridMin.x) / GridCell), z = Mathf.FloorToInt((p.z - gridMin.z) / GridCell);
+            return x < 0 || z < 0 || x >= gridW || z >= gridH ? -1 : x + z * gridW;
+        }
+
+        void AddToGrid(int i)
+        {
+            int c = CellOf(peds[i].pos);
+            if (c < 0) return;
+            if (gridHead[c] < 0) touched[touchedCount++] = c;
+            pedNext[i] = gridHead[c];
+            gridHead[c] = i;
+        }
+
+        /// <summary>Distance along <paramref name="fwd"/> to the nearest ped in the corridor ahead (within range and the given
+        /// lateral half-width, ±3 m vertically), or float.MaxValue.</summary>
+        public float GapAhead(Vector3 pos, Vector3 fwd, float range, float halfWidth)
+        {
+            if (LivePeds == 0 || gridHead == null) return float.MaxValue;
+            var end = pos + fwd * range;
+            int x0 = Mathf.FloorToInt((Mathf.Min(pos.x, end.x) - halfWidth - gridMin.x) / GridCell), x1 = Mathf.FloorToInt((Mathf.Max(pos.x, end.x) + halfWidth - gridMin.x) / GridCell);
+            int z0 = Mathf.FloorToInt((Mathf.Min(pos.z, end.z) - halfWidth - gridMin.z) / GridCell), z1 = Mathf.FloorToInt((Mathf.Max(pos.z, end.z) + halfWidth - gridMin.z) / GridCell);
+            x0 = Mathf.Max(0, x0); z0 = Mathf.Max(0, z0); x1 = Mathf.Min(gridW - 1, x1); z1 = Mathf.Min(gridH - 1, z1);
+            float best = float.MaxValue;
+            for (int z = z0; z <= z1; z++)
+                for (int x = x0; x <= x1; x++)
+                    for (int i = gridHead[x + z * gridW]; i >= 0; i = pedNext[i])
+                    {
+                        var rel = peds[i].pos - pos;
+                        if (Mathf.Abs(rel.y) > 3) continue;
+                        float along = rel.x * fwd.x + rel.z * fwd.z;
+                        if (along <= 0 || along > range || Mathf.Abs(rel.x * fwd.z - rel.z * fwd.x) > halfWidth) continue;
+                        best = Mathf.Min(best, along);
+                    }
+            return best;
+        }
+
+        // ---------- Transforms ----------
+        public void Place(float alpha)
+        {
+            for (int i = 0; i < peds.Count; i++) if (peds[i].active) Place(peds[i], alpha);
+        }
+
+        void Place(Ped p, float alpha)
+        {
+            p.go.transform.SetPositionAndRotation(Vector3.Lerp(p.prevPos, p.pos, alpha), Quaternion.LookRotation(p.fwd, Vector3.up));
+        }
+
+        public void FaceAll(Vector3 cameraPos)
+        {
+            for (int i = 0; i < peds.Count; i++) if (peds[i].active) peds[i].bb.Face(cameraPos);
+        }
+    }
+}

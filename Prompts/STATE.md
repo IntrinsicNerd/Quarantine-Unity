@@ -1,12 +1,13 @@
 # Quarantine Port — Run State
-STATUS: RUNNING            <!-- RUNNING | NEEDS_USER | DONE -->
+STATUS: NEEDS_USER         <!-- RUNNING | NEEDS_USER | DONE -->
 Current step: 09
-Updated: 2026-11-24 02:00
+Updated: 2026-11-24 02:30
 
 ## Next action
-subagent:peds is doing S09-T01. When it reports: run Formats tests + its PedSoakBatch myself, view its angle grid + street PNGs, git status, then docs + commit "Step 09: pedestrians".
+Once Unity is closed: run (no -nographics) `-executeMethod Quarantine.Editor.PedTest.PedSoakBatch -minutes 10 -out <log>`, `PedTest.PedAngleBatch -outDir <dir>`, `PedTest.PedRenderBatch -outDir <dir>` with -projectPath UnityProject -dataPath C:\Games\Quarantine\Q. Check 0 error CS, soak PASS, look at ped_angles.png (if rotation is backwards: `(8 - view) & 7` in PedSprites.View) and the 2 KCITY renders. Then PROGRESS.md + commit "Step 09: pedestrians".
 
 ## Open question
+Close the Unity editor (it locks UnityProject, so the step 09 batch tests can't run). Ped scale defaults to 0.85 (about 1.74 m); 1.0 = same pixel scale as vehicles (2.0 m).
 
 ## User input
 
@@ -64,3 +65,4 @@ subagent:peds is doing S09-T01. When it reports: run Formats tests + its PedSoak
 - 2026-11-24 01:00 subagent:lanes: S08-T02 done. Traffic.cs (TrafficMap, LaneGraph), 597 tests. Corner/T orientations decoded (FORMATS.md). SCC share: CITY 98, KCITY 99, PCITY 63 (parkland islands), JCITY 90, WCITY 94
 - 2026-11-24 01:45 main: **Step 08 DONE**. Traffic.cs lane graph; Unity classifier, DirectionalBillboard, recolour, Calm AI, spawning; soak 10 min x 5 districts PASS (re-run by main)
 - 2026-11-24 02:00 main: step 09 planned (one lane). No Sidewalk tag exists in the data: walkways = road-cell edge strips, floor/wall-checked
+- 2026-11-24 02:30 subagent:peds: S09-T01 code done, Unity batches NOT run (user editor open). 601 Formats tests pass. PED: 8 views x 2 walk phases, linear; walkways at +/-160 (no raised kerb, pavement = separate floor polys); no SCITY peds. Checkpoint commit (unverified in Unity)

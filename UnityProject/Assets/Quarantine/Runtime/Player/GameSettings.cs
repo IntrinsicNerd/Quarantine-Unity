@@ -40,6 +40,11 @@ namespace Quarantine
         [Tooltip("Cars live within this many metres of the camera; 0 = the whole district.")]
         public float trafficRadius;
         public int trafficMaxCars = 150;
+        [Tooltip("Peds per walkway node within the radius (a road cell has about 4-8 nodes).")]
+        public float pedDensity = 0.05f;
+        [Tooltip("Peds live within this many metres of the camera (they are too small to see much further).")]
+        public float pedRadius = 250f;
+        public int pedMax = 150;
 
         [NonSerialized] public string prefix = DefaultPrefix;
 

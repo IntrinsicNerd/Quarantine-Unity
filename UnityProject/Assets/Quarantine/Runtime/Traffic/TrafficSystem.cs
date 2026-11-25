@@ -22,14 +22,15 @@ namespace Quarantine
         public TrafficTuning tuning;
         public PlayerRig rig;
         [Tooltip("Draw lanes (arrows) and nodes (crosses). F4 with the debug HUD open.")] public bool showLanes;
+        [Tooltip("Pedestrians; added and initialised by Init when missing. Ticked from Tick, before the cars.")] public PedestrianSystem peds;
 
         // ---------- Stats (debug HUD, tests) ----------
         public int LiveCars { get; private set; }
         public int TargetCars { get; private set; }
         public int StuckRespawns { get; private set; }
         public float AverageSpeed { get; private set; }
-        /// <summary>Stuck respawns by cause: none/turn, junction wait, car ahead, player.</summary>
-        public readonly int[] StuckBy = new int[4];
+        /// <summary>Stuck respawns by cause: none/turn, junction wait, car ahead, player, pedestrian.</summary>
+        public readonly int[] StuckBy = new int[5];
         public bool Ready => graph != null;
         public string Status { get; private set; } = "not initialised";
         public int NodeCount => nodePos?.Length ?? 0;
@@ -44,7 +45,7 @@ namespace Quarantine
             public int edge, next, next2;
             public float s, speed, cruise, stuck;
             public bool rerouted;
-            public int block;        // what limited the speed last tick: 0 none/turn, 1 junction wait, 2 car ahead, 3 player
+            public int block;        // what limited the speed last tick: 0 none/turn, 1 junction wait, 2 car ahead, 3 player, 4 ped
             public bool holdNext;      // reserved the junction edge `next`
             public int holdCur = -1;   // junction edge this car is on (or just left) and still holds
             public float holdRelease;  // s on the current edge at which holdCur is released (when it is the previous edge)
@@ -115,6 +116,10 @@ namespace Quarantine
             var mesh = DistrictMesh.Load(g, d);
             graph = LaneGraph.Build(map, tuning.leftHand, (x, y) => GroundZ(mesh, x, y));
             BuildTables();
+            if (peds == null) peds = GetComponent<PedestrianSystem>();
+            if (peds == null) peds = gameObject.AddComponent<PedestrianSystem>();
+            peds.tuning = tuning; peds.rig = rig; peds.traffic = this;
+            peds.Init(g, d, map, mesh, seed + 1);
             if (eligible.Length == 0) { Status = $"{d.Stem}: no lanes (no COLLDAT page or no road)"; return; }
             BuildBanks(g, g.GetPalette(d));
             districtMin = Vector3.Min(QuarantineWorld.Position(new NVec3(0, 0, 0)), QuarantineWorld.Position(new NVec3(map.Width * 512, map.Height * 512, 0)));
@@ -393,6 +398,7 @@ namespace Quarantine
             while (accumulator >= dt) { accumulator -= dt; Tick(dt, rig != null ? rig.cam : Camera.main); }
             float alpha = accumulator / dt;
             for (int i = 0; i < cars.Count; i++) if (cars[i].active) Place(cars[i], alpha);
+            if (peds != null) peds.Place(alpha);
             UpdateBlimpTransforms();
             Physics.SyncTransforms(); // the cab's queries this frame see the cars where they are drawn
             if (showLanes != (lanesGo != null && lanesGo.activeSelf)) SetLanesVisible(showLanes);
@@ -401,6 +407,7 @@ namespace Quarantine
         /// <summary>One fixed AI step (play mode runs it from Update; batch tests call it directly).</summary>
         public void Tick(float dt, Camera cam)
         {
+            if (peds != null) peds.Tick(dt, cam); // first, so the ped grid the cars sense is current
             if (!Ready || eligible.Length == 0) return;
             viewCam = cam;
             if (cam != null) GeometryUtility.CalculateFrustumPlanes(cam, frustum);
@@ -522,6 +529,13 @@ namespace Quarantine
                 if (follow < target) { target = follow; c.block = 3; }
             }
 
+            if (peds != null)
+            {
+                float free = peds.GapAhead(c.pos, c.fwd, t.sensorRange, t.pedSensorHalfWidth) - carLength / 2 - t.pedGap;
+                float follow = StopSpeed(free);
+                if (follow < target) { target = follow; c.block = 4; }
+            }
+
             if (target > c.speed) c.speed = Mathf.Min(target, c.speed + t.accel * dt);
             else c.speed = Mathf.Max(target, c.speed - t.emergencyBrake * dt);
 
@@ -557,6 +571,25 @@ namespace Quarantine
             return lateral > halfWidth ? float.MaxValue : along;
         }
 
+        /// <summary>Any active car within <paramref name="radius"/> of segment ab (pedestrians check before a crosswalk).</summary>
+        public bool AnyCarNear(Vector3 a, Vector3 b, float radius)
+        {
+            var ab = b - a; float len2 = Mathf.Max(1e-4f, ab.sqrMagnitude), r2 = radius * radius;
+            for (int i = 0; i < cars.Count; i++)
+            {
+                var c = cars[i];
+                if (!c.active) continue;
+                float t = Mathf.Clamp01(Vector3.Dot(c.pos - a, ab) / len2);
+                if ((a + ab * t - c.pos).sqrMagnitude < r2) return true;
+            }
+            return false;
+        }
+
+        // Lane walking for scripted drivers (batch tests).
+        public int RandomLaneEdge(Random r) => eligible[r.Next(eligible.Length)];
+        public int NextLaneEdge(int e) => ChooseNext(e);
+        public float LaneEdgeLength(int e) => edgeLen[e];
+
         float StopSpeed(float distance) => distance <= 0 ? 0 : Mathf.Sqrt(2 * tuning.brake * distance);
         static float Sq(float x) => x * x;
 
@@ -573,12 +606,14 @@ namespace Quarantine
         {
             for (int i = 0; i < cars.Count; i++) if (cars[i].active) cars[i].billboard.Face(cameraPos);
             for (int i = 0; i < blimps.Count; i++) blimps[i].bb.Face(cameraPos);
+            if (peds != null) peds.FaceAll(cameraPos);
         }
 
         /// <summary>Snaps transforms to the latest tick (batch).</summary>
         public void SyncTransforms()
         {
             for (int i = 0; i < cars.Count; i++) if (cars[i].active) Place(cars[i], 1);
+            if (peds != null) peds.Place(1);
             UpdateBlimpTransforms();
             Physics.SyncTransforms();
         }

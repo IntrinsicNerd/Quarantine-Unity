@@ -97,6 +97,9 @@ namespace Quarantine
             panel.Add(SliderI("Traffic max cars", s.trafficMaxCars, 0, 500, v => { s.trafficMaxCars = v; Changed(); }));
             panel.Add(Toggle("Show lane graph (F4)", traffic != null && traffic.showLanes, v => { if (traffic != null) traffic.showLanes = v; }));
             panel.Add(Toggle("Pedestrians", s.pedestrians, v => { s.pedestrians = v; Changed(); }));
+            panel.Add(Slider("Pedestrian density (per walkway node)", s.pedDensity, 0, 0.3f, v => { s.pedDensity = v; Changed(); }));
+            panel.Add(Slider("Pedestrian radius (m, 0 = whole district)", s.pedRadius, 0, 1000, v => { s.pedRadius = v; Changed(); }));
+            panel.Add(SliderI("Pedestrian max", s.pedMax, 0, 1000, v => { s.pedMax = v; Changed(); }));
 
             var close = new Button(() => { rig.MenuOpen = false; Refresh(); }) { text = "Resume (Esc)" };
             close.style.marginTop = 12;
@@ -165,6 +168,11 @@ namespace Quarantine
                 sb.Append($"fly speed {rig.FlySpeed:0.#} m/s (scroll to change, Shift ×{rig.cab.tuning.flyFastMultiplier:0})");
             if (traffic != null)
                 sb.Append($"\ntraffic {(rig.Settings.traffic ? "on" : "off")}: {traffic.LiveCars}/{traffic.TargetCars} cars, avg {traffic.AverageSpeed:0.0} m/s, stuck respawns {traffic.StuckRespawns}, lanes {(traffic.showLanes ? "shown" : "hidden")} (F4)   {traffic.Status}");
+            if (traffic != null && traffic.peds != null)
+            {
+                var ped = traffic.peds;
+                sb.Append($"\npeds {(rig.Settings.pedestrians ? "on" : "off")}: {ped.LivePeds}/{ped.TargetPeds}, fleeing {ped.Fleeing} (events {ped.FleeEvents}), hailing {ped.Hailing}, waiting to cross {ped.Waiting}   {ped.Status}");
+            }
             return sb.ToString();
         }
     }

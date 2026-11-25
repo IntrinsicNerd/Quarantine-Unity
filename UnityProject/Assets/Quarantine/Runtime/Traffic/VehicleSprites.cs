@@ -18,6 +18,8 @@ namespace Quarantine
         public int[] SideFrames;
         public float Weight = 1;
         public bool IsCab;
+        /// <summary>Pedestrian bank: 8 unmirrored views a full turn round (PedSprites.View) instead of the 9-view mirror rule.</summary>
+        public bool EightWay;
     }
 
     /// <summary>Vehicle banks (docs/TRAFFIC.md "Vehicle sprites") and the body recolour.</summary>
@@ -78,13 +80,19 @@ namespace Quarantine
         /// <summary>Builds the bank: cabs in yellow only, everything else in ramps 1..6. CPU remap, point filter, no mips.</summary>
         public static SpriteBank Build(GameData g, Def def, Palette palette, float metresPerPixel)
         {
-            var frames = JoinedFrames(g, def);
+            var bank = Build(def.Name, JoinedFrames(g, def), def.Cab ? new[] { 0 } : new[] { 1, 2, 3, 4, 5, 6 }, palette, metresPerPixel);
+            bank.SideFrames = def.SideFrames; bank.IsCab = def.Cab;
+            return bank;
+        }
+
+        /// <summary>Builds a bank from any frames, one copy per colour ramp (index into <see cref="Ramps"/>) of the teal ramp.</summary>
+        public static SpriteBank Build(string name, List<SprFrame> frames, int[] colours, Palette palette, float metresPerPixel)
+        {
             int w = 1, h = 1;
             foreach (var f in frames) { w = Math.Max(w, f.Width); h = Math.Max(h, f.Height); }
-            int[] colours = def.Cab ? new[] { 0 } : new[] { 1, 2, 3, 4, 5, 6 };
             byte[] pal = palette.ToRgba32(index0Transparent: true);
             var arr = new Texture2DArray(w, h, frames.Count * colours.Length, TextureFormat.RGBA32, false)
-            { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp, anisoLevel = 0, name = def.Name, hideFlags = HideFlags.DontSave };
+            { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp, anisoLevel = 0, name = name, hideFlags = HideFlags.DontSave };
             var px = new Color32[w * h];
             var map = new int[256];
             for (int c = 0; c < colours.Length; c++)
@@ -108,8 +116,7 @@ namespace Quarantine
             arr.Apply(false, true);
             return new SpriteBank
             {
-                Name = def.Name, Texture = arr, Frames = frames.Count, Colours = colours.Length, SideFrames = def.SideFrames,
-                Size = new Vector2(w, h) * metresPerPixel, IsCab = def.Cab,
+                Name = name, Texture = arr, Frames = frames.Count, Colours = colours.Length, Size = new Vector2(w, h) * metresPerPixel,
             };
         }
 

@@ -18,6 +18,10 @@ namespace Quarantine
         public int Frame { get; private set; } = -1;
         public bool Flipped { get; private set; }
         [Tooltip("Size multiplier on top of the bank's pixel scale.")] public float scale = 1;
+        /// <summary>Added to the view frame (pedestrian walk phase: 8 views per phase).</summary>
+        [System.NonSerialized] public int frameOffset;
+        /// <summary>When 0 or more, this frame is shown from every angle (front-only poses such as waving).</summary>
+        [System.NonSerialized] public int fixedFrame = -1;
 
         MeshRenderer mr;
         MaterialPropertyBlock block;
@@ -62,7 +66,10 @@ namespace Quarantine
             var f = transform.forward;
             // Unity yaw is clockwise seen from above (0 = +Z, 90 = +X), so this is the clockwise angle from the nose to the camera.
             float rel = Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg - Mathf.Atan2(f.x, f.z) * Mathf.Rad2Deg;
-            VehicleSprites.Pick(rel, Bank.SideFrames, out int frame, out bool flip);
+            int frame; bool flip = false;
+            if (fixedFrame >= 0) frame = fixedFrame;
+            else if (Bank.EightWay) frame = PedSprites.View(rel) + frameOffset;
+            else VehicleSprites.Pick(rel, Bank.SideFrames, out frame, out flip);
             Frame = frame; Flipped = flip;
             int layer = Colour * Bank.Frames + frame;
             if (layer == shownLayer && flip == shownFlip) return;

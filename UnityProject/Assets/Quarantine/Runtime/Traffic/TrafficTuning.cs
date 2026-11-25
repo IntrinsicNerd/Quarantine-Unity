@@ -60,6 +60,27 @@ namespace Quarantine
         public Vector2 blimpAltitude = new Vector2(40, 60);
         [Tooltip("BLIMSPR scale over the ground-vehicle scale (5 m at car scale is too small for an airship).")] public float blimpScale = 4f;
 
+        [Header("Pedestrians (step 09, our design)")]
+        public float walkSpeed = 1.4f;
+        [Tooltip("Speed spread around walkSpeed (±).")] public float walkSpeedSpread = 0.2f;
+        public float fleeSpeed = 4f;
+        [Tooltip("Peds flee when the cab is this close...")] public float fleeRadius = 15f;
+        [Tooltip("...and moving faster than this (m/s).")] public float fleeCabSpeed = 10f;
+        [Tooltip("Keep fleeing this long after the cab is no longer a threat.")] public float fleeLinger = 3f;
+        [Tooltip("Metres walked per walk-frame change (2 frames per stride).")] public float strideLength = 0.8f;
+        [Range(0, 1)] public float idleChance = 0.1f;
+        public Vector2 idleSeconds = new Vector2(2, 6);
+        [Tooltip("Share of peds that stand at the kerb waving at cabs for a while.")] [Range(0, 1)] public float hailShare = 0.06f;
+        public Vector2 hailSeconds = new Vector2(15, 40);
+        [Tooltip("Chance to take a crosswalk when one is offered at a node.")] [Range(0, 1)] public float crossChance = 0.35f;
+        [Tooltip("A ped waits at the kerb while any car is this close to the crosswalk.")] public float crossClearance = 30f;
+        [Tooltip("Cars brake for peds inside this lateral half-width of their sensor corridor.")] public float pedSensorHalfWidth = 1.6f;
+        [Tooltip("Gap a car keeps to a ped in front.")] public float pedGap = 2.5f;
+        [Tooltip("Size on top of the vehicle pixel scale. 1 = the same 78/136 units per pixel as cars, which makes a walk " +
+                 "frame (57 px incl. shadow) 2.0 m tall; 0.85 gives about 1.75 m.")] public float pedScale = 0.85f;
+        [Tooltip("Walkway components smaller than this many nodes get no peds.")] public int minWalkIsland = 40;
+        public float pedSpawnClearance = 30f;
+
         [Header("References (no game data)")]
         public Shader vehicleShader;
         public Shader lineShader;

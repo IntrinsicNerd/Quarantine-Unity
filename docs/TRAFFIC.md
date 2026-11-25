@@ -195,3 +195,59 @@ Traffic should spawn per strongly connected island, so cars on a small island lo
 - **Blimps:** 2 per district, at 40–60 m.
 - **Soak (10 simulated min per district, re-run by main):** 0 off-road, 0 overlaps, stuck respawns 5–30 per district (never over 5%/min).
   - About 7% of CITY cars float above or below ramps, because lane height is interpolated linearly between nodes (logged as information, not a failure).
+
+## Pedestrians (step 09, S09-T01)
+
+### PED sprite banks (Verified by eye, renders outside the repo)
+**Correction to the bank table above:** the PED files are *not* 34 frames each. Per series, file 1 has 34 frames, file 2 has 31 and
+file 3 has 32 (PEDH also has a 10-frame PEDH4). Sizes match across series file-for-file. **Layout: linear** (planar is noise).
+The EXE loads them in the vehicle-bank name list (`pedh1..4`, `pedk1..3`, `pedl1..3`; SKIPIT data at raw 0x7F78E); which district
+uses which series is not decoded. Seabrook has no ped code (README:523; the disassembly only has the file names).
+
+Read a series as one list `PEDx1 + PEDx2 + PEDx3` (97 frames):
+
+| Joined frames | File frames | Content |
+|---|---|---|
+| 0–15 | x1 0–15 | **Walker A** (hooded man, teal jacket): 2 walk phases × 8 views. Frame = phase·8 + view; view 0 faces the camera and the views turn clockwise seen from above (view 2 = walking screen-right, 4 = back, 6 = walking screen-left). |
+| 16–33 | x1 16–33 | Walker A actions, front view only: 16 aims (camera/gun at face), 17 gun raised, 18–21 shot/blown down to a corpse, 22 hands up, 23 arms out (startled), 24 and 29 cower, 25–26 waves (side-on), 27 scratching head, 28 throws (molotov?), 30 doubled over, 31 standing, 32 hands on hips (idle), 33 squatting. |
+| 34–49 | x2 0–15 | Front-only character poses: several distinct people standing and waving (e.g. 35–36, 38–39, 44–45, 48–49), two armed men (34, 40–41), long coats (42, 46). Probably fares and special characters. |
+| 50–65 | x2 16–30, x3 0 | **Walker B** (long hair, teal T-shirt): 2 phases × 8 views, same order as A. |
+| 66–76 | x3 1–11 | Front waving pairs: B-like man 66–67, walker A 68–69, walker A hands on hips 70, black "jumper" silhouettes 71–72 (falling/flailing: the roof jumpers in BACKLOG Q6?), gas-mask man 73, "Q"-shirt man 74, woman waving 75–76. |
+| 77–82 | x3 12–17 | Gib burst and flying debris (run over). |
+| 83 | x3 18 | Ground shadow ellipse (22×4). |
+| 84–90 | x3 19–25 | A figure climbing up out of the ground (a manhole/hatch?). |
+| 91–96 | x3 26–31 | Burning person standing (2), burning on the ground (2), charred corpse, and three spark/flash stars. |
+| PEDH4 0–9 | | A 10-frame body explosion (blood and bones). |
+
+- **Walk cycle: 2 frames per view, 8 views, no mirroring.** There is no separate run cycle; fleeing peds use the walk frames faster.
+- **Idle:** A has front-only idle poses (31, 32/70). **Hail/wave:** yes (66–69 front, 25–26 side). **Flee:** no dedicated frame (cower 24/29 is front-only). **Death:** 18–21, gibs, burning, PEDH4.
+- **Series:** K and L are the same poses redrawn: L1 recolours A's black trousers to the blue ramp (73–79 → 121–127); K1 adds a long coat and changes 21 of 31 frames of file 2. File 3 is shared (L3 = H3 byte for byte; K3 differs in 2 frames). Wardrobe variety, not different animations.
+- Clothes use the same **teal ramp 144–159** as the vehicles, so we recolour them with the vehicle ramps (our design).
+- **Height:** a walk frame is ~57 px including a 2–3 px shadow. At the vehicle factor (78/136 units per pixel) that is **2.0 m**, so a ped would stand taller than the 1.7 m cab. We default `pedScale = 0.85` (≈ **1.74 m**) in TrafficTuning. Which one the original used is unknown: check by eye.
+
+### Walkways: `SidewalkGraph` (Formats/Sidewalk.cs)
+- **Why a graph, not a NavMesh:** the same pattern as the lane graph (built from COLLDAT + MAP, no baking step, no Unity dependency), testable in xUnit against the real data, cheap to query, and peds can't leave it, so "never walk into a wall" is a property of the graph.
+- **Where the pavement is (Verified on KCITY road blocks):** road floors are **flat**; there is no raised kerb floor. A road block has floor strips at cell-local 0/64–128 (pavement), 128–384 (roadway) and 384–448/512 (pavement), each a separate floor polygon, with facades at 64 and 448 (or at the cell edge). So the walk lines sit at **±160 units from the centre line** (the pavement's middle, 2 m from a facade). ±200 would be 0.5 m from the facades and fail the 1 m wall clearance.
+- **Build:** per road cell, four corner nodes at (±160, ±160). An open side links its two corners to boundary nodes shared with the next cell; a closed side links its two corners along the kerb; at junctions (3+ open sides) each open side's two corners are linked across the road as a **crosswalk**. Open ground (COLLDAT 12) gets a node per cell centre, linked to open neighbours and to the facing kerb corners of road neighbours.
+- **Validation:** every node needs an upward floor and ≥ 1 m (16 units) to any wall that blocks a standing person (reaches below 2 m above the floor and rises > 4 units). Edges are sampled every 8 units with the same tests, plus the floor within 4 units of the straight line between the end heights (no steps, ledges or water edges). Failures are dropped and the graph renumbered.
+- **SCITY:** no COLLDAT page, so **no walkways and no peds** (it is the Underground; a graph over its open floor would need its own road/floor classification). Our choice.
+
+| District | Nodes | Edges | Crosswalks | Dropped nodes / edges | Components | Largest | In components ≥ 40 nodes (spawnable) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| CITY | 13510 | 15086 | 1747 | 358 / 2270 | 909 | 85.1% | 87.9% |
+| KCITY | 19530 | 21291 | 1649 | 1371 / 2130 | 181 | 94.2% | 98.3% |
+| PCITY | 5481 | 5602 | 150 | 28 / 56 | 41 | 34.6% | 95.6% |
+| JCITY | 12951 | 14924 | 743 | 576 / 1278 | 333 | 82.6% | 94.2% |
+| WCITY | 17344 | 19394 | 1134 | 206 / 629 | 364 | 81.5% | 89.7% |
+| SCITY | 0 | 0 | 0 | — | — | — | — |
+
+PCITY's walkways split like its roads (the street networks only meet across parkland, COLLDAT 14, which we don't walk on).
+
+### Behaviour (Unity `PedestrianSystem`, our design)
+- **Wander:** node to node at 1.4 ± 0.2 m/s; at each node a random next edge (no U-turns except at dead ends), a crosswalk with weight 0.35, a 10% chance to stand 2–6 s. Walk frames change every 0.8 m walked, so the cycle follows the speed.
+- **Crossing:** a ped only steps onto a crosswalk when no car is within 30 m of it; otherwise it waits at the kerb (gives up after 10 s and walks on).
+- **Flee:** when the cab is within 15 m and moving faster than 10 m/s (speed from its motion), the ped turns round if it was walking toward the cab and runs at 4 m/s, choosing at each node the edge pointing most directly away. It stays on the graph, so it can't run into a wall; it skips crosswalks with cars near. Lasts 3 s after the threat.
+- **Hailers:** 6% of peds spawned at a kerb node stand there 15–40 s playing a front-only waving pair (A: 68–69, B: 66–67), then walk on.
+- **Cars:** every car checks a 1.6 m-wide corridor ahead against a 16 m spatial grid of peds and brakes to stop 2.5 m short (`TrafficSystem.Drive`, stuck cause 4 = ped).
+- **Not done (out of scope or no data):** psychos/combat, deaths/gibs, roof jumpers, the climbing-out figure, jaywalking mid-block, ped collisions with the cab (peds have no colliders), the 34–49 character poses.
+- **Spawning:** like traffic: target = density (default 0.05 per walkway node) × spawnable nodes within the radius (default 250 m), capped (150); spawned out of view and ≥ 30 m from the camera, pooled; live toggle, density/radius/max in the settings menu; F3 HUD line.
