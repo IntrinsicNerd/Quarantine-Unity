@@ -1,10 +1,10 @@
 # Quarantine Port — Run State
 STATUS: RUNNING            <!-- RUNNING | NEEDS_USER | DONE -->
 Current step: 09
-Updated: 2026-11-24 01:45
+Updated: 2026-11-24 02:00
 
 ## Next action
-Plan step 09 (Prompts/09_pedestrians.md). Reuse DirectionalBillboard (PEDH1-4/PEDK1-3/PEDL1-3 banks, 34 frames each; check layout), sidewalk = road-adjacent non-road floor? Include BACKLOG Q6 ped types. 10b may run in parallel (RUNNER section 3).
+subagent:peds is doing S09-T01. When it reports: run Formats tests + its PedSoakBatch myself, view its angle grid + street PNGs, git status, then docs + commit "Step 09: pedestrians".
 
 ## Open question
 
@@ -21,7 +21,7 @@ Plan step 09 (Prompts/09_pedestrians.md). Reuse DirectionalBillboard (PEDH1-4/PE
 | 06 | 06_unity_world_import.md | DONE | |
 | 07 | 07_camera_and_hovercab.md | DONE | |
 | 08 | 08_traffic.md | DONE | include docs/BACKLOG.md Q4 aggression, Q5 density, Q7 blimps |
-| 09 | 09_pedestrians.md | TODO | include docs/BACKLOG.md Q6 ped types |
+| 09 | 09_pedestrians.md | IN_PROGRESS | include docs/BACKLOG.md Q6 ped types |
 | 10 | 10_polish_and_build.md | TODO | BACKLOG Q8 own music; CD has 11 Red Book music tracks (cue/bin in QUARANTINE_CD_DIR) |
 | 10b | 10b_enhanced_visuals.md | TODO | |
 | 11 | 11_OPTIONAL_reverse_engineer_ai.md | SKIPPED (optional — user must opt in) | |
@@ -29,9 +29,11 @@ Plan step 09 (Prompts/09_pedestrians.md). Reuse DirectionalBillboard (PEDH1-4/PE
 ## Board (current step)
 | ID | Task | Owns | Deps | Owner | Status | Acceptance |
 |----|------|------|------|-------|--------|------------|
+| S09-T01 | Ped research (PED* banks) -> TRAFFIC.md; Formats SidewalkGraph (road-cell edge strips, floor/wall-checked, crosswalks) + tests; Unity peds (DirectionalBillboard x walk cycle, wander/idle/flee/hail/jaywalk, density setting, cars brake for peds), soak + renders | src/Quarantine.Formats/Sidewalk.cs, Tests/SidewalkTests.cs, UnityProject/Assets/Quarantine/**, docs/TRAFFIC.md | - | subagent:peds | IN_PROGRESS | no peds in buildings/floating; scatter from cab |
+| S09-T02 | Verify, docs, commit | docs/* | T01 | main | TODO | acceptance |
 
 ## Lanes / active workers
-none
+- subagent:peds S09-T01
 
 ## Log
 - 2026-11-23 17:15 main: runner initialized (git init, STATE.md, session-start block in CLAUDE.md)
@@ -61,3 +63,4 @@ none
 - 2026-11-24 00:40 subagent:traffic-research: S08-T01 done (docs/TRAFFIC.md). Vehicles: 9 views/22.5 deg + mirror, linear. BODA = passenger figure, not traffic. Road signal = COLLDAT piece types 1-11. No path data. main: sprites are teal under every palette incl. CAB.IMG -> per-vehicle recolour (ours)
 - 2026-11-24 01:00 subagent:lanes: S08-T02 done. Traffic.cs (TrafficMap, LaneGraph), 597 tests. Corner/T orientations decoded (FORMATS.md). SCC share: CITY 98, KCITY 99, PCITY 63 (parkland islands), JCITY 90, WCITY 94
 - 2026-11-24 01:45 main: **Step 08 DONE**. Traffic.cs lane graph; Unity classifier, DirectionalBillboard, recolour, Calm AI, spawning; soak 10 min x 5 districts PASS (re-run by main)
+- 2026-11-24 02:00 main: step 09 planned (one lane). No Sidewalk tag exists in the data: walkways = road-cell edge strips, floor/wall-checked
