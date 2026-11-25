@@ -167,3 +167,18 @@ Our traffic should build that graph at import time and route on it.
 6. Mirroring: when a car drives toward you and then away, does the nose point the way the 9-frame rule predicts? Does the 4×4 look different on its left and right sides?
 7. What do blimps drop, and do they follow streets?
 8. Where do you see the **BODA figure** (passenger pick-up screen, map screen)? Do its colours look "thermal" (green/orange) in game, as they do with the floor palettes?
+
+## Lane graph results (S08-T02, `Formats/Traffic.cs`)
+- Masks: straights (1, 2) ask for links along their axis only; other road pieces ask for all four sides. Two road neighbours link if either one asks, which keeps mislabelled district blocks connected (see FORMATS.md 5c). The piece → mask decode is in FORMATS.md.
+- Right-hand lanes at ±100 units (`LaneGraph.LaneOffset`), with a `leftHand` option. U-turns only at dead ends.
+
+| District | Nodes | Edges | Largest strongly connected share | Why it's lower |
+|---|---:|---:|---:|---|
+| CITY | 4740 | 7130 | 97.9% | |
+| KCITY | 7254 | 9819 | 99.0% | |
+| PCITY | 1846 | 2008 | 62.8% | the street networks only touch across parkland (COLLDAT 14) |
+| JCITY | 4134 | 5171 | 90.0% | an estate (top left) and an east strip are cut off by open ground |
+| WCITY | 5522 | 6992 | 94.2% | |
+| SCITY | 0 | 0 | no COLLDAT page, so no traffic | |
+
+Traffic should spawn per strongly connected island, so cars on a small island loop around it rather than getting stuck.

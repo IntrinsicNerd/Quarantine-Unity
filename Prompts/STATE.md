@@ -4,7 +4,7 @@ Current step: 08
 Updated: 2026-11-24 00:40
 
 ## Next action
-subagent:lanes is writing the Formats lane graph (S08-T02). When it reports: run tests, commit, then dispatch S08-T03 (Unity: classifier window + TileClassification SO (committed), DirectionalBillboard 16-dir/9-frame+flip, teal-ramp recolour (cab yellow), AI on LaneGraph, spawning, pooling, settings wiring, 10-min soak).
+subagent:traffic-unity is doing S08-T03. When it reports: Unity batch compile, run its 10-minute soak batch myself, view its billboard-angle PNGs, git status (TileClassification assets ARE committed, no game data), then docs + commit "Step 08: tile classifier, lane graph, traffic".
 
 ## Open question
 
@@ -30,12 +30,12 @@ subagent:lanes is writing the Formats lane graph (S08-T02). When it reports: run
 | ID | Task | Owns | Deps | Owner | Status | Acceptance |
 |----|------|------|------|-------|--------|------------|
 | S08-T01 | Research: Seabrook traffic notes, BODA sprite structure/angles, lane data (COLLDAT, DS:0x614C), MAP markers, Ross review observations -> docs/TRAFFIC.md | docs/TRAFFIC.md | - | subagent:traffic-research | DONE | every claim sourced |
-| S08-T02 | Formats: TileClassifier auto-guess + LaneGraph builder + tests | Formats/Traffic*.cs, Tests | T01 | subagent:lanes | IN_PROGRESS | graph tests pass on all districts |
-| S08-T03 | Unity: Tile Classifier window + TileClassification SO (COMMITTED, user OK), lane gizmos, DirectionalBillboard, vehicle AI, spawning, pooling, settings wiring, 10-min soak test | UnityProject/Assets/Quarantine/** | T02 | TBD | TODO | 10 min soak no pileups/stuck |
+| S08-T02 | Formats: TileClassifier auto-guess + LaneGraph builder + tests | Formats/Traffic*.cs, Tests | T01 | subagent:lanes | DONE | graph tests pass on all districts |
+| S08-T03 | Unity: Tile Classifier window + TileClassification SO (COMMITTED, user OK), lane gizmos, DirectionalBillboard, vehicle AI, spawning, pooling, settings wiring, 10-min soak test | UnityProject/Assets/Quarantine/** | T02 | subagent:traffic-unity | IN_PROGRESS | 10 min soak no pileups/stuck |
 | S08-T04 | Verify, docs, commit | docs/* | T03 | main | TODO | acceptance |
 
 ## Lanes / active workers
-- subagent:lanes S08-T02
+- subagent:traffic-unity S08-T03
 
 ## Log
 - 2026-11-23 17:15 main: runner initialized (git init, STATE.md, session-start block in CLAUDE.md)
@@ -63,3 +63,4 @@ subagent:lanes is writing the Formats lane graph (S08-T02). When it reports: run
 - 2026-11-24 00:10 main: docs/BACKLOG.md saved (bugs + QoL toggles from Ross's Game Dungeon review). Open follow-ups for step 07 cab: Q1 bounce slider, Q2 hover drift (not modelled), Q3 rear view. Added Quarantine > Play KCITY menu (PlayLauncher.cs)
 - 2026-11-24 00:20 user: driving feel OK (step 07 human check). User OK to COMMIT TileClassification assets (block-ID tags only, no game content). Step 08 planned
 - 2026-11-24 00:40 subagent:traffic-research: S08-T01 done (docs/TRAFFIC.md). Vehicles: 9 views/22.5 deg + mirror, linear. BODA = passenger figure, not traffic. Road signal = COLLDAT piece types 1-11. No path data. main: sprites are teal under every palette incl. CAB.IMG -> per-vehicle recolour (ours)
+- 2026-11-24 01:00 subagent:lanes: S08-T02 done. Traffic.cs (TrafficMap, LaneGraph), 597 tests. Corner/T orientations decoded (FORMATS.md). SCC share: CITY 98, KCITY 99, PCITY 63 (parkland islands), JCITY 90, WCITY 94

@@ -138,7 +138,16 @@ The original notes from SB (RESEARCH §3) are kept below.
 | `DATA0-5` | text, 88 bytes. Line 1: `:r:g:b  Depth Shade RGB` (fractions) | depth-shade colour |
 | `ANIM0-5` | `sNN:bank,image:...` | animated wall textures |
 | `OBJ0-5` | one line of digits, then `EOF` and comments | placement interaction class |
-| `COLLDAT`, `TRIGDAT` | `,`-prefixed decimal lists, CRLF. **640 values = 5 district pages of 128, not 6**: district 5 (SCITY) has no page | per-block lane/collision class; TRIGDAT unknown |
+| `COLLDAT`, `TRIGDAT` | `,`-prefixed decimal lists, CRLF. **640 values = 5 district pages of 128, not 6**: district 5 (SCITY) has no page | COLLDAT = road-piece type per BlockId, **Verified** (step 08, `Traffic.cs`): see the table below. TRIGDAT unknown |
+
+**COLLDAT road pieces** (decoded from real neighbour connectivity across all 5 districts; shares in brackets):
+- 1 = straight along Y (N–S), 2 = straight along X (E–W).
+- 3 = crossing.
+- Corners: 4 = E+S (82%), 5 = S+W (77%), 6 = N+E (75%), 7 = N+W (81%).
+- T-junctions: 8 = N+S+W (90%), 9 = N+E+W (82%), 10 = N+E+S (87%), 11 = E+S+W (84%).
+- 12 = open ground, 13 = buildings. 0 and 14–17 = not road (14 is parkland in PCITY).
+- The leftover shares are mostly corners or Ts inside double-width roads, which link on all four sides.
+- **Caveat:** the 1/2 axis is reliable only for blocks 1–23. Some district-specific blocks contradict it: WCITY block 69 is marked 1 but runs E–W in 77 of 82 cells, and CITY blocks 54–66 mix 1 and 2 in a fine grid.
 | `BAY0-4` | binary 40-byte records (BAY0 first record: type 1, district 0, i32 x = 96,512, i32 y = 26,368) | garage/shop map positions |
 | `CONFIG` 1 byte (`05`), `INPUT` 2 bytes (`K\n`), `SOUND` 2 bytes | install settings | |
 | `CD`, `CDTYPE`, `NORMAL` | written by the installer: `D:\`, `01 00`, `C:\Q ` | CD drive, install type, install path |
@@ -192,7 +201,8 @@ The original notes from SB (RESEARCH §3) are kept below.
 3. MAP bit 7 is never set on disk. Confirm it's runtime-only.
 4. The undocumented ¾ of the BLK material-pair bytes, and other unknown record bytes (RESEARCH §21.3).
 5. The layout of 266 SPR banks (BODA, PED, fonts, icons) isn't known. The Explorer will show both decodes so it can be decided by eye.
-5b. COLLDAT/TRIGDAT have no page for district 5 (SCITY). Does the game read past the end, or does SCITY have no lanes?
+5b. COLLDAT/TRIGDAT have no page for district 5 (SCITY). Does the game read past the end, or does SCITY have no lanes? (For now, our port gives SCITY no traffic.)
+5c. COLLDAT 1/2 (straight axis) contradicts the real road direction for some district-specific blocks (WCITY 69, CITY 54–66). The lane graph links two road cells if either one asks for it, so these still connect.
 6. `MISSIL*.IMG` text fields, `JUNK.SET`, `GAME.ENC`, `TRIGDAT.DAT`, and the `FLOOR%d.DAT` values.
 7. The DOS (Dec 1994) release has a different `CITY.MAP` (one byte), `CITYGUN.SPR` and `CITYOBJ.SPR` (docs/DATA_SOURCES.md). We use the CD files.
 8. CLAUDE.md says Seabrook's repo is Apache-2.0, but its LICENSE says **MIT**.
