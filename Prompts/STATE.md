@@ -1,10 +1,10 @@
 # Quarantine Port — Run State
 STATUS: RUNNING            <!-- RUNNING | NEEDS_USER | DONE -->
 Current step: 10
-Updated: 2026-11-24 03:10
+Updated: 2026-11-25
 
 ## Next action
-Plan step 10 (Prompts/10_polish_and_build.md). Carry-overs: BACKLOG Q8 own music + the 11 CD tracks (cue/bin in QUARANTINE_CD_DIR), first-run data picker (QuarantinePaths build path file), district scenes live in _Imported (build must import or ship a runtime importer - decide). 10b can run alongside.
+S10-T01: extract DistrictBuilder (Runtime) from Editor/DistrictImporter.cs. CD image: C:GamesQuarantine_workimage. Env vars unset on this machine: pass paths explicitly.
 
 ## Open question
 
@@ -22,13 +22,9 @@ Plan step 10 (Prompts/10_polish_and_build.md). Carry-overs: BACKLOG Q8 own music
 | 07 | 07_camera_and_hovercab.md | DONE | |
 | 08 | 08_traffic.md | DONE | include docs/BACKLOG.md Q4 aggression, Q5 density, Q7 blimps |
 | 09 | 09_pedestrians.md | DONE | include docs/BACKLOG.md Q6 ped types |
-| 10 | 10_polish_and_build.md | TODO | BACKLOG Q8 own music; CD has 11 Red Book music tracks (cue/bin in QUARANTINE_CD_DIR) |
+| 10 | 10_polish_and_build.md | IN_PROGRESS | BACKLOG Q8 own music; CD has 11 Red Book music tracks (cue/bin in QUARANTINE_CD_DIR) |
 | 10b | 10b_enhanced_visuals.md | TODO | |
 | 11 | 11_OPTIONAL_reverse_engineer_ai.md | SKIPPED (optional — user must opt in) | |
-
-## Board (current step)
-| ID | Task | Owns | Deps | Owner | Status | Acceptance |
-|----|------|------|------|-------|--------|------------|
 
 ## Lanes / active workers
 none
@@ -64,3 +60,4 @@ none
 - 2026-11-24 02:00 main: step 09 planned (one lane). No Sidewalk tag exists in the data: walkways = road-cell edge strips, floor/wall-checked
 - 2026-11-24 02:30 subagent:peds: S09-T01 code done, Unity batches NOT run (user editor open). 601 Formats tests pass. PED: 8 views x 2 walk phases, linear; walkways at +/-160 (no raised kerb, pavement = separate floor polys); no SCITY peds. Checkpoint commit (unverified in Unity)
 - 2026-11-24 03:10 main: editor closed; ran Unity batches. **Step 09 DONE**: ped soak 10 min x 6 districts PASS (0 off-floor/in-wall/overlaps), angle grid + street renders checked
+- 2026-11-25 main: step 10 planned (T01-T07, one lane: Unity allows one editor per project). CD music streams from the user's cue/bin instead of being ripped. Env vars unset on this machine
