@@ -1,10 +1,10 @@
 # Quarantine Port — Run State
 STATUS: RUNNING            <!-- RUNNING | NEEDS_USER | DONE -->
-Current step: 03
-Updated: 2026-11-23 18:45
+Current step: 08
+Updated: 2026-11-24 00:40
 
 ## Next action
-subagent:traffic-research is writing docs/TRAFFIC.md (S08-T01). When it reports: read it, decide vehicle visuals (BODA layering / angles) and whether any path data exists, then dispatch S08-T02 (Formats: auto-classifier + lane graph + tests) and S08-T03 (Unity: classifier window, vehicles, AI, spawning).
+subagent:lanes is writing the Formats lane graph (S08-T02). When it reports: run tests, commit, then dispatch S08-T03 (Unity: classifier window + TileClassification SO (committed), DirectionalBillboard 16-dir/9-frame+flip, teal-ramp recolour (cab yellow), AI on LaneGraph, spawning, pooling, settings wiring, 10-min soak).
 
 ## Open question
 
@@ -29,13 +29,13 @@ subagent:traffic-research is writing docs/TRAFFIC.md (S08-T01). When it reports:
 ## Board (current step)
 | ID | Task | Owns | Deps | Owner | Status | Acceptance |
 |----|------|------|------|-------|--------|------------|
-| S08-T01 | Research: Seabrook traffic notes, BODA sprite structure/angles, lane data (COLLDAT, DS:0x614C), MAP markers, Ross review observations -> docs/TRAFFIC.md | docs/TRAFFIC.md | - | subagent:traffic-research | IN_PROGRESS | every claim sourced |
-| S08-T02 | Formats: TileClassifier auto-guess + LaneGraph builder + tests | Formats/Traffic*.cs, Tests | T01 | TBD | TODO | graph tests pass on all districts |
+| S08-T01 | Research: Seabrook traffic notes, BODA sprite structure/angles, lane data (COLLDAT, DS:0x614C), MAP markers, Ross review observations -> docs/TRAFFIC.md | docs/TRAFFIC.md | - | subagent:traffic-research | DONE | every claim sourced |
+| S08-T02 | Formats: TileClassifier auto-guess + LaneGraph builder + tests | Formats/Traffic*.cs, Tests | T01 | subagent:lanes | IN_PROGRESS | graph tests pass on all districts |
 | S08-T03 | Unity: Tile Classifier window + TileClassification SO (COMMITTED, user OK), lane gizmos, DirectionalBillboard, vehicle AI, spawning, pooling, settings wiring, 10-min soak test | UnityProject/Assets/Quarantine/** | T02 | TBD | TODO | 10 min soak no pileups/stuck |
 | S08-T04 | Verify, docs, commit | docs/* | T03 | main | TODO | acceptance |
 
 ## Lanes / active workers
-- subagent:traffic-research S08-T01
+- subagent:lanes S08-T02
 
 ## Log
 - 2026-11-23 17:15 main: runner initialized (git init, STATE.md, session-start block in CLAUDE.md)
@@ -62,3 +62,4 @@ subagent:traffic-research is writing docs/TRAFFIC.md (S08-T01). When it reports:
 - 2026-11-23 23:50 main: **Step 07 DONE**. Input System 1.14.0; fly cam; kinematic hovercab ported from driving.js (68 m/s, 1.25 m ride, box sweep); CAB.IMG cockpit overlay matches original; settings menu + PlayerPrefs; debug HUD. Drive test 0 failures in 3 districts (re-run by main)
 - 2026-11-24 00:10 main: docs/BACKLOG.md saved (bugs + QoL toggles from Ross's Game Dungeon review). Open follow-ups for step 07 cab: Q1 bounce slider, Q2 hover drift (not modelled), Q3 rear view. Added Quarantine > Play KCITY menu (PlayLauncher.cs)
 - 2026-11-24 00:20 user: driving feel OK (step 07 human check). User OK to COMMIT TileClassification assets (block-ID tags only, no game content). Step 08 planned
+- 2026-11-24 00:40 subagent:traffic-research: S08-T01 done (docs/TRAFFIC.md). Vehicles: 9 views/22.5 deg + mirror, linear. BODA = passenger figure, not traffic. Road signal = COLLDAT piece types 1-11. No path data. main: sprites are teal under every palette incl. CAB.IMG -> per-vehicle recolour (ours)
