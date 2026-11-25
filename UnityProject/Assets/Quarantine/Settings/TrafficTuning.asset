@@ -41,6 +41,24 @@ MonoBehaviour:
   blimpSpeed: {x: 5, y: 8}
   blimpAltitude: {x: 40, y: 60}
   blimpScale: 4
+  walkSpeed: 1.4
+  walkSpeedSpread: 0.2
+  fleeSpeed: 4
+  fleeRadius: 15
+  fleeCabSpeed: 10
+  fleeLinger: 3
+  strideLength: 0.8
+  idleChance: 0.1
+  idleSeconds: {x: 2, y: 6}
+  hailShare: 0.06
+  hailSeconds: {x: 15, y: 40}
+  crossChance: 0.35
+  crossClearance: 30
+  pedSensorHalfWidth: 1.6
+  pedGap: 2.5
+  pedScale: 0.85
+  minWalkIsland: 40
+  pedSpawnClearance: 30
   vehicleShader: {fileID: 4800000, guid: 0ed191db9d7c64a43ba7a04f72014bbe, type: 3}
   lineShader: {fileID: 4800000, guid: 907d65f5676e2fc4d807a953854af04e, type: 3}
   prefabs:

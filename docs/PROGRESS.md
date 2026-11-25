@@ -1,5 +1,34 @@
 # Progress
 
+## Step 09: pedestrians — DONE (2026-11-24)
+**Done**
+- PED banks decoded (`docs/TRAFFIC.md`, Pedestrians):
+  - Two walkers, each 8 views × 2 walk steps, linear.
+  - Wave, idle and cower poses.
+  - H/K/L are wardrobe variants. Clothes are recoloured from the teal ramp, like the cars.
+- Formats `Sidewalk.cs`: walkways down the middle of the pavement (±160 units; the data has no raised kerbs), with crosswalks at junctions and nodes on open ground. Every node and edge is checked to be on a floor and at least 1 m from walls.
+- Unity:
+  - Wander and idle at walking speed; crossing only when no car is within 30 m.
+  - **Scatter** from a fast cab within 15 m.
+  - About 6% of pedestrians wave at the kerb.
+  - Cars stop 2.5 m short of pedestrians.
+  - Settings: on/off, density, radius, max. The F3 HUD shows pedestrian stats.
+
+**Verified**
+- 601 Formats tests: 0 walkway points off the floor or near walls in all 5 road districts.
+- 10-minute soak per district (with traffic and a cab driving loops):
+  - 0 off-floor, 0 in-wall and 0 car-pedestrian overlaps.
+  - 29–52 scatter events per district.
+  - 0 Unity compile errors.
+- The 16-angle walk grid turns consistently. Street renders show pedestrians on pavements, on the ground, about 1.8 m tall (scale 0.85).
+
+**Needs a human:** how it looks in motion, the density, the pedestrian scale (0.85 vs 1.0), and the recolour choices.
+
+**Gaps**
+- No pedestrians in SCITY.
+- Pedestrians have no collider against the cab: you drive through them, they only flee.
+- No jaywalkers, roof jumpers, combat or deaths. The character poses in frames 34–49 aren't used.
+
 ## Step 08: tile classifier, lane graph, traffic — DONE (2026-11-24)
 **Done**
 - Research in `docs/TRAFFIC.md`:
