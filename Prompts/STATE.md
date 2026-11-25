@@ -26,6 +26,17 @@ S10-T01: extract DistrictBuilder (Runtime) from Editor/DistrictImporter.cs. CD i
 | 10b | 10b_enhanced_visuals.md | TODO | |
 | 11 | 11_OPTIONAL_reverse_engineer_ai.md | SKIPPED (optional — user must opt in) | |
 
+## Board (current step)
+| ID | Task | Owns | Deps | Owner | Status | Acceptance |
+|----|------|------|------|-------|--------|------------|
+| S10-T01 | Move importer build code to Runtime `DistrictBuilder` (in-memory); Editor importer = thin wrapper that saves assets | Runtime/World/DistrictBuilder.cs, Editor/DistrictImporter.cs | - | main | TODO | editor import report unchanged (faces/tris/chunks per district) |
+| S10-T02 | Boot scene: data folder picker + validation, runtime district build, player spawn, district switch | Scenes/Boot.unity, Runtime/Boot/* | T01 | main | TODO | play Boot with empty _Imported -> KCITY drivable with traffic + peds |
+| S10-T03 | Build guard (no _Imported deps), tools/build.ps1, Windows x64 build | Editor/BuildGuard.cs, tools/build.ps1 | T02 | main | TODO | build passes; output has no IMAGEX/game data signatures |
+| S10-T04 | Audio: cab ENG7 loop pitched by speed, AI 3D engines (voice cap), ambient VOCs; CD music streamed from cue/bin (CueSheet in Formats) + own-music folder | Formats/CueSheet.cs, Runtime/Audio/* | T02 | main | TODO | cue test vs real cue; user hears engine/music |
+| S10-T05 | Performance pass at 4K, max traffic/peds; numbers in PROGRESS | as needed | T02 | main | TODO | stable fps recorded |
+| S10-T06 | Optional texture upscaling: tools/upscale_textures.ps1 (Real-ESRGAN ncnn) + Original/Upscaled toggle | tools/, DistrictBuilder | T01 | main | TODO | upscaled set loads; tiling artifacts noted |
+| S10-T07 | README.md, PROGRESS.md, step acceptance | README.md, docs | all | main | TODO | fresh build on clean folder asks for data, imports, plays |
+
 ## Lanes / active workers
 none
 
