@@ -1,5 +1,37 @@
 # Progress
 
+## Step 08: tile classifier, lane graph, traffic — DONE (2026-11-24)
+**Done**
+- Research in `docs/TRAFFIC.md`:
+  - Vehicles are 9-view sprites, mirrored to 16 directions.
+  - The `BODA` files are the passenger figure, not traffic.
+  - There's no path data; COLLDAT road pieces carry the layout. Corner and T orientations are now decoded (FORMATS.md).
+- Formats `Traffic.cs`: `TrafficMap` (road tags and connectivity per cell, plus overrides) and `LaneGraph` (right-hand lanes ±6.25 m, turns, U-turns at dead ends).
+- Unity:
+  - **Tile Classifier** window. Per-district `TileClassification` assets are committed (user-approved: block-ID tags only).
+  - Lane gizmos (F4).
+  - `DirectionalBillboard`, and CPU recolouring (cabs yellow, as in the game).
+  - "Calm" AI with junction reservations, plus spawning and pooling.
+  - Settings: traffic on/off, density, radius, max cars. The F3 HUD shows traffic stats.
+  - Blimps.
+
+**Verified**
+- 597 Formats tests pass.
+- Traffic soak, 10 simulated minutes in each of the 5 road districts (re-run by main): 0 cars off-road, 0 overlaps, stuck respawns within limits.
+- The 16-angle billboard grid turns consistently. Traffic renders on the right-hand lanes.
+
+**Needs a human**
+- The density default (Calm, 1 car per 8 road cells, cap 150) may feel sparse around the player. A radius setting of about 600 m concentrates cars near you.
+- Motion feel and junction queueing; car scale next to the cab; the colour ramps; the 4X4's left-side frames.
+- The classifier window has never been used interactively.
+
+**Gaps**
+- No traffic in SCITY (it has no COLLDAT page).
+- PCITY's small islands get no cars.
+- Cars don't follow ramps inside a cell.
+- No `SHAD8DK` shadows. No "Original" aggression mode (BACKLOG Q4).
+- **Deviation:** tags are Road/Intersection/Corner/Junction/Open/Building. The prompt's Sidewalk/Tunnel/Garage tags would need extra data we don't have.
+
 ## Step 07: camera, hovercab, settings — DONE (2026-11-23)
 **Done**
 - Input System 1.14.0 (Input System only) with one actions asset covering keyboard/mouse and gamepad.

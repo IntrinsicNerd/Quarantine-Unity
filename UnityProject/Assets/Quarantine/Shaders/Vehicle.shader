@@ -1,0 +1,71 @@
+// Directional billboard sprites (traffic, later pedestrians). Unlit, alpha-clipped, point-sampled from a Texture2DArray
+// built at runtime (no game data in this file). Per renderer (MaterialPropertyBlock, see DirectionalBillboard):
+//   _MainArr = the bank, _Layer = array layer, _Flip = 1 mirrors U, _Size = quad size in metres (x, y).
+// The mesh is a bottom-centred unit quad; it turns to the camera around the vertical axis like the District billboards.
+Shader "Quarantine/Vehicle"
+{
+    Properties
+    {
+        _MainArr ("Texture array", 2DArray) = "" {}
+        _Layer ("Layer", Float) = 0
+        _Flip ("Flip X", Float) = 0
+        _Size ("Size (m)", Vector) = (4, 2, 0, 0)
+    }
+    SubShader
+    {
+        Tags { "RenderPipeline" = "UniversalPipeline" "RenderType" = "TransparentCutout" "Queue" = "AlphaTest" }
+        Pass
+        {
+            Name "Unlit"
+            Tags { "LightMode" = "UniversalForward" }
+            Cull Off
+            ZWrite On
+
+            HLSLPROGRAM
+            #pragma vertex vert
+            #pragma fragment frag
+            #pragma require 2darray
+            #pragma multi_compile _ QUARANTINE_FOG
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+
+            TEXTURE2D_ARRAY(_MainArr);
+            SAMPLER(sampler_MainArr);
+            CBUFFER_START(UnityPerMaterial)
+                float4 _MainArr_ST;
+                float _Layer;
+                float _Flip;
+                float4 _Size;
+            CBUFFER_END
+            float4 _QuarantineFogColor;
+            float4 _QuarantineFogParams;
+
+            struct Attributes { float3 positionOS : POSITION; float2 uv : TEXCOORD0; };
+            struct Varyings { float4 positionCS : SV_POSITION; float2 uv : TEXCOORD0; float viewDepth : TEXCOORD1; };
+
+            Varyings vert(Attributes i)
+            {
+                Varyings o;
+                float3 pivot = TransformObjectToWorld(float3(0, 0, 0));
+                float2 r = UNITY_MATRIX_V[0].xz;
+                r = dot(r, r) > 1e-8 ? normalize(r) : float2(1, 0);
+                float3 ws = pivot + float3(r.x, 0, r.y) * (i.positionOS.x * _Size.x) + float3(0, i.positionOS.y * _Size.y, 0);
+                o.positionCS = TransformWorldToHClip(ws);
+                o.viewDepth = -TransformWorldToView(ws).z;
+                o.uv = float2(_Flip > 0.5 ? 1 - i.uv.x : i.uv.x, i.uv.y);
+                return o;
+            }
+
+            half4 frag(Varyings i) : SV_Target
+            {
+                half4 c = SAMPLE_TEXTURE2D_ARRAY(_MainArr, sampler_MainArr, i.uv, _Layer);
+                clip(c.a - 0.5);
+                half3 rgb = c.rgb;
+            #if QUARANTINE_FOG
+                rgb = lerp(rgb, _QuarantineFogColor.rgb, saturate((i.viewDepth - _QuarantineFogParams.x) / max(1e-3, _QuarantineFogParams.y - _QuarantineFogParams.x)));
+            #endif
+                return half4(rgb, 1);
+            }
+            ENDHLSL
+        }
+    }
+}

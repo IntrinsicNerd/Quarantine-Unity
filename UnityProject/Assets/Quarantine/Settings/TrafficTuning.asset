@@ -1,0 +1,84 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 981550738566fdd4a83b1bd131ea44be, type: 3}
+  m_Name: TrafficTuning
+  m_EditorClassIdentifier: 
+  tickRate: 35
+  leftHand: 0
+  cruise: {x: 18, y: 25}
+  slowCruise: {x: 8, y: 12}
+  slowShare: 0.15
+  turnSpeed: 8
+  uTurnSpeed: 5
+  accel: 4
+  brake: 8
+  emergencyBrake: 25
+  minGap: 4
+  headway: 0.8
+  sensorRange: 45
+  sensorHalfWidth: 2.2
+  playerHalfWidth: 2.5
+  reserveDistance: 40
+  stuckSpeed: 0.5
+  stuckSeconds: 8
+  spawnClearance: 25
+  minIslandNodes: 40
+  spawnsPerTick: 4
+  unitsPerPixel: 0.5735294
+  hover: 0.25
+  colliderSize: {x: 2, y: 1.6, z: 4.6}
+  cabShare: 0.3
+  blimps: 2
+  blimpSpeed: {x: 5, y: 8}
+  blimpAltitude: {x: 40, y: 60}
+  blimpScale: 4
+  vehicleShader: {fileID: 4800000, guid: 0ed191db9d7c64a43ba7a04f72014bbe, type: 3}
+  lineShader: {fileID: 4800000, guid: 907d65f5676e2fc4d807a953854af04e, type: 3}
+  prefabs:
+  - type: CAB1SPR
+    prefab: {fileID: 0}
+  - type: JITNSPR
+    prefab: {fileID: 0}
+  - type: 4X4SPR1
+    prefab: {fileID: 0}
+  - type: FALCSPR
+    prefab: {fileID: 0}
+  - type: PUMTFR1
+    prefab: {fileID: 0}
+  - type: NOMTSPR
+    prefab: {fileID: 0}
+  - type: RMBKSPR
+    prefab: {fileID: 0}
+  - type: YZBKSPR
+    prefab: {fileID: 0}
+  - type: CYCTSPR
+    prefab: {fileID: 0}
+  - type: MONSTSPR
+    prefab: {fileID: 0}
+  - type: CHOPSPR1
+    prefab: {fileID: 0}
+  - type: TARGSPR1
+    prefab: {fileID: 0}
+  - type: CUBVSPR
+    prefab: {fileID: 0}
+  - type: BTANKER
+    prefab: {fileID: 0}
+  - type: SPINSPR
+    prefab: {fileID: 0}
+  - type: BLIMSPR
+    prefab: {fileID: 0}
+  classifications:
+  - {fileID: 11400000, guid: 3fbccefccf81cef439ac2efa36b318f0, type: 2}
+  - {fileID: 11400000, guid: 0c7b77358f85fbf44872b82f73fa6914, type: 2}
+  - {fileID: 11400000, guid: 008ebc43e36cf86488114f097e31eb3f, type: 2}
+  - {fileID: 11400000, guid: 5bf224d1fbbc1f5489666a22c4cb13b8, type: 2}
+  - {fileID: 11400000, guid: 89b06a3fecb185c40afcf2a5692706a8, type: 2}

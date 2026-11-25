@@ -16,6 +16,7 @@ namespace Quarantine
         VisualElement menu;
         Label debug, hint;
         DistrictRoot district;
+        TrafficSystem traffic;
         float fpsTimer; int fpsFrames; float fps;
 
         void Start() // not OnEnable: PlayerRig.Awake must have loaded the settings first
@@ -28,10 +29,11 @@ namespace Quarantine
             debug.style.paddingLeft = debug.style.paddingRight = 6; debug.style.paddingTop = debug.style.paddingBottom = 4;
             debug.style.fontSize = 13;
             root.Add(debug);
-            hint = new Label("Esc settings · F1 fly · F2 cab↔fly · F3 debug · H HUD");
+            hint = new Label("Esc settings · F1 fly · F2 cab↔fly · F3 debug · F4 lanes · H HUD");
             hint.style.position = Position.Absolute; hint.style.right = 8; hint.style.bottom = 6;
             hint.style.color = new Color(1, 1, 1, 0.5f); hint.style.fontSize = 11;
             root.Add(hint);
+            traffic = rig.GetComponent<TrafficSystem>();
             menu = BuildMenu();
             root.Add(menu);
             rig.Changed += Refresh;
@@ -88,8 +90,12 @@ namespace Quarantine
             panel.Add(Slider("Render scale", s.renderScale, 0.25f, 2f, v => { s.renderScale = v; Changed(); }));
             panel.Add(Enum("Lighting", s.lighting, v => { s.lighting = v; Changed(); }));
 
-            Section("World (used from steps 08–09)");
+            Section("World");
             panel.Add(Toggle("Traffic", s.traffic, v => { s.traffic = v; Changed(); }));
+            panel.Add(Slider("Traffic density (cars per road cell)", s.trafficDensity, 0, 0.5f, v => { s.trafficDensity = v; Changed(); }));
+            panel.Add(Slider("Traffic radius (m, 0 = whole district)", s.trafficRadius, 0, 3000, v => { s.trafficRadius = v; Changed(); }));
+            panel.Add(SliderI("Traffic max cars", s.trafficMaxCars, 0, 500, v => { s.trafficMaxCars = v; Changed(); }));
+            panel.Add(Toggle("Show lane graph (F4)", traffic != null && traffic.showLanes, v => { if (traffic != null) traffic.showLanes = v; }));
             panel.Add(Toggle("Pedestrians", s.pedestrians, v => { s.pedestrians = v; Changed(); }));
 
             var close = new Button(() => { rig.MenuOpen = false; Refresh(); }) { text = "Resume (Esc)" };
@@ -130,6 +136,7 @@ namespace Quarantine
         {
             fpsFrames++; fpsTimer += Time.unscaledDeltaTime;
             if (fpsTimer >= 0.25f) { fps = fpsFrames / fpsTimer; fpsFrames = 0; fpsTimer = 0; }
+            if (rig.DebugHud && !rig.MenuOpen && traffic != null && UnityEngine.InputSystem.Keyboard.current?.f4Key.wasPressedThisFrame == true) traffic.showLanes = !traffic.showLanes;
             if (rig.DebugHud) debug.text = DebugText();
         }
 
@@ -156,6 +163,8 @@ namespace Quarantine
                 sb.Append($"speed {rig.cab.speed:0.0} m/s ({rig.cab.speed * 3.6f:0} km/h)   steer {rig.cab.steering:0.00}   hover {rig.cab.position.y - rig.cab.SupportY + rig.cab.tuning.rideHeight:0.00} m{(rig.cab.Airborne ? "   airborne" : "")}");
             else
                 sb.Append($"fly speed {rig.FlySpeed:0.#} m/s (scroll to change, Shift ×{rig.cab.tuning.flyFastMultiplier:0})");
+            if (traffic != null)
+                sb.Append($"\ntraffic {(rig.Settings.traffic ? "on" : "off")}: {traffic.LiveCars}/{traffic.TargetCars} cars, avg {traffic.AverageSpeed:0.0} m/s, stuck respawns {traffic.StuckRespawns}, lanes {(traffic.showLanes ? "shown" : "hidden")} (F4)   {traffic.Status}");
             return sb.ToString();
         }
     }

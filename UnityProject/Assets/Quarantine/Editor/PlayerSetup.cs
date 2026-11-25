@@ -72,6 +72,8 @@ namespace Quarantine.Editor
 
                 var rig = root.AddComponent<PlayerRig>();
                 rig.controls = controls; rig.cab = cab; rig.cam = cam; rig.cockpit = cockpit;
+                var traffic = root.AddComponent<TrafficSystem>();
+                traffic.tuning = TileClassifierWindow.EnsureAssets(); traffic.rig = rig;
 
                 var uiGo = new GameObject("UI");
                 uiGo.transform.SetParent(root.transform, false);

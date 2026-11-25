@@ -33,8 +33,13 @@ namespace Quarantine
         public bool mipmaps = true;
         public float renderScale = 1f;
         public LightingPreset lighting = LightingPreset.Original;
-        // World (stored only; wired up in steps 08–09)
+        // World (pedestrians: step 09)
         public bool traffic = true, pedestrians = true;
+        [Tooltip("Cars per road cell (TRAFFIC.md: Calm ≈ 1/8, Original ≈ 1/3).")]
+        public float trafficDensity = 0.125f;
+        [Tooltip("Cars live within this many metres of the camera; 0 = the whole district.")]
+        public float trafficRadius;
+        public int trafficMaxCars = 150;
 
         [NonSerialized] public string prefix = DefaultPrefix;
 

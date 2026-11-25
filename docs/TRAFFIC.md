@@ -182,3 +182,16 @@ Our traffic should build that graph at import time and route on it.
 | SCITY | 0 | 0 | no COLLDAT page, so no traffic | |
 
 Traffic should spawn per strongly connected island, so cars on a small island loop around it rather than getting stuck.
+
+## Unity traffic as built (S08-T03)
+- **Sprites:** 16 directions from 9 views plus mirroring (`DirectionalBillboard`), checked by eye in a 16-angle grid. 4X4SPR1 sides 10/12/14 use its unmirrored frames 9–11.
+- **Scale:** 78/136 engine units per sprite pixel. CAB1SPR's 136-px side view equals the cab's 78-unit length, so the cab is 4.88 m long. The same factor applies to every vehicle. Blimps are drawn at 4×.
+- **Colour (our design):** the teal ramp is palette 144–159 (the same in all districts). Cabs map to the yellow ramp 1–15; other vehicles get a random ramp from teal, red 96–111, blue 112–127, cream 160–175, grey, or tan 128–143.
+- **AI ("Calm"):**
+  - Speeds: cruise 18–25 m/s, 15% slow drivers at 8–12 m/s, turns at 8 m/s.
+  - Following: path look-ahead plus a sensor; cars stop behind the player and never ram.
+  - Junctions: per-edge reservations with three anti-deadlock rules (first in lane, don't block the box, re-route after 4 s). A car stuck for more than 8 s respawns.
+- **Spawning:** density × road cells, capped at 150, out of view. Only islands of 40 or more nodes get cars, in proportion to their size, and cars stay on their island. Pooled.
+- **Blimps:** 2 per district, at 40–60 m.
+- **Soak (10 simulated min per district, re-run by main):** 0 off-road, 0 overlaps, stuck respawns 5–30 per district (never over 5%/min).
+  - About 7% of CITY cars float above or below ramps, because lane height is interpolated linearly between nodes (logged as information, not a failure).

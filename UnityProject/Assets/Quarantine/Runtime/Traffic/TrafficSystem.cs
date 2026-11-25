@@ -1,0 +1,662 @@
+using System;
+using System.Collections.Generic;
+using Quarantine.Formats;
+using UnityEngine;
+using NVec3 = System.Numerics.Vector3;
+using Random = System.Random;
+
+namespace Quarantine
+{
+    /// <summary>
+    /// Ambient traffic on the COLLDAT lane graph (Formats LaneGraph, docs/TRAFFIC.md). Our own AI, "Calm" (BACKLOG Q4):
+    /// cars follow lanes on a fixed tick, slow into turns, keep a gap to whatever is ahead (path look-ahead plus a straight
+    /// corridor sensor that also sees the player's cab), reserve junction cells edge-by-edge so crossing paths never share a
+    /// junction, pick random turns, and respawn elsewhere after being stuck. Cars are kinematic (no physics bodies driving
+    /// them) but carry box colliders the hovercab's sweeps hit. Everything is pooled; Tick allocates nothing.
+    /// Islands: only strongly connected components with at least <see cref="TrafficTuning.minIslandNodes"/> nodes get cars,
+    /// uniformly per lane edge (so each island gets cars in proportion to its size), and turns never leave the island.
+    /// </summary>
+    [DefaultExecutionOrder(-50)]
+    public sealed class TrafficSystem : MonoBehaviour
+    {
+        public TrafficTuning tuning;
+        public PlayerRig rig;
+        [Tooltip("Draw lanes (arrows) and nodes (crosses). F4 with the debug HUD open.")] public bool showLanes;
+
+        // ---------- Stats (debug HUD, tests) ----------
+        public int LiveCars { get; private set; }
+        public int TargetCars { get; private set; }
+        public int StuckRespawns { get; private set; }
+        public float AverageSpeed { get; private set; }
+        /// <summary>Stuck respawns by cause: none/turn, junction wait, car ahead, player.</summary>
+        public readonly int[] StuckBy = new int[4];
+        public bool Ready => graph != null;
+        public string Status { get; private set; } = "not initialised";
+        public int NodeCount => nodePos?.Length ?? 0;
+        public int EligibleEdgeCount => eligible?.Length ?? 0;
+
+        public sealed class Car
+        {
+            public GameObject go;
+            public DirectionalBillboard billboard;
+            public int type;
+            public bool active;
+            public int edge, next, next2;
+            public float s, speed, cruise, stuck;
+            public bool rerouted;
+            public int block;        // what limited the speed last tick: 0 none/turn, 1 junction wait, 2 car ahead, 3 player
+            public bool holdNext;      // reserved the junction edge `next`
+            public int holdCur = -1;   // junction edge this car is on (or just left) and still holds
+            public float holdRelease;  // s on the current edge at which holdCur is released (when it is the previous edge)
+            public int holdPrev = -1;
+            public Vector3 pos, fwd, prevPos, prevFwd;
+        }
+
+        public readonly List<Car> cars = new List<Car>();
+
+        // ---------- Graph (unity metres) ----------
+        TrafficMap map;
+        LaneGraph graph;
+        Vector3[] nodePos, nodeDir;
+        int[] outStart, outList;      // CSR copy of graph.OutEdges (IReadOnlyList enumerators allocate)
+        int[] edgeFrom, edgeTo, edgeCell;
+        TurnKind[] edgeTurn;
+        float[] edgeLen;
+        bool[] edgeJunction;
+        int[][] conflicts;
+        int[] occupancy;
+        int[] island; int[] eligible;  // eligible: edges (non-junction cells, in a big island) used for spawning
+        bool[] edgeEligible;
+        int[] edgeHead, carNextOnEdge;
+        int eligibleCells;
+        Vector3 districtMin, districtMax;
+
+        SpriteBank[] banks;
+        float[] typeCdf;
+        SpriteBank blimpBank;
+        Material material;
+        readonly List<Blimp> blimps = new List<Blimp>();
+        sealed class Blimp { public DirectionalBillboard bb; public Vector3 pos; public float yaw, speed; }
+
+        GameObject lanesGo;
+        Random rng = new Random(1234);
+        float accumulator, statTimer, countTimer;
+        int countInRadius;
+        readonly Plane[] frustum = new Plane[6];
+        Camera viewCam;
+        float carLength;
+
+        GameSettings Settings => rig != null ? rig.Settings : null;
+
+        // ---------- Lifecycle ----------
+        void Start()
+        {
+            if (rig == null) rig = FindAnyObjectByType<PlayerRig>();
+            try { Init(QuarantinePaths.Open()); }
+            catch (Exception e) { Status = "off: " + e.Message; Debug.LogWarning("Quarantine traffic: " + e.Message); }
+        }
+
+        void OnDestroy()
+        {
+            if (banks != null) foreach (var b in banks) if (b != null) Destroy(b.Texture);
+            if (blimpBank != null) Destroy(blimpBank.Texture);
+            if (material != null) Destroy(material);
+        }
+
+        /// <summary>Builds the lane graph and vehicle banks for the scene's district and fills it with cars. Safe to call again.</summary>
+        public void Init(GameData g, int seed = 1234)
+        {
+            rng = new Random(seed);
+            var root = FindAnyObjectByType<DistrictRoot>() ?? throw new InvalidOperationException("no DistrictRoot in the scene");
+            var d = Textures.Districts[root.districtIndex];
+            var page = TrafficMap.CollPage(CollDat.Load(g.PathOf("COLLDAT.DAT")), d.Index);
+            var overrides = tuning.Classification(d.Stem)?.ToOverrides();
+            map = TrafficMap.Classify(g.GetMap(d), page, overrides);
+            var mesh = DistrictMesh.Load(g, d);
+            graph = LaneGraph.Build(map, tuning.leftHand, (x, y) => GroundZ(mesh, x, y));
+            BuildTables();
+            if (eligible.Length == 0) { Status = $"{d.Stem}: no lanes (no COLLDAT page or no road)"; return; }
+            BuildBanks(g, g.GetPalette(d));
+            districtMin = Vector3.Min(QuarantineWorld.Position(new NVec3(0, 0, 0)), QuarantineWorld.Position(new NVec3(map.Width * 512, map.Height * 512, 0)));
+            districtMax = Vector3.Max(QuarantineWorld.Position(new NVec3(0, 0, 0)), QuarantineWorld.Position(new NVec3(map.Width * 512, map.Height * 512, 0)));
+            Populate();
+            if (showLanes) SetLanesVisible(true);
+            Status = $"{d.Stem}: {nodePos.Length} nodes, {edgeFrom.Length} edges, {eligible.Length} spawn edges in {eligibleCells} cells";
+        }
+
+        /// <summary>SupportZ returns 0 ("no floor") for many lane nodes because they sit exactly on a cell boundary; probe a few
+        /// points around it and fall back to the street level FloorZ(0).</summary>
+        static float GroundZ(DistrictMesh mesh, float x, float y)
+        {
+            const float d = 24;
+            float z = mesh.SupportZ(x, y);
+            if (z == 0) z = mesh.SupportZ(x + d, y); if (z == 0) z = mesh.SupportZ(x - d, y);
+            if (z == 0) z = mesh.SupportZ(x, y + d); if (z == 0) z = mesh.SupportZ(x, y - d);
+            return z != 0 ? z : DistrictLayout.FloorZ(0);
+        }
+
+        void BuildTables()
+        {
+            int n = graph.Nodes.Count, m = graph.Edges.Count;
+            nodePos = new Vector3[n]; nodeDir = new Vector3[n];
+            for (int i = 0; i < n; i++)
+            {
+                var nd = graph.Nodes[i];
+                nodePos[i] = QuarantineWorld.Position(new NVec3(nd.X, nd.Y, nd.Z));
+                nodeDir[i] = QuarantineWorld.Direction(new NVec3(TrafficMap.Dx[nd.Heading], TrafficMap.Dy[nd.Heading], 0));
+            }
+            outStart = new int[n + 1];
+            var tmp = new List<int>();
+            for (int i = 0; i < n; i++) { outStart[i] = tmp.Count; var o = graph.OutEdges(i); for (int k = 0; k < o.Count; k++) tmp.Add(o[k]); }
+            outStart[n] = tmp.Count; outList = tmp.ToArray();
+            edgeFrom = new int[m]; edgeTo = new int[m]; edgeCell = new int[m]; edgeTurn = new TurnKind[m]; edgeLen = new float[m];
+            edgeJunction = new bool[m]; occupancy = new int[m]; edgeHead = new int[m];
+            for (int e = 0; e < m; e++)
+            {
+                var ed = graph.Edges[e];
+                edgeFrom[e] = ed.From; edgeTo[e] = ed.To; edgeCell[e] = ed.CellX + ed.CellY * map.Width; edgeTurn[e] = ed.Turn;
+                edgeLen[e] = QuarantineWorld.Metres(ed.Length);
+                int mask = map.Masks[edgeCell[e]];
+                edgeJunction[e] = (mask & 1) + (mask >> 1 & 1) + (mask >> 2 & 1) + (mask >> 3 & 1) >= 3;
+                edgeHead[e] = -1;
+            }
+            // Conflicts: junction edges of the same cell whose curves pass within 3 m (followers from the same node excluded).
+            conflicts = new int[m][];
+            var byCell = new Dictionary<int, List<int>>();
+            for (int e = 0; e < m; e++) if (edgeJunction[e]) { if (!byCell.TryGetValue(edgeCell[e], out var l)) byCell[edgeCell[e]] = l = new List<int>(); l.Add(e); }
+            var pa = new Vector3[9]; var pb = new Vector3[9];
+            for (int e = 0; e < m; e++) conflicts[e] = Array.Empty<int>();
+            foreach (var l in byCell.Values)
+                foreach (int a in l)
+                {
+                    var c = new List<int>();
+                    for (int k = 0; k <= 8; k++) pa[k] = Eval(a, edgeLen[a] * k / 8, out _);
+                    foreach (int b in l)
+                    {
+                        if (a == b || edgeFrom[a] == edgeFrom[b]) continue;
+                        for (int k = 0; k <= 8; k++) pb[k] = Eval(b, edgeLen[b] * k / 8, out _);
+                        bool hit = false;
+                        for (int i = 0; i <= 8 && !hit; i++) for (int j = 0; j <= 8 && !hit; j++) hit = (pa[i] - pb[j]).sqrMagnitude < 9f;
+                        if (hit) c.Add(b);
+                    }
+                    conflicts[a] = c.ToArray();
+                }
+            // Islands (Tarjan, iterative).
+            island = StronglyConnected(n, out int[] size);
+            var el = new List<int>();
+            edgeEligible = new bool[m];
+            var cells = new HashSet<int>();
+            for (int e = 0; e < m; e++)
+            {
+                int isl = island[edgeFrom[e]];
+                if (isl != island[edgeTo[e]] || size[isl] < tuning.minIslandNodes) continue;
+                edgeEligible[e] = true;
+                cells.Add(edgeCell[e]);
+                if (!edgeJunction[e] && edgeTurn[e] != TurnKind.UTurn) el.Add(e);
+            }
+            eligible = el.ToArray();
+            eligibleCells = cells.Count;
+        }
+
+        int[] StronglyConnected(int n, out int[] size)
+        {
+            var comp = new int[n]; var low = new int[n]; var idx = new int[n]; var onStack = new bool[n];
+            for (int i = 0; i < n; i++) idx[i] = -1;
+            var stack = new Stack<int>(); var call = new Stack<(int v, int k)>();
+            int counter = 0, comps = 0; var sizes = new List<int>();
+            for (int s = 0; s < n; s++)
+            {
+                if (idx[s] >= 0) continue;
+                call.Push((s, outStart[s])); idx[s] = low[s] = counter++; stack.Push(s); onStack[s] = true;
+                while (call.Count > 0)
+                {
+                    var (v, k) = call.Pop();
+                    if (k < outStart[v + 1])
+                    {
+                        call.Push((v, k + 1));
+                        int w = edgeTo[outList[k]];
+                        if (idx[w] < 0) { idx[w] = low[w] = counter++; stack.Push(w); onStack[w] = true; call.Push((w, outStart[w])); }
+                        else if (onStack[w]) low[v] = Math.Min(low[v], idx[w]);
+                        continue;
+                    }
+                    if (low[v] == idx[v])
+                    {
+                        int cnt = 0, w;
+                        do { w = stack.Pop(); onStack[w] = false; comp[w] = comps; cnt++; } while (w != v);
+                        sizes.Add(cnt); comps++;
+                    }
+                    if (call.Count > 0) { var p = call.Peek().v; low[p] = Math.Min(low[p], low[v]); }
+                }
+            }
+            size = sizes.ToArray();
+            return comp;
+        }
+
+        void BuildBanks(GameData g, Palette pal)
+        {
+            float mpp = QuarantineWorld.Metres(tuning.unitsPerPixel);
+            var ground = new List<SpriteBank>();
+            foreach (var def in VehicleSprites.Types)
+            {
+                if (def.Air) { blimpBank = VehicleSprites.Build(g, def, pal, mpp * tuning.blimpScale); continue; }
+                ground.Add(VehicleSprites.Build(g, def, pal, mpp));
+            }
+            banks = ground.ToArray();
+            int others = banks.Length - 1;
+            typeCdf = new float[banks.Length];
+            float acc = 0;
+            for (int i = 0; i < banks.Length; i++) { acc += banks[i].IsCab ? tuning.cabShare : (1 - tuning.cabShare) / others; typeCdf[i] = acc; }
+            material = new Material(tuning.vehicleShader != null ? tuning.vehicleShader : Shader.Find("Quarantine/Vehicle")) { name = "Vehicles", hideFlags = HideFlags.DontSave };
+            carLength = tuning.colliderSize.z;
+        }
+
+        // ---------- Edge geometry ----------
+        /// <summary>Position on edge e at arc distance s (cubic Bézier; straight, quarter circle or half circle), and its tangent.</summary>
+        public Vector3 Eval(int e, float s, out Vector3 tangent)
+        {
+            int a = edgeFrom[e], b = edgeTo[e];
+            Vector3 p0 = nodePos[a], p3 = nodePos[b], d0 = nodeDir[a], d1 = nodeDir[b];
+            float chord = Vector3.Distance(new Vector3(p0.x, 0, p0.z), new Vector3(p3.x, 0, p3.z));
+            float h = edgeTurn[e] == TurnKind.Straight ? chord / 3 : edgeTurn[e] == TurnKind.UTurn ? chord / 2 * 4f / 3f : chord / Mathf.Sqrt(2) * 0.5523f;
+            Vector3 p1 = p0 + d0 * h, p2 = p3 - d1 * h;
+            float t = Mathf.Clamp01(s / Mathf.Max(0.01f, edgeLen[e])), u = 1 - t;
+            var pos = u * u * u * p0 + 3 * u * u * t * p1 + 3 * u * t * t * p2 + t * t * t * p3;
+            tangent = 3 * u * u * (p1 - p0) + 6 * u * t * (p2 - p1) + 3 * t * t * (p3 - p2);
+            tangent.y = 0;
+            tangent = tangent.sqrMagnitude > 1e-6f ? tangent.normalized : d0;
+            pos.y = Mathf.Lerp(p0.y, p3.y, t);
+            return pos;
+        }
+
+        public bool IsRoadCell(Vector3 unityPos, out int cx, out int cy)
+        {
+            var e = DistrictLayout.UnityToEngine(new NVec3(unityPos.x, unityPos.y, unityPos.z) * QuarantineWorld.EngineUnitsPerMetre);
+            cx = Mathf.FloorToInt(e.X / DistrictLayout.CellSize); cy = Mathf.FloorToInt(e.Y / DistrictLayout.CellSize);
+            return map.IsRoad(cx, cy);
+        }
+
+        int ChooseNext(int edge)
+        {
+            int to = edgeTo[edge], isl = island[to];
+            int a = outStart[to], b = outStart[to + 1];
+            float total = 0;
+            for (int k = a; k < b; k++) total += Weight(outList[k], isl);
+            if (total <= 0) return -1;
+            float r = (float)rng.NextDouble() * total;
+            for (int k = a; k < b; k++) { r -= Weight(outList[k], isl); if (r <= 0 && Weight(outList[k], isl) > 0) return outList[k]; }
+            for (int k = b - 1; k >= a; k--) if (Weight(outList[k], isl) > 0) return outList[k];
+            return -1;
+        }
+
+        float Weight(int e, int isl) => island[edgeTo[e]] != isl ? 0 : edgeTurn[e] == TurnKind.Straight ? 2 : edgeTurn[e] == TurnKind.UTurn ? 0.05f : 1;
+
+        // ---------- Spawning ----------
+        void Populate()
+        {
+            ComputeTarget();
+            for (int i = 0; i < TargetCars * 20 && LiveCars < TargetCars; i++) TrySpawn(false);
+        }
+
+        int Cap => Mathf.Clamp(Settings?.trafficMaxCars ?? 150, 0, 500);
+
+        void ComputeTarget()
+        {
+            var s = Settings;
+            float density = s?.trafficDensity ?? 0.125f, radius = s?.trafficRadius ?? 0;
+            if (radius <= 0) countInRadius = eligibleCells;
+            else
+            {
+                var c = CameraPos(); int k = 0; float r2 = radius * radius;
+                for (int i = 0; i < eligible.Length; i++) if ((nodePos[edgeFrom[eligible[i]]] - c).sqrMagnitude < r2) k++;
+                countInRadius = Mathf.RoundToInt(k * (float)eligibleCells / Mathf.Max(1, eligible.Length));
+            }
+            TargetCars = Mathf.Min(Cap, Mathf.RoundToInt(density * countInRadius));
+        }
+
+        Vector3 CameraPos() => viewCam != null ? viewCam.transform.position : rig != null && rig.cam != null ? rig.cam.transform.position : Vector3.zero;
+
+        bool InView(Vector3 p)
+        {
+            if (viewCam == null) return false;
+            for (int i = 0; i < 6; i++) if (frustum[i].GetDistanceToPoint(p) < -4f) return false;
+            return (p - viewCam.transform.position).sqrMagnitude < 1500f * 1500f;
+        }
+
+        bool TrySpawn(bool outOfView)
+        {
+            int e = eligible[rng.Next(eligible.Length)];
+            float s = (float)rng.NextDouble() * edgeLen[e];
+            var p = Eval(e, s, out var fwd);
+            var cam = CameraPos();
+            float radius = Settings?.trafficRadius ?? 0, clear2 = tuning.spawnClearance * tuning.spawnClearance;
+            if (radius > 0 && (p - cam).sqrMagnitude > radius * radius) return false;
+            if ((p - cam).sqrMagnitude < clear2) return false;
+            if (rig != null && rig.cab != null && (p - rig.cab.position).sqrMagnitude < clear2) return false;
+            if (outOfView && InView(p)) return false;
+            for (int i = 0; i < cars.Count; i++) if (cars[i].active && (cars[i].pos - p).sqrMagnitude < clear2) return false;
+            var car = FreeCar();
+            if (car == null) return false;
+            car.edge = e; car.s = s; car.next = ChooseNext(e); car.next2 = car.next >= 0 ? ChooseNext(car.next) : -1;
+            car.holdNext = car.rerouted = false; car.holdCur = car.holdPrev = -1; car.stuck = 0;
+            bool slow = rng.NextDouble() < tuning.slowShare;
+            var range = slow ? tuning.slowCruise : tuning.cruise;
+            car.cruise = Mathf.Lerp(range.x, range.y, (float)rng.NextDouble());
+            car.speed = Mathf.Min(car.cruise, MaxSpeed(e));
+            car.pos = car.prevPos = p; car.fwd = car.prevFwd = fwd;
+            car.active = true;
+            car.billboard.Init(banks[car.type], rng.Next(banks[car.type].Colours), material);
+            car.go.SetActive(true);
+            Place(car, 1);
+            LiveCars++;
+            return true;
+        }
+
+        Car FreeCar()
+        {
+            for (int i = 0; i < cars.Count; i++) if (!cars[i].active) return cars[i];
+            if (cars.Count >= Cap) return null;
+            var go = new GameObject("Car " + cars.Count, typeof(MeshFilter), typeof(MeshRenderer));
+            go.transform.SetParent(transform, false);
+            float r = (float)rng.NextDouble(); int type = 0;
+            while (type < typeCdf.Length - 1 && r > typeCdf[type]) type++;
+            var car = new Car { go = go, type = type, billboard = go.AddComponent<DirectionalBillboard>() };
+            var col = go.AddComponent<BoxCollider>();
+            col.size = tuning.colliderSize;
+            col.center = new Vector3(0, tuning.colliderSize.y / 2, 0); // the car root already sits `hover` above the floor
+            var body = go.AddComponent<Rigidbody>();
+            body.isKinematic = true; body.useGravity = false; body.interpolation = RigidbodyInterpolation.None;
+            var prefab = tuning.Prefab(banks[type].Name);
+            if (prefab != null) { Instantiate(prefab, go.transform, false); go.GetComponent<MeshRenderer>().enabled = false; }
+            cars.Add(car);
+            carNextOnEdge = new int[cars.Count];
+            return car;
+        }
+
+        void Release(Car c)
+        {
+            if (!c.active) return;
+            if (c.holdNext) occupancy[c.next]--;
+            if (c.holdCur >= 0) occupancy[c.holdCur]--;
+            if (c.holdPrev >= 0) occupancy[c.holdPrev]--;
+            c.holdNext = false; c.holdCur = c.holdPrev = -1;
+            c.active = false;
+            c.go.SetActive(false);
+            LiveCars--;
+        }
+
+        // ---------- Tick ----------
+        void Update()
+        {
+            if (!Ready) return;
+            accumulator += Mathf.Min(Time.deltaTime, 0.25f);
+            float dt = 1f / tuning.tickRate;
+            while (accumulator >= dt) { accumulator -= dt; Tick(dt, rig != null ? rig.cam : Camera.main); }
+            float alpha = accumulator / dt;
+            for (int i = 0; i < cars.Count; i++) if (cars[i].active) Place(cars[i], alpha);
+            UpdateBlimpTransforms();
+            Physics.SyncTransforms(); // the cab's queries this frame see the cars where they are drawn
+            if (showLanes != (lanesGo != null && lanesGo.activeSelf)) SetLanesVisible(showLanes);
+        }
+
+        /// <summary>One fixed AI step (play mode runs it from Update; batch tests call it directly).</summary>
+        public void Tick(float dt, Camera cam)
+        {
+            if (!Ready || eligible.Length == 0) return;
+            viewCam = cam;
+            if (cam != null) GeometryUtility.CalculateFrustumPlanes(cam, frustum);
+            var s = Settings;
+            if (s != null && !s.traffic)
+            {
+                for (int i = 0; i < cars.Count; i++) Release(cars[i]);
+                SetBlimpsActive(false);
+                TargetCars = 0; AverageSpeed = 0;
+                return;
+            }
+            SetBlimpsActive(true);
+            countTimer -= dt;
+            if (countTimer <= 0) { countTimer = 1; ComputeTarget(); }
+
+            // Despawn: outside the radius, or over target (only cars out of view).
+            float radius = s?.trafficRadius ?? 0;
+            var camPos = CameraPos();
+            bool trimmed = false;
+            for (int i = 0; i < cars.Count; i++)
+            {
+                var c = cars[i];
+                if (!c.active) continue;
+                if (radius > 0 && (c.pos - camPos).sqrMagnitude > radius * radius * 1.3f) Release(c);
+                else if (!trimmed && LiveCars > TargetCars && !InView(c.pos)) { Release(c); trimmed = true; }
+            }
+            for (int k = 0; k < tuning.spawnsPerTick && LiveCars < TargetCars; k++) TrySpawn(true);
+
+            // Per-edge lists for the path look-ahead.
+            for (int i = 0; i < cars.Count; i++) { var c = cars[i]; if (c.active) { edgeHead[c.edge] = -1; if (c.next >= 0) edgeHead[c.next] = -1; if (c.next2 >= 0) edgeHead[c.next2] = -1; } }
+            for (int i = 0; i < cars.Count; i++) { var c = cars[i]; if (!c.active) continue; carNextOnEdge[i] = edgeHead[c.edge]; edgeHead[c.edge] = i; }
+
+            float speedSum = 0;
+            for (int i = 0; i < cars.Count; i++)
+            {
+                var c = cars[i];
+                if (!c.active) continue;
+                Drive(i, c, dt);
+                speedSum += c.speed;
+            }
+            AverageSpeed = LiveCars > 0 ? speedSum / LiveCars : 0;
+            TickBlimps(dt);
+        }
+
+        float MaxSpeed(int e) => edgeTurn[e] == TurnKind.Straight ? 1000 : edgeTurn[e] == TurnKind.UTurn ? tuning.uTurnSpeed : tuning.turnSpeed;
+
+        bool ExitClear(int e)
+        {
+            if (e < 0) return true;
+            float need = carLength + tuning.minGap + 1;
+            for (int j = edgeHead[e]; j >= 0; j = carNextOnEdge[j]) if (cars[j].active && cars[j].edge == e && cars[j].s < need) return false;
+            return true;
+        }
+
+        bool TryReserve(int e)
+        {
+            var c = conflicts[e];
+            for (int k = 0; k < c.Length; k++) if (occupancy[c[k]] > 0) return false;
+            occupancy[e]++;
+            return true;
+        }
+
+        void Drive(int index, Car c, float dt)
+        {
+            var t = tuning;
+            float remain = edgeLen[c.edge] - c.s;
+            float target = Mathf.Min(c.cruise, MaxSpeed(c.edge));
+            if (c.next >= 0)
+            {
+                target = Mathf.Min(target, Mathf.Sqrt(Sq(Mathf.Min(c.cruise, MaxSpeed(c.next))) + 2 * t.brake * remain));
+                if (c.next2 >= 0) target = Mathf.Min(target, Mathf.Sqrt(Sq(MaxSpeed(c.next2)) + 2 * t.brake * (remain + edgeLen[c.next])));
+            }
+            else target = Mathf.Min(target, StopSpeed(remain - 1));
+            c.block = 0;
+
+            // Path look-ahead: cars further along this edge, then on the next one.
+            float gap = float.MaxValue;
+            for (int j = edgeHead[c.edge]; j >= 0; j = carNextOnEdge[j]) { var o = cars[j]; if (o != c && o.s > c.s) gap = Mathf.Min(gap, o.s - c.s); }
+            // Junction: only the first car of its lane may reserve (a queued car holding a reservation can deadlock a crossing).
+            if (c.next >= 0 && edgeJunction[c.next] && !c.holdNext)
+            {
+                // "Don't block the box": the exit edge must have room for this car, or it would stop inside the junction.
+                if (remain < t.reserveDistance && gap == float.MaxValue && ExitClear(c.next2)) c.holdNext = TryReserve(c.next);
+                if (!c.holdNext)
+                {
+                    // Waiting a while: try another way out of the junction (once per wait; stuck still respawns at stuckSeconds).
+                    if (c.stuck > t.stuckSeconds * 0.5f && !c.rerouted)
+                    {
+                        c.rerouted = true;
+                        int alt = ChooseNext(c.edge);
+                        if (alt >= 0 && alt != c.next) { c.next = alt; c.next2 = ChooseNext(alt); }
+                    }
+                    float stop = StopSpeed(remain - 0.5f - carLength / 2);
+                    if (stop < target) { target = stop; c.block = 1; }
+                }
+            }
+            if (c.next >= 0 && remain < t.sensorRange)
+                for (int j = edgeHead[c.next]; j >= 0; j = carNextOnEdge[j]) { var o = cars[j]; if (cars[j].edge == c.next) gap = Mathf.Min(gap, remain + o.s); }
+            // Corridor sensor: everything (other cars, crossing traffic, the player's cab) roughly in front.
+            for (int j = 0; j < cars.Count; j++)
+            {
+                var o = cars[j];
+                if (!o.active || o == c) continue;
+                // Same-direction traffic only, or anything about to touch: crossing paths are kept apart by the junction
+                // reservations, and a car waiting at a side road must not stop a turning car mid-junction (both would deadlock).
+                float g = Corridor(c, o.pos, t.sensorHalfWidth);
+                if (g < float.MaxValue && (Vector3.Dot(o.fwd, c.fwd) > 0.3f || g < carLength + 2)) gap = Mathf.Min(gap, g);
+            }
+            if (gap < float.MaxValue)
+            {
+                float free = gap - carLength - t.minGap;
+                float follow = Mathf.Min(StopSpeed(free), Mathf.Max(0, free) / t.headway);
+                if (follow < target) { target = follow; c.block = 2; }
+            }
+            if (rig != null && rig.cab != null)
+            {
+                float free = Corridor(c, rig.cab.position, t.playerHalfWidth) - (rig.cab.tuning.bodySize.z + carLength) / 2 - t.minGap;
+                float follow = Mathf.Min(StopSpeed(free), Mathf.Max(0, free) / t.headway);
+                if (follow < target) { target = follow; c.block = 3; }
+            }
+
+            if (target > c.speed) c.speed = Mathf.Min(target, c.speed + t.accel * dt);
+            else c.speed = Mathf.Max(target, c.speed - t.emergencyBrake * dt);
+
+            c.s += c.speed * dt;
+            while (c.s >= edgeLen[c.edge])
+            {
+                if (c.next < 0 || (edgeJunction[c.next] && !c.holdNext)) { c.s = edgeLen[c.edge]; c.speed = 0; break; }
+                c.s -= edgeLen[c.edge];
+                if (c.holdPrev >= 0) occupancy[c.holdPrev]--;
+                c.holdPrev = c.holdCur;                // keep the junction until the body has left it
+                c.holdCur = c.holdNext ? c.next : -1;
+                c.holdNext = false;
+                c.edge = c.next; c.next = c.next2;
+                c.next2 = c.next >= 0 ? ChooseNext(c.next) : -1;
+            }
+            if (c.holdPrev >= 0 && c.s > carLength * 0.6f + 1) { occupancy[c.holdPrev]--; c.holdPrev = -1; }
+
+            c.prevPos = c.pos; c.prevFwd = c.fwd;
+            c.pos = Eval(c.edge, c.s, out c.fwd);
+
+            c.stuck = c.speed < t.stuckSpeed ? c.stuck + dt : 0;
+            if (c.stuck == 0) c.rerouted = false;
+            if (c.stuck > t.stuckSeconds) { StuckBy[c.block]++; Release(c); StuckRespawns++; }
+        }
+
+        float Corridor(Car c, Vector3 p, float halfWidth)
+        {
+            var rel = p - c.pos;
+            if (Mathf.Abs(rel.y) > 4) return float.MaxValue;
+            float along = rel.x * c.fwd.x + rel.z * c.fwd.z;
+            if (along <= 0 || along > tuning.sensorRange) return float.MaxValue;
+            float lateral = Mathf.Abs(rel.x * c.fwd.z - rel.z * c.fwd.x);
+            return lateral > halfWidth ? float.MaxValue : along;
+        }
+
+        float StopSpeed(float distance) => distance <= 0 ? 0 : Mathf.Sqrt(2 * tuning.brake * distance);
+        static float Sq(float x) => x * x;
+
+        void Place(Car c, float alpha)
+        {
+            var p = Vector3.Lerp(c.prevPos, c.pos, alpha);
+            var f = Vector3.Slerp(c.prevFwd, c.fwd, alpha);
+            p.y += tuning.hover; // lane Y is the floor
+            c.go.transform.SetPositionAndRotation(p, Quaternion.LookRotation(f.sqrMagnitude > 1e-6f ? f : Vector3.forward, Vector3.up));
+        }
+
+        /// <summary>Points every billboard at <paramref name="cameraPos"/> now (batch renders; play mode does it in LateUpdate).</summary>
+        public void FaceAll(Vector3 cameraPos)
+        {
+            for (int i = 0; i < cars.Count; i++) if (cars[i].active) cars[i].billboard.Face(cameraPos);
+            for (int i = 0; i < blimps.Count; i++) blimps[i].bb.Face(cameraPos);
+        }
+
+        /// <summary>Snaps transforms to the latest tick (batch).</summary>
+        public void SyncTransforms()
+        {
+            for (int i = 0; i < cars.Count; i++) if (cars[i].active) Place(cars[i], 1);
+            UpdateBlimpTransforms();
+            Physics.SyncTransforms();
+        }
+
+        // ---------- Blimps (BACKLOG Q7, our design: slow drift at altitude, turning back at the district edge) ----------
+        void SetBlimpsActive(bool on)
+        {
+            if (blimpBank == null) return;
+            if (on && blimps.Count == 0)
+                for (int i = 0; i < tuning.blimps; i++)
+                {
+                    var go = new GameObject("Blimp " + i, typeof(MeshFilter), typeof(MeshRenderer));
+                    go.transform.SetParent(transform, false);
+                    var b = new Blimp { bb = go.AddComponent<DirectionalBillboard>(), yaw = (float)rng.NextDouble() * 360,
+                        speed = Mathf.Lerp(tuning.blimpSpeed.x, tuning.blimpSpeed.y, (float)rng.NextDouble()) };
+                    var n = nodePos[edgeFrom[eligible[rng.Next(eligible.Length)]]];
+                    b.pos = new Vector3(n.x, n.y + Mathf.Lerp(tuning.blimpAltitude.x, tuning.blimpAltitude.y, (float)rng.NextDouble()), n.z);
+                    b.bb.Init(blimpBank, rng.Next(blimpBank.Colours), material);
+                    blimps.Add(b);
+                }
+            for (int i = 0; i < blimps.Count; i++) if (blimps[i].bb.gameObject.activeSelf != on) blimps[i].bb.gameObject.SetActive(on);
+        }
+
+        void TickBlimps(float dt)
+        {
+            for (int i = 0; i < blimps.Count; i++)
+            {
+                var b = blimps[i];
+                b.yaw += ((float)rng.NextDouble() - 0.5f) * 4f * dt; // slow wander
+                var f = Quaternion.Euler(0, b.yaw, 0) * Vector3.forward;
+                var next = b.pos + f * (b.speed * dt);
+                if (next.x < districtMin.x || next.x > districtMax.x || next.z < districtMin.z || next.z > districtMax.z) b.yaw += 180 * dt; // turn back
+                else b.pos = next;
+            }
+        }
+
+        void UpdateBlimpTransforms()
+        {
+            for (int i = 0; i < blimps.Count; i++)
+                blimps[i].bb.transform.SetPositionAndRotation(blimps[i].pos, Quaternion.Euler(0, blimps[i].yaw, 0));
+        }
+
+        // ---------- Lane gizmos ----------
+        public void SetLanesVisible(bool on)
+        {
+            showLanes = on;
+            if (on && lanesGo == null && Ready) lanesGo = BuildLaneMesh(transform);
+            if (lanesGo != null) lanesGo.SetActive(on);
+        }
+
+        GameObject BuildLaneMesh(Transform parent)
+        {
+            var v = new List<Vector3>(); var col = new List<Color32>(); var idx = new List<int>();
+            var lift = Vector3.up * 0.3f;
+            void Line(Vector3 a, Vector3 b, Color32 c) { idx.Add(v.Count); v.Add(a + lift); col.Add(c); idx.Add(v.Count); v.Add(b + lift); col.Add(c); }
+            for (int e = 0; e < edgeFrom.Length; e++)
+            {
+                var c = !edgeEligible[e] ? new Color32(120, 120, 120, 255) : edgeTurn[e] == TurnKind.Straight ? new Color32(80, 255, 80, 255)
+                    : edgeTurn[e] == TurnKind.Right ? new Color32(80, 200, 255, 255) : edgeTurn[e] == TurnKind.Left ? new Color32(255, 160, 40, 255) : new Color32(255, 60, 200, 255);
+                const int segs = 6;
+                var prev = Eval(e, 0, out _);
+                for (int k = 1; k <= segs; k++) { var p = Eval(e, edgeLen[e] * k / segs, out _); Line(prev, p, c); prev = p; }
+                var tip = Eval(e, edgeLen[e] * 0.75f, out var tan);
+                var side = Vector3.Cross(Vector3.up, tan);
+                Line(tip, tip - tan * 1.5f + side * 0.8f, c); Line(tip, tip - tan * 1.5f - side * 0.8f, c);
+            }
+            var white = new Color32(255, 255, 255, 255);
+            foreach (var p in nodePos) { Line(p - Vector3.right * 0.5f, p + Vector3.right * 0.5f, white); Line(p - Vector3.forward * 0.5f, p + Vector3.forward * 0.5f, white); }
+            var mesh = new Mesh { name = "Lanes", indexFormat = UnityEngine.Rendering.IndexFormat.UInt32, hideFlags = HideFlags.DontSave };
+            mesh.SetVertices(v); mesh.SetColors(col); mesh.SetIndices(idx, MeshTopology.Lines, 0);
+            var go = new GameObject("Lane Graph", typeof(MeshFilter), typeof(MeshRenderer)) { hideFlags = HideFlags.DontSave };
+            go.transform.SetParent(parent, false);
+            go.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity); // vertices are world positions
+            go.GetComponent<MeshFilter>().sharedMesh = mesh;
+            var r = go.GetComponent<MeshRenderer>();
+            r.sharedMaterial = new Material(tuning.lineShader != null ? tuning.lineShader : Shader.Find("Quarantine/DebugLines")) { hideFlags = HideFlags.DontSave };
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            return go;
+        }
+    }
+}

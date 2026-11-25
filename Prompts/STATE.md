@@ -1,10 +1,10 @@
 # Quarantine Port — Run State
 STATUS: RUNNING            <!-- RUNNING | NEEDS_USER | DONE -->
-Current step: 08
-Updated: 2026-11-24 00:40
+Current step: 09
+Updated: 2026-11-24 01:45
 
 ## Next action
-subagent:traffic-unity is doing S08-T03. When it reports: Unity batch compile, run its 10-minute soak batch myself, view its billboard-angle PNGs, git status (TileClassification assets ARE committed, no game data), then docs + commit "Step 08: tile classifier, lane graph, traffic".
+Plan step 09 (Prompts/09_pedestrians.md). Reuse DirectionalBillboard (PEDH1-4/PEDK1-3/PEDL1-3 banks, 34 frames each; check layout), sidewalk = road-adjacent non-road floor? Include BACKLOG Q6 ped types. 10b may run in parallel (RUNNER section 3).
 
 ## Open question
 
@@ -20,7 +20,7 @@ subagent:traffic-unity is doing S08-T03. When it reports: Unity batch compile, r
 | 05 | 05_unity_project_setup.md | DONE | |
 | 06 | 06_unity_world_import.md | DONE | |
 | 07 | 07_camera_and_hovercab.md | DONE | |
-| 08 | 08_traffic.md | IN_PROGRESS | include docs/BACKLOG.md Q4 aggression, Q5 density, Q7 blimps |
+| 08 | 08_traffic.md | DONE | include docs/BACKLOG.md Q4 aggression, Q5 density, Q7 blimps |
 | 09 | 09_pedestrians.md | TODO | include docs/BACKLOG.md Q6 ped types |
 | 10 | 10_polish_and_build.md | TODO | BACKLOG Q8 own music; CD has 11 Red Book music tracks (cue/bin in QUARANTINE_CD_DIR) |
 | 10b | 10b_enhanced_visuals.md | TODO | |
@@ -29,13 +29,9 @@ subagent:traffic-unity is doing S08-T03. When it reports: Unity batch compile, r
 ## Board (current step)
 | ID | Task | Owns | Deps | Owner | Status | Acceptance |
 |----|------|------|------|-------|--------|------------|
-| S08-T01 | Research: Seabrook traffic notes, BODA sprite structure/angles, lane data (COLLDAT, DS:0x614C), MAP markers, Ross review observations -> docs/TRAFFIC.md | docs/TRAFFIC.md | - | subagent:traffic-research | DONE | every claim sourced |
-| S08-T02 | Formats: TileClassifier auto-guess + LaneGraph builder + tests | Formats/Traffic*.cs, Tests | T01 | subagent:lanes | DONE | graph tests pass on all districts |
-| S08-T03 | Unity: Tile Classifier window + TileClassification SO (COMMITTED, user OK), lane gizmos, DirectionalBillboard, vehicle AI, spawning, pooling, settings wiring, 10-min soak test | UnityProject/Assets/Quarantine/** | T02 | subagent:traffic-unity | IN_PROGRESS | 10 min soak no pileups/stuck |
-| S08-T04 | Verify, docs, commit | docs/* | T03 | main | TODO | acceptance |
 
 ## Lanes / active workers
-- subagent:traffic-unity S08-T03
+none
 
 ## Log
 - 2026-11-23 17:15 main: runner initialized (git init, STATE.md, session-start block in CLAUDE.md)
@@ -64,3 +60,4 @@ subagent:traffic-unity is doing S08-T03. When it reports: Unity batch compile, r
 - 2026-11-24 00:20 user: driving feel OK (step 07 human check). User OK to COMMIT TileClassification assets (block-ID tags only, no game content). Step 08 planned
 - 2026-11-24 00:40 subagent:traffic-research: S08-T01 done (docs/TRAFFIC.md). Vehicles: 9 views/22.5 deg + mirror, linear. BODA = passenger figure, not traffic. Road signal = COLLDAT piece types 1-11. No path data. main: sprites are teal under every palette incl. CAB.IMG -> per-vehicle recolour (ours)
 - 2026-11-24 01:00 subagent:lanes: S08-T02 done. Traffic.cs (TrafficMap, LaneGraph), 597 tests. Corner/T orientations decoded (FORMATS.md). SCC share: CITY 98, KCITY 99, PCITY 63 (parkland islands), JCITY 90, WCITY 94
+- 2026-11-24 01:45 main: **Step 08 DONE**. Traffic.cs lane graph; Unity classifier, DirectionalBillboard, recolour, Calm AI, spawning; soak 10 min x 5 districts PASS (re-run by main)

@@ -129,6 +129,7 @@ GameObject:
   m_Component:
   - component: {fileID: 2503167483163183194}
   - component: {fileID: 1597699081636892612}
+  - component: {fileID: 2245247636943675994}
   m_Layer: 0
   m_Name: Player
   m_TagString: Untagged
@@ -171,6 +172,21 @@ MonoBehaviour:
   cam: {fileID: 5393454121632705082}
   cockpit: {fileID: 3329733035129171979}
   mode: 0
+--- !u!114 &2245247636943675994
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4756496084926998640}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2eede47767ecafa47a760bfada7c9c0d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  tuning: {fileID: 11400000, guid: 777a7774e4e904d4db86980479b44d43, type: 2}
+  rig: {fileID: 1597699081636892612}
+  showLanes: 0
 --- !u!1 &8839652230859494838
 GameObject:
   m_ObjectHideFlags: 0
