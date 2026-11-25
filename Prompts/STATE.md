@@ -4,7 +4,7 @@ Current step: 10
 Updated: 2026-11-25
 
 ## Next action
-S10-T01: extract DistrictBuilder (Runtime) from Editor/DistrictImporter.cs. CD image: C:GamesQuarantine_workimage. Env vars unset on this machine: pass paths explicitly.
+S10-T01: extract DistrictBuilder (Runtime) from Editor/DistrictImporter.cs. CD image: C:/Games/Quarantine_work/cdimage. Env vars unset on this machine: pass paths explicitly.
 
 ## Open question
 
