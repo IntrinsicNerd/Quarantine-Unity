@@ -78,6 +78,9 @@ namespace Quarantine
         [Tooltip("Peds live within this many metres of the camera (they are too small to see much further).")]
         public float pedRadius = 250f;
         public int pedMax = 150;
+        // Free Roam gameplay (step 13)
+        public float damageMultiplier = 1f;     // 0 = invulnerable; 0.5 / 1 / 2
+        public bool screenShake = true, flashes = true;
         // Audio
         public float masterVolume = 1f, effectsVolume = 0.8f, musicVolume = 0.6f;
         public MusicSource musicSource = MusicSource.CD;
