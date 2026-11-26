@@ -4,7 +4,7 @@ Current step: 10b
 Updated: 2026-11-25
 
 ## Next action
-Merged origin/main (step 10 done on another machine, Unity 6000.6.10f1) into this copy. The 10b lane work is in git stash "10b WIP (lighting + post agents, paused for pull)": pop it, resolve PlayerUI.cs, re-verify the 10b work on Unity 6000.6.10f1 (URP 17.6.0; it was written against 6000.0.45f1 / URP 17.0.4), re-capture the Original baseline on the new version, then resume S10b-T02/T03. Add S10b-T05: Settings menu "Run benchmark" button that starts the existing BenchmarkRunner (step 10 has only the -benchmark flag). Open (non-blocking): client decision on S10-T06 texture upscaling (skipped).
+10b lanes resumed on Unity 6000.6.10f1 (Hub default folder on this machine). Original baseline re-captured at the merge commit: docs/screenshots/enhanced/baseline_6000.6 (gitignored). subagent:post also owns S10b-T05 (Settings > Run benchmark button reusing BenchmarkRunner). Do NOT commit UniversalRenderPipelineGlobalSettings.asset changes: Unity on this machine empties its m_List; restore it with git restore. When both lanes report: verify, docs, commit.
 
 ## Open question
 (none blocking) S10-T06 texture upscaling skipped pending the client: optional in the prompt, needs a Real-ESRGAN download.
@@ -32,6 +32,7 @@ Merged origin/main (step 10 done on another machine, Unity 6000.6.10f1) into thi
 | S10b-T01 | Settings contract (EnhancedSettings, DisplayFilter, GameSettings.Applied event) + Original baseline renders | Runtime/Player/GameSettings.cs | - | main | DONE | compiles; baseline captured |
 | S10b-T02 | Lit path in District/Vehicle shaders (keyword-gated), emissive palette masks + Explorer palette picker + committed index config, normal/roughness maps, time of day, street lights (fixture config), headlights, shadows, enhanced fog, rain, (volumetrics optional) | Shaders/*, Editor/DistrictImporter*, Runtime/Enhanced/Lighting*, src/Quarantine.Explorer/*, Settings/EmissivePalette | T01 | subagent:lighting | IN_PROGRESS | effects work; Original unchanged |
 | S10b-T03 | URP Volume profiles (tonemap/grades/bloom/SSAO/vignette/grain/motion blur/CA), STP upscaler, CRT + VGA renderer features, Visual Mode + per-effect UI in PlayerUI, before/after screenshot + perf harness | Runtime/Enhanced/Post*, Runtime/Enhanced/Retro*, Shaders/Retro*, Runtime/Player/PlayerUI.cs, Editor/EnhancedTest.cs, Settings/Volume* | T01 | subagent:post | IN_PROGRESS | harness produces all pairs + perf |
+| S10b-T05 | Settings > Run benchmark button (reuse BenchmarkRunner; results on screen + file) | Runtime/Player/PlayerUI.cs, Runtime/BenchmarkRunner.cs | T03 | subagent:post | IN_PROGRESS | button runs benchmark, results shown |
 | S10b-T04 | Verify, docs, commit | docs/* | T02,T03 | main | TODO | acceptance |
 
 ## Lanes / active workers
@@ -76,3 +77,4 @@ Merged origin/main (step 10 done on another machine, Unity 6000.6.10f1) into thi
 - 2026-11-25 10:00 main: user asked for 10b (before 10). S10b-T01: EnhancedSettings contract in GameSettings + Original baseline renders (spawn, cockpit). GPU noise between identical renders = 102 dB PSNR
 - 2026-11-25 10:30 user: add an in-game benchmark (Settings button + -benchmark flag) -> added as section 4b of Prompts/10_polish_and_build.md
 - 2026-11-25 main: pulled origin/main (step 10 from the other machine) and merged with no rebase. Conflict only in STATE.md. 10b WIP stashed. In-game benchmark request: step 10 already has a -benchmark flag (BenchmarkRunner); the remaining ask is a Settings button (S10b-T05)
+- 2026-11-25 main: synced the stale Formats DLL (missing CueSheet), re-captured the Original baseline on 6000.6.10f1, restored a URP global settings file Unity emptied on open, restored 10b WIP (no conflicts), resumed lanes
