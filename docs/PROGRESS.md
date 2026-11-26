@@ -41,9 +41,9 @@
 
 Every case stays well under 16.7 ms.
 
+**User review (2026-11-25):** night darkness is fine. Street lights were far too bright: intensity cut from 16 to 5, and the shader caps 1/d² at ~1.4 m so lamp sprites no longer burn white. The user confirmed in Play mode.
+
 **Needs a human (taste)**
-- Night is quite dark.
-- Lamp sprites blow out to near-white.
 - ACES and Smog strength (Smog turns the sky brown).
 - SSAO is subtle.
 - CRT strength at 1440p.

@@ -40,7 +40,8 @@ half3 QuarantineLit(half3 albedo, float3 ws, float3 N, float4 positionCS, half s
         Light l = GetAdditionalLight(lightIndex, ws, half4(1, 1, 1, 1));
         half nl = dot(N, l.direction);
         nl = sprite ? saturate(nl * 0.5 + 0.5) : saturate(nl);
-        half a = l.distanceAttenuation * l.shadowAttenuation;
+        // Cap 1/d² at ~1.4 m: street lights sit inside their own lamp sprite, which otherwise burns to white.
+        half a = min(l.distanceAttenuation, 0.5h) * l.shadowAttenuation;
         diffuse += l.color * (nl * a);
         spec += l.color * (pow(saturate(dot(N, normalize(l.direction + V))), specPow) * smoothness * nl * a);
     LIGHT_LOOP_END

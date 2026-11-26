@@ -20,7 +20,7 @@ namespace Quarantine
         [Range(0, 4)] public int shadowedStreetLights;
         [Tooltip("AI cars nearest the camera that get headlights (no shadows).")]
         public int maxCarHeadlights = 16;
-        public float streetLightRange = 24f, streetLightIntensity = 16f; // URP points fall off as 1/d²
+        public float streetLightRange = 24f, streetLightIntensity = 5f; // URP points fall off as 1/d²; 16 was far too bright in play (user review)
         public Color streetLightColor = new Color(1f, 0.78f, 0.5f);
 
         public static LightingRig Instance { get; private set; }
