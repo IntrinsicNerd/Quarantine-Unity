@@ -40,9 +40,14 @@ public class OriginalAiTests
         var map = Road();
         Assert.True(OriginalAi.WalkRoad(map, 0, 0, 1, 2, new Random(0), out _, out _)); // two building cells, then the side road
         Assert.False(OriginalAi.WalkRoad(map, 4, 0, 1, 4, new Random(0), out _, out _)); // leaves the map
-        var blocks = TrafficMap.Classify(new MapFile(8, 1, new ushort[] { 13, 13, 13, 13, 13, 13, 13, 13 }), IdentityPage);
-        Assert.True(OriginalAi.WalkRoad(blocks, 0, 0, 1, 4, new Random(0), out _, out _));
-        Assert.False(OriginalAi.WalkRoad(blocks, 0, 0, 1, 5, new Random(0), out _, out _)); // a 5th off-road cell ends it
+        var blank = TrafficMap.Classify(new MapFile(8, 1, new ushort[] { 0, 0, 0, 0, 0, 0, 0, 0 }), IdentityPage);
+        Assert.True(OriginalAi.WalkRoad(blank, 0, 0, 1, 4, new Random(0), out _, out _));
+        Assert.False(OriginalAi.WalkRoad(blank, 0, 0, 1, 5, new Random(0), out _, out _)); // a 5th class-0 cell ends it
+        // Plazas and buildings (12-15, 17) are crossed; class 16 ends the walk.
+        var plaza = TrafficMap.Classify(new MapFile(5, 1, new ushort[] { 12, 13, 14, 16, 12 }), IdentityPage);
+        Assert.True(OriginalAi.WalkRoad(plaza, 0, 0, 1, 3, new Random(0), out int px, out _));
+        Assert.Equal(3, px);
+        Assert.False(OriginalAi.WalkRoad(plaza, 0, 0, 1, 4, new Random(0), out _, out _));
     }
 
     [Fact]

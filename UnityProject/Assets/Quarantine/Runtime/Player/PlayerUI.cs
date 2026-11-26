@@ -168,15 +168,21 @@ namespace Quarantine
             var fade = new DropdownField("Corpses fade after", fadeNames, fadeIndex >= 0 ? fadeIndex : 2);
             fade.RegisterValueChangedCallback(ev => { s.corpseSeconds = fadeValues[fadeNames.IndexOf(ev.newValue)]; Changed(); });
             panel.Add(fade);
-            // Step 15 (BACKLOG Q4). All three apply live: TrafficSystem re-rolls hostile drivers when aggression or share changes.
-            panel.Add(Enum("Traffic aggression", s.aggression, v => { s.aggression = v; Changed(); }));
+            // Step 22 AI profiles (Smart and Gentle not built yet). Live: TrafficSystem re-rolls hostile drivers on a change.
+            var aiNames = new System.Collections.Generic.List<string> { "Calm", "Original" };
+            var carAi = new DropdownField("Car AI", aiNames, Mathf.Clamp((int)s.carAi, 0, 1));
+            carAi.RegisterValueChangedCallback(ev => { s.carAi = (AiProfile)aiNames.IndexOf(ev.newValue); Changed(); });
+            panel.Add(carAi);
+            var pedAi = new DropdownField("Pedestrian AI", aiNames, Mathf.Clamp((int)s.pedAi, 0, 1));
+            pedAi.RegisterValueChangedCallback(ev => { s.pedAi = (AiProfile)aiNames.IndexOf(ev.newValue); Changed(); });
+            panel.Add(pedAi);
             var shareNames = new System.Collections.Generic.List<string> { "10%", "30%", "50%", "100%" };
             float[] shareValues = { 0.1f, 0.3f, 0.5f, 1f };
             int shareIndex = System.Array.IndexOf(shareValues, s.hostileShare);
             var share = new DropdownField("Hostile drivers (Original)", shareNames, shareIndex >= 0 ? shareIndex : 1);
             share.RegisterValueChangedCallback(ev => { s.hostileShare = shareValues[shareNames.IndexOf(ev.newValue)]; Changed(); });
             panel.Add(share);
-            var hazNames = new System.Collections.Generic.List<string> { "Auto (by aggression)", "Off", "Mines only", "Mines + guns" };
+            var hazNames = new System.Collections.Generic.List<string> { "Auto (by Car AI)", "Off", "Mines only", "Mines + guns" };
             var haz = new DropdownField("Hazards", hazNames, (int)s.hazards);
             haz.RegisterValueChangedCallback(ev => { s.hazards = (Hazards)hazNames.IndexOf(ev.newValue); Changed(); });
             panel.Add(haz);

@@ -92,10 +92,14 @@ namespace Quarantine
         public Gore gore = Gore.Full;
         public float corpseSeconds = 60f;      // corpses and splats fade after this; at most 30 at once
         // Hostile traffic and hazards (step 15)
+        [Tooltip("Step 15 setting, read only to migrate old saves into carAi.")]
         public Aggression aggression = Aggression.Calm;
         public float hostileShare = 0.3f;       // share of hostile drivers in Original
         public Hazards hazards = Hazards.Auto;
-        public Hazards EffectiveHazards => hazards != Hazards.Auto ? hazards : aggression == Aggression.Original ? Hazards.MinesAndGuns : Hazards.Off;
+        public Hazards EffectiveHazards => hazards != Hazards.Auto ? hazards : carAi == AiProfile.Original ? Hazards.MinesAndGuns : Hazards.Off;
+        // AI profiles (step 22): "Traffic aggression" became Car AI.
+        public AiProfile carAi = AiProfile.Calm, pedAi = AiProfile.Calm;
+        public int aiVersion;                   // 0 = saved before step 22 (migrate aggression)
         // Audio
         public float masterVolume = 1f, effectsVolume = 0.8f, musicVolume = 0.6f;
         public MusicSource musicSource = MusicSource.CD;
@@ -121,6 +125,7 @@ namespace Quarantine
                 catch (Exception e) { Debug.LogWarning("Quarantine: settings reset, could not read them: " + e.Message); }
             }
             s.prefix = prefix;
+            if (s.aiVersion < 1) { if (s.aggression == Aggression.Original) s.carAi = AiProfile.Original; s.aiVersion = 1; }
             return s;
         }
 

@@ -26,8 +26,8 @@ namespace Quarantine.Editor
                 var g = TrafficTest.Data();
                 foreach (var stem in Districts)
                 {
-                    if (which != "Calm") pass &= Soak(stem, g, minutes, Aggression.Original, log);
-                    if (which != "Original") pass &= Soak(stem, g, minutes, Aggression.Calm, log);
+                    if (which != "Calm") pass &= Soak(stem, g, minutes, AiProfile.Original, log);
+                    if (which != "Original") pass &= Soak(stem, g, minutes, AiProfile.Calm, log);
                 }
             }
             catch (Exception e) { log.AppendLine("EXCEPTION " + e); pass = false; }
@@ -37,14 +37,14 @@ namespace Quarantine.Editor
 
         static bool IsWall(Vector3 n) => Mathf.Abs(n.y) < 0.7f;
 
-        static bool Soak(string stem, GameData g, float minutes, Aggression aggression, StringBuilder log)
+        static bool Soak(string stem, GameData g, float minutes, AiProfile aggression, StringBuilder log)
         {
             var sw = System.Diagnostics.Stopwatch.StartNew();
             var t = TrafficTest.Open(stem, g, out var rig);
             var cab = rig.cab;
             if (!cab.TryGetComponent(out CabDamage dmg)) dmg = cab.gameObject.AddComponent<CabDamage>();
             dmg.rig = rig; rig.damage = dmg; dmg.Bind();
-            rig.Settings.aggression = aggression; // Hostile flags are rolled on the first Tick (the live-switch path)
+            rig.Settings.carAi = aggression; // Hostile flags are rolled on the first Tick (the live-switch path)
             log.AppendLine($"{stem} [{aggression}]: {t.Status}; target {t.TargetCars}, live {t.LiveCars}, hostile {Hostile(t)}");
 
             int rearEnds = 0, rams = 0, mines = 0;
@@ -114,7 +114,7 @@ namespace Quarantine.Editor
                         lastR = rearEnds; lastRam = rams; lastM = mines;
                     }
                 }
-                bool calmClean = aggression != Aggression.Calm || (rams + mines + t.HostileHits + t.MinesDropped == 0 && Hostile(t) == 0);
+                bool calmClean = aggression != AiProfile.Calm || (rams + mines + t.HostileHits + t.MinesDropped == 0 && Hostile(t) == 0);
                 bool ok = offRoad == 0 && wallCross == 0 && worstOverlap <= 2f && minInt >= 0 && maxInt <= 100 && badRespawn == 0 && t.LiveCars > 0 && calmClean;
                 log.AppendLine($"  {stem} [{aggression}]: off-road samples {offRoad}, wall crossings {wallCross}, longest overlap {worstOverlap:0.00} s, " +
                                $"rear-ends {rearEnds} ({rearEnds / minutes:0.0}/min), rams {rams} ({rams / minutes:0.0}/min), mines {mines} ({mines / minutes:0.0}/min), " +

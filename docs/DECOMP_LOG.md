@@ -39,7 +39,7 @@ Method: Ghidra MCP (renames go into the main project) plus a throwaway headless 
   - words `245 + district×224`: `DS:EE40`, **28 records × 8 words per district** (index = kind×4 + variant): hit points, **cruise speed**, **acceleration**, **deceleration**, two words copied to `+0x5C/+0x5E` (Unknown), two unused.
 - District index (`DS:66B0` MAP name table): **0 CITY, 1 KCITY, 2 PCITY, 3 JCITY, 4 WCITY, 5 SCITY**. Verified; this answers RESEARCH §21 Q7. ENEMY.ENC covers 0–4, and the scanner is off in SCITY.
 - `load_game_enc` (`0x455FC`) reads GAME.ENC (366 bytes) into fare/score tables; not AI.
-- The small timer tables at `DS:F780–F8FF` (`DS:F792`, `F796`, `F79A`, `F7A0`, `F808`, `F858`, `F880`) are zero in the file and are filled at run time, writer not found. They are frame counts; values **Unknown**.
+- **Units (Verified, `0x10844`):** at start-up and whenever the measured frame rate `fps` changes by more than 3, the game rebuilds two 256-entry tables. `DS:F9A0[i] = i·12/fps` (at least 1) is the distance per frame for speed value i, so **speed i = 12·i units per second**. `DS:F790[i] = fps·i/12` (at least 1) converts twelfths of a second to frames. So `DS:F792` = 1/12 s, `F796` = 0.25 s, `F79A` = 5/12 s, `F7A0` = 2/3 s, `F7CC` = 2.5 s, `F808[rand%60]` = 5–10 s, `F858` = 8.3 s, `F880[rand%60]` = 10–15 s. The sine table at `DS:71A8` (1440 steps per 90°, amplitude 2048) turns speed and heading into dx/dy (`0x2D67C`, `0x30AE4`).
 
 ### The scanner and spawners (Verified)
 `actor_scanner_5phase` (`0x25240`) runs once per frame while playing, outside SCITY, and cycles phases 0–4:
@@ -55,7 +55,9 @@ Method: Ghidra MCP (renames go into the main project) plus a throwaway headless 
    - straights keep their axis;
    - corners take the exit from the table at `DS:8CD6`;
    - T-junctions and crossings pick an exit at random;
-   - it fails on class 16, or on a non-road cell after 3 steps.
+   - plazas, parks, piers and buildings (classes 12–15, 17) are crossed, turning at random 2 times in 3 after the 3rd step;
+   - it fails on class 16 or above 17, and on class 0 after 3 steps.
+   - Straights don't look at the next cell, so the walk can run off a road into a plaza. That is where most TRIGDAT pedestrian blocks are, which makes ambient pedestrians rare in PCITY, JCITY and WCITY (Likely; seen in our port's soak, not by eye).
 3. The cell must have TRIGDAT 1 or 3, and no actor may be within ±384 units (`0x26B58`).
 4. `place_vehicle_lane_heading_toward_player` (`0x171F8`) sets the heading **toward the player** along the road axis. When the spawn direction equals the player's heading, it is 50/50 oncoming or same-way (Likely; garbled register in the decompile).
 5. The lane position from the cell corner: heading 0 → x+176, y+256; 180 → x+336; 270 → y+176; 90 → y+336.
@@ -101,9 +103,9 @@ Sub-state 2 = driving, `vehicle_drive_by_road_class` (`0x18DFC`), by COLLDAT cla
   | 90 (+x) | y = **336** |
   | 270 (−x) | y = **176** |
 
-  So the lane is **±80 from the centre line, always on the same side relative to travel**. The car is nudged toward the line by a step (`DS:F9AA`) outside a dead band (`DS:F9AE`); both values Unknown (runtime).
+  So the lane is **±80 from the centre line, always on the same side relative to travel**. The car slides toward the line at speed value 6 (72 units/s = 4.5 m/s sideways; `DS:F9AC` = speed table[6]) when it is more than speed table[8] (96/fps units) off it.
 - **3 (crossroads), `vehicle_at_crossroads` (`0x16770`):** once per junction (`+0x4C` = 0):
-  - 50%: **stop** (sub-state 6, target speed 0) and wait **60 frames**, after which sub-state 6 resumes at the cruise speed once stopped;
+  - 50%: **stop** (sub-state 6, target speed 0) in the junction; once stopped (and a bit of `DS:37CC` is set, Unknown) it resumes at the cruise speed. `+0x4C` = 60 frames is a cooldown before the car decides again in this junction;
   - otherwise pick an exit: rand%3 is 0 or 1 → the exit from `DS:8CD6`, 2 → straight on.
   - The turn starts when the car is 164 units into the cell (`0x164F0`) and is an arc (sub-state 5, `0x16450`).
 - **4–7 (corners):** the forced exit from `DS:8CD6`; the turn starts at 164 units.
@@ -167,7 +169,7 @@ If the floor is more than 30 above the actor, it becomes type 14.
   |---|---|---|---|---|---|
   | 0 | PUMTFR1 | 7 | CUBVSPR1/2 | 14 | CHOPSPR1 |
   | 1 | BOSSGUY1/2 | 8 | CAB1SPR | 15 | RMBKSPR |
-  | 2 | CYCTSPR | 9 | COMPSPR | 16 | OMTSPR |
+  | 2 | CYCTSPR | 9 | COMPSPR | 16 | NOMTSPR |
   | 3 | 4X4SPR1 | 10 | OFF2 | 17 | TARGSPR1/2 |
   | 4 | CYCTWIN | 11 | SPINSPR1/2 | 18 | YZBKSPR |
   | 5 | MAKOCAM | 12 | BLIMSPR1/2 | 19 | MONSTSPR |
@@ -221,15 +223,22 @@ If the floor is more than 30 above the actor, it becomes type 14.
 - Marker callback addresses in TRAFFIC.md are +0x10000 (fixed there).
 
 ### Unknown / not done
-- The run-time timer tables `DS:F780–F8FF`, the lane-steer step and dead band (`DS:F9AA/F9AE`).
-- How speed maps to units per frame (`0x2D67C`/`0x30AE4` use a run-time sine table at `DS:F99E`).
-- The game's frame rate.
+- The game's frame rate (it is measured at run time; only raw frame counts depend on it).
 - The vehicle weapon/aggression code (`0x4690C`, `0x18154`, `0x18CAC`); sub-states 8, 9, 16, 17, 19, 22, 23.
 - Types 11–15.
 - `0x16314` (Likely: turn around).
 - Marker 39, 51/55 and 54 handlers.
 - Nothing was confirmed at run time (no DOSBox debugger session).
 
+## How to close the unknowns
+| Unknown | Method | Who | Cost |
+|---|---|---|---|
+| Vehicle weapons/aggression (`0x4690C` and its 8 cases, `0x18154`, `0x18CAC`) and sub-states 8, 9, 16, 17, 19, 22, 23 | More static RE: the same headless dump plus Ghidra MCP method. Then check which ENEMY.ENC fields (`+0x5C/+0x5E`, the 25-type table) they read. | Claude | 1 session |
+| Types 11–15; marker 39, 51/55, 54 handlers; `0x16314`; `0x46AE0` goals | Static RE, as above. | Claude | 1 session |
+| What the 21 vehicle types and the type-4/5/9 pedestrians look like | Render each `DS:6858` bank and the frames the handlers draw (`DS:5638` slot tables) in the Explorer, then compare with the original. | Claude, then the user checks by eye | small |
+| The original's frame rate (it only affects raw frame counts: the spawn cadence, the crossroads cooldown, acceleration, the 1/128 crossing chance) | Record 10–20 s of the original in DOSBox (OBS or DOSBox-X's video capture) at the user's usual cycles, then count distinct frames with ffmpeg `mpdecimate`. Set `TrafficTuning.originalFrameRate` from that. | the user records, Claude counts | small |
+| Handedness on screen, spawn pop-in at 5 cells, crossroads stops | Watch the original side by side with our Original profile (`tools/run_original.bat`). | the user | small |
+| Run-time confirmation of fields (the actor pool, sub-states, timers) | DOSBox-X debugger build: find the LE load base by searching memory for the bytes at `0x32B78`, then watch the actor pool at that base + `DS:FC20`. Optional: Verified in code is already strong. | the user drives DOSBox (we don't automate it) | medium |
+
 ## Next
-- Port: TRAFFIC.md ▸ "Original AI (step 11 RE)" has the porting summary.
-- Optional: decode `0x4690C`/`0x18154` (vehicle weapons), and dump the run-time timer tables from a DOSBox-X memory snapshot.
+- Port: TRAFFIC.md ▸ "Original AI (step 11 RE)" has the porting summary; step 22's Original profile uses it (`Formats/OriginalAi.cs`).

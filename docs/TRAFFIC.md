@@ -265,7 +265,7 @@ PCITY's walkways split like its roads (the street networks only meet across park
 
 ## Original AI (step 11 RE, for the "Original" profile)
 
-Read from `SKIPIT.EXE` in Ghidra. The addresses, field layout and evidence are in `docs/DECOMP_LOG.md` (2026-11-26). Units: 512 per MAP cell; headings in degrees with **0 = +y, 90 = +x** (Likely). Timers are in game frames; the frame rate is not decoded (Qwebgpu uses 35 Hz). Confidence: **V** = Verified in code, **L** = Likely.
+Read from `SKIPIT.EXE` in Ghidra. The addresses, field layout and evidence are in `docs/DECOMP_LOG.md` (2026-11-26). Units: 512 per MAP cell; headings in degrees with **0 = +y, 90 = +x** (Likely). **A speed value v moves 12·v units per second** (`0x10844`; 16 units = 1 m, so cruise 20 = 15 m/s and a walker's 3 = 2.25 m/s). The game's timer tables count in 1/12 s. Some rules count raw frames (noted below); the original's frame rate is Unknown. Confidence: **V** = Verified in code, **L** = Likely.
 
 **Spawning and despawning**
 - One spawn attempt per 5 frames for cars and one for pedestrians. **V**
@@ -297,13 +297,14 @@ Read from `SKIPIT.EXE` in Ghidra. The addresses, field layout and evidence are i
   - **Straights:** keep going.
   - **Corners:** take the only exit.
   - **T-junctions:** a random exit.
-  - **Crossroads:** **50% stop for 60 frames**; otherwise a random exit (left, right or straight). The turn starts 164 units into the cell, as an arc.
+  - **Crossroads:** half the cars **brake to a stop in the junction, then drive on**; the others take a random exit (left, right or straight, a third each). A 60-frame cooldown stops the car deciding again in the same junction. The turn starts 164 units into the cell, as an arc.
   - **Open areas:** wander, turning around when blocked.
   - **Non-road:** the car crashes.
 - **Speed:**
   - Each kind has a cruise speed, acceleration and deceleration in **ENEMY.ENC**, per district. **V**
   - Typical cruise values are 10–40 (CAB1SPR in CITY: 18–22) plus rand(0–7); accel 1–8 and decel 8 per frame. **V**
-  - Units per frame are **Unknown**. Calibrate so a cruise value of 20 is about a third of the cab's top speed (our earlier estimate); this is a guess to check side by side.
+  - So the CAB1SPR kind in CITY cruises at 18–29 × 12 = 216–348 units/s = **13.5–21.8 m/s**. **V**
+  - Acceleration and deceleration are per frame, so they depend on the Unknown frame rate (port: `TrafficTuning.originalFrameRate`, default 20).
 - **Following:** a car looks 48–512 units ahead within ±32 laterally:
   - if the car ahead is slower, it **overtakes** (changes lane);
   - if the car ahead is stopped or wrecked, a 1-in-4 chance per frame to turn off (L).
@@ -316,8 +317,8 @@ Read from `SKIPIT.EXE` in Ghidra. The addresses, field layout and evidence are i
   |---|---|
   | CITY | CAB1SPR, BTANKER, CYCTSPR, CYCTWIN, MAKOCAM, YZBKSPR, BLIMSPR |
   | KCITY | CAB1SPR, PUMTFR1, CYCTSPR, CYCTWIN, COMPSPR, FALCSPR, BLIMSPR |
-  | PCITY | MONSTSPR, RMBKSPR, YZBKSPR, 4X4SPR1, OFF2, SPINSPR |
-  | JCITY | CAB1SPR, OMTSPR, CHOPSPR1, BOSSGUY, SPINSPR, MAKOCAM |
+  | PCITY | MONSTSPR, RMBKSPR, YZBKSPR; 4X4SPR1 and OFF2 off-road only; SPINSPR never as traffic |
+  | JCITY | CAB1SPR, NOMTSPR, CHOPSPR1, BOSSGUY, SPINSPR, MAKOCAM |
   | WCITY | BLIMSPR, TARGSPR, CUBVSPR, JITNSPR, RMBKSPR, CHOPSPR1 |
 
   The spawner cycles through the kinds in order. Some kinds are limited to road or off-road cells.
@@ -370,3 +371,51 @@ Code: `Formats/Hazards.cs` (`HazardTables`), Unity `Runtime/Traffic/HazardSystem
 | `TARGSPR2.SPR` (9 views) | a teal/grey twin-barrel turret on a base, front (0) to rear (8) | **wall guns** (as the step prompt asks), directional like the cars, 0.75 units/px (SB's gun quad scale). SB draws `CITYGUN.SPR` frame 0 (a pole turret) instead; see FORMATS.md open question 9. |
 | `ETRACERS.SPR` (4) | a fire ball: round (head-on) to long (side-on) | **tracers**, 9 views 0,1,2,3,3,3,2,1,0 as SB picks them |
 | `EXPLO.SPR` | fire burst | **mine explosion**, 1 unit/px (our scale) |
+
+## AI profiles (step 22, in progress)
+Settings **Car AI** and **Pedestrian AI** (`GameSettings.carAi`/`pedAi`), each Calm / Original / Smart / Gentle. The step 15 "Traffic aggression" setting migrated to Car AI (a saved Original becomes Car AI Original). Each profile is a data object (`Runtime/Traffic/AiProfiles.cs`: `CarAiProfile`, `PedAiProfile`) read every tick by the shared `TrafficSystem`/`PedestrianSystem` code. There are no forked copies of the lane or walkway logic, and every profile keeps the shared safety rules (junction reservations, the following brake, braking for peds, wall checks).
+
+**Built: Calm** (unchanged, the step 08/09 AI) **and Original** (the step 11 decode, rules in `Formats/OriginalAi.cs`):
+
+| | Calm | Original |
+|---|---|---|
+| Spawning | Density × radius around the camera, out of view | At most **10 cars / 10 peds**. Cars spawn 5 road cells from the cab, every other try along its heading, the rest N/E/S/W in turn, on TRIGDAT car blocks, heading toward the cab. Peds spawn 4–5 road cells ahead on TRIGDAT ped blocks. One try each per 5 original frames. Actors are retired at **6 cells**. Pop-in at about 160 m is the original's behaviour. |
+| Vehicle mix and speeds | Uniform over our banks, 30% cabs; cruise 18–25 m/s | ENEMY.ENC kinds per district, in round-robin order. Cruise (+ rand 0–7) × 12 units/s; per-kind accel and decel. Kinds with no bank in our list (BOSSGUY, CYCTWIN, MAKOCAM, COMPSPR, OFF2) are skipped. |
+| Junctions | Straight ×2, turns ×1 | Left/right/straight equal; U-turns only at dead ends; **half the cars brake to a stop at a crossroads, then go** (at the stop line, not inside the junction: our reservations keep the box clear) |
+| Hostile drivers | none | step 15's (our design, from the review), unchanged |
+| Peds | wander, idle, hail, flee, wait at crosswalks | a third each standing / walking (2.25 m/s, the series' 2nd file) / armed (3 m/s, 1st file; no attacks yet). One PED series per district. No fleeing, idling, hailing or waiting to cross. |
+
+Shortcuts in Original (in code comments):
+- Armed peds don't attack yet.
+- Parked/stopped cars from markers 34/35 and the marker pedestrians (36–45) are not spawned.
+- A pooled car keeps the 3D prefab of the type it was created with.
+- Frame-counted rules use `TrafficTuning.originalFrameRate` (20, Unknown).
+
+**Planned: Smart** (the original's personality without the 1994 limits; measurably smarter than Original):
+- Cars:
+  - plan a route a few cells ahead on the lane graph (A* to a random goal on the same island, with dead ends penalised);
+  - re-plan when queued for more than 3 s;
+  - overtake a slow car through the oncoming lane when the corridor ahead is clear;
+  - at junctions, treat the cab's predicted path (its speed and heading) as a reservation;
+  - hostile cars coordinate: one cuts in ahead while another holds alongside, instead of all tailgating.
+- Peds:
+  - look before crossing (time gap to each car from its speed, not a fixed radius);
+  - scatter perpendicular to the cab's velocity;
+  - gather (8–12 m) around a wreck for a while;
+  - hailers step to the kerb node when a slow cab comes within 40 m.
+- Profile fields to add: `routePlanning`, `overtake`, `yieldToCabPath`, `coordinatedHostiles`; for peds `gapAcceptance`, `scatterSideways`, `gatherAtWrecks`, `kerbHail`.
+
+**Planned: Gentle:**
+- Cars:
+  - no hostile drivers;
+  - double gap and headway;
+  - give way to the cab at junctions;
+  - pull toward the kerb and slow when the cab tailgates (within 10 m for 2 s).
+- Peds:
+  - never start crossing in front of the cab;
+  - flee at twice the radius and from a slower cab.
+- Profile fields: `gapScale`, `headwayScale`, `yieldToCab`, `pullAside`; for peds `cabAware`, `fleeScale`.
+
+Tests (step 22 prompt):
+- `Editor/AiProfileTest.OriginalSoakBatch` checks the Original window: the 10/10 caps, nothing live at 6+ cells, cars on the road, spawns happen, and a live Original → Calm → Original switch.
+- Still to do: the shared-invariant soak per profile, Smart < Original on stuck respawns and queues, Gentle = zero hostile events, Calm equals today's numbers, and the four-way live switch.

@@ -63,9 +63,14 @@ namespace Quarantine.Formats
 
         /// <summary>
         /// 0x25A3C: walks <paramref name="steps"/> cells from (x, y) starting toward <paramref name="side"/> (TrafficMap side
-        /// index, 0 = N), following the road: keep going where the cell continues that way, take the only other exit of a
-        /// corner, a random non-reverse exit at a T or crossroads, and either way along a straight met crosswise. Off-road
-        /// cells are crossed straight for the first 3 steps (the cab may be off the road) and end the walk after that.
+        /// index, 0 = N), by the COLLDAT class of each cell it is on:
+        /// <list type="bullet">
+        /// <item>straights (1 N–S, 2 E–W) keep the walk on their axis (either way when met crosswise), whatever lies beyond;</item>
+        /// <item>crossroads, corners and T-junctions (3–11) take the only other exit of a corner or a random non-reverse exit;</item>
+        /// <item>other non-zero classes (12–15, 17: plazas, parks, piers, buildings) are crossed, and from the 4th step on the walk
+        /// turns at random two times in three (the original takes a table direction there; ours is a random non-reverse side);</item>
+        /// <item>class 0 is crossed straight for the first 4 steps, then ends the walk; class 16 or above 17 ends it.</item>
+        /// </list>
         /// Returns false when the walk leaves the map or fails.
         /// </summary>
         public static bool WalkRoad(TrafficMap map, int x, int y, int side, int steps, Random rng, out int endX, out int endY)
@@ -74,15 +79,27 @@ namespace Quarantine.Formats
             for (int i = 0; i < steps; i++)
             {
                 if (x < 0 || y < 0 || x >= map.Width || y >= map.Height) return false;
-                int m = map.IsRoad(x, y) ? map.Mask(x, y) : 0;
-                if (m == 0) { if (i > 3) return false; }
-                else if ((m & 1 << side) == 0 || Exits(m) >= 3)
+                int piece = map.Pieces[x + y * map.Width];
+                if (piece == 16 || piece > 17) return false;
+                if (piece == 0) { if (i > 3) return false; }
+                else if (piece >= 12)
                 {
-                    int back = (side + 2) & 3, pick = -1, count = 0;
-                    for (int s = 0; s < 4; s++)
-                        if ((m & 1 << s) != 0 && (s != back || Exits(m) == 1) && rng.Next(++count) == 0) pick = s;
-                    if (pick < 0) return false;
-                    side = pick;
+                    if (i > 2 && rng.Next(3) < 2) side = (side + 3 + rng.Next(3)) & 3; // left, straight or right
+                }
+                // Straights keep going along their axis whatever the next cell is; met crosswise, either way along it.
+                else if (piece == 1) { if ((side & 1) == 1) side = rng.Next(2) * 2; }
+                else if (piece == 2) { if ((side & 1) == 0) side = 1 + rng.Next(2) * 2; }
+                else
+                {
+                    int m = map.IsRoad(x, y) ? map.Mask(x, y) : 0;
+                    if (m != 0 && ((m & 1 << side) == 0 || Exits(m) >= 3))
+                    {
+                        int back = (side + 2) & 3, pick = -1, count = 0;
+                        for (int s = 0; s < 4; s++)
+                            if ((m & 1 << s) != 0 && (s != back || Exits(m) == 1) && rng.Next(++count) == 0) pick = s;
+                        if (pick < 0) return false;
+                        side = pick;
+                    }
                 }
                 x += TrafficMap.Dx[side]; y += TrafficMap.Dy[side];
             }

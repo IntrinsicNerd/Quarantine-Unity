@@ -60,7 +60,15 @@ namespace Quarantine
             /// <summary>Hostile sideways offset from the lane (m, + = right of fwd) and its rate; 0 for calm cars.</summary>
             public float side, sideVel;
             public float backoff, mineTimer;
+            /// <summary>Step 22: this car's acceleration and hard-brake rate (m/s²); ENEMY.ENC per kind in the Original profile.</summary>
+            public float accel, decel;
+            /// <summary>Original profile: the crossroads cell this car last decided about, and whether it is braking to a stop there.</summary>
+            public int stopCell = -1;
+            public bool stopping;
         }
+
+        /// <summary>The car AI profile in effect (step 22), from GameSettings.carAi each tick.</summary>
+        public CarAiProfile Profile { get; private set; } = CarAiProfile.Calm;
 
         /// <summary>A hostile car dropped a mine at this floor position (step 15). HazardSystem subscribes; only raised while
         /// GameSettings.EffectiveHazards is not Off.</summary>
@@ -102,7 +110,15 @@ namespace Quarantine
         GameObject lanesGo;
         Random rng = new Random(1234);
         Random hostileRng = new Random(1236); // separate, so Calm runs consume exactly the step 08 sequence
-        Aggression lastAggression; float lastShare = -1;
+        CarAiProfile lastProfile; float lastShare = -1;
+        // Original profile (step 11 decode): ENEMY.ENC kinds, TRIGDAT per cell, eligible edges per cell, spawn cadence.
+        EnemyTables enemy;
+        int districtIndex, kindCursor = -1, spawnTurn, spawnDir;
+        int[] cellTrig;
+        int[][] cellEdges;
+        int[] bankOfType;
+        string[] bankFile;
+        float originalTimer;
         float accumulator, statTimer, countTimer;
         int countInRadius;
         readonly Plane[] frustum = new Plane[6];
@@ -136,16 +152,20 @@ namespace Quarantine
             var d = Textures.Districts[root.districtIndex];
             var page = TrafficMap.CollPage(CollDat.Load(g.PathOf("COLLDAT.DAT")), d.Index);
             var overrides = tuning.Classification(d.Stem)?.ToOverrides();
-            map = TrafficMap.Classify(g.GetMap(d), page, overrides);
+            var mapFile = g.GetMap(d);
+            map = TrafficMap.Classify(mapFile, page, overrides);
             var mesh = DistrictMesh.Load(g, d);
             graph = LaneGraph.Build(map, tuning.leftHand, (x, y) => GroundZ(mesh, x, y));
             BuildTables();
+            LoadOriginalTables(g, d, mapFile);
             if (peds == null) peds = GetComponent<PedestrianSystem>();
             if (peds == null) peds = gameObject.AddComponent<PedestrianSystem>();
             peds.tuning = tuning; peds.rig = rig; peds.traffic = this;
             peds.Init(g, d, map, mesh, seed + 1);
             if (eligible.Length == 0) { Status = $"{d.Stem}: no lanes (no COLLDAT page or no road)"; return; }
             BuildBanks(g, g.GetPalette(d));
+            bankOfType = new int[OriginalAi.TypeBanks.Length];
+            for (int ty = 0; ty < bankOfType.Length; ty++) bankOfType[ty] = Array.FindIndex(bankFile, f => string.Equals(f, OriginalAi.TypeBanks[ty], StringComparison.OrdinalIgnoreCase));
             districtMin = Vector3.Min(QuarantineWorld.Position(new NVec3(0, 0, 0)), QuarantineWorld.Position(new NVec3(map.Width * 512, map.Height * 512, 0)));
             districtMax = Vector3.Max(QuarantineWorld.Position(new NVec3(0, 0, 0)), QuarantineWorld.Position(new NVec3(map.Width * 512, map.Height * 512, 0)));
             Populate();
@@ -265,13 +285,15 @@ namespace Quarantine
         void BuildBanks(GameData g, Palette pal)
         {
             float mpp = QuarantineWorld.Metres(tuning.unitsPerPixel);
-            var ground = new List<SpriteBank>();
+            var ground = new List<SpriteBank>(); var files = new List<string>();
             foreach (var def in VehicleSprites.Types)
             {
                 if (def.Air) { blimpBank = VehicleSprites.Build(g, def, pal, mpp * tuning.blimpScale); continue; }
                 ground.Add(VehicleSprites.Build(g, def, pal, mpp));
+                files.Add(def.Files[0]);
             }
             banks = ground.ToArray();
+            bankFile = files.ToArray();
             int others = banks.Length - 1;
             typeCdf = new float[banks.Length];
             float acc = 0;
@@ -318,11 +340,14 @@ namespace Quarantine
             return -1;
         }
 
-        float Weight(int e, int isl) => island[edgeTo[e]] != isl ? 0 : edgeTurn[e] == TurnKind.Straight ? 2 : edgeTurn[e] == TurnKind.UTurn ? 0.05f : 1;
+        float Weight(int e, int isl) => island[edgeTo[e]] != isl ? 0
+            : edgeTurn[e] == TurnKind.Straight ? Profile.straightWeight : edgeTurn[e] == TurnKind.UTurn ? Profile.uTurnWeight : Profile.turnWeight;
 
         // ---------- Spawning ----------
         void Populate()
         {
+            Profile = CarAiProfile.For(Settings != null ? Settings.carAi : AiProfile.Calm);
+            if (Profile.originalWindow) return; // the original starts empty and fills its 10 slots within a few seconds
             ComputeTarget();
             for (int i = 0; i < TargetCars * 20 && LiveCars < TargetCars; i++) TrySpawn(false);
         }
@@ -366,14 +391,40 @@ namespace Quarantine
             for (int i = 0; i < cars.Count; i++) if (cars[i].active && (cars[i].pos - p).sqrMagnitude < clear2) return false;
             var car = FreeCar();
             if (car == null) return false;
+            Activate(car, e, s, p, fwd, -1, 0);
+            return true;
+        }
+
+        /// <summary>Cruise, acceleration and hard braking: ENEMY.ENC for an Original kind (speed value v = 12·v units/s;
+        /// per-frame rates at <see cref="TrafficTuning.originalFrameRate"/>), else the step 08 roll.</summary>
+        void SetSpeeds(Car car, int kind, int variant)
+        {
+            if (kind < 0 || enemy == null)
+            {
+                bool slow = rng.NextDouble() < tuning.slowShare;
+                var range = slow ? tuning.slowCruise : tuning.cruise;
+                car.cruise = Mathf.Lerp(range.x, range.y, (float)rng.NextDouble());
+                car.accel = tuning.accel; car.decel = tuning.emergencyBrake;
+                return;
+            }
+            var k = enemy.Stats(districtIndex, kind, variant);
+            float perSecond = OriginalAi.UnitsPerSecondPerSpeed, fps = tuning.originalFrameRate;
+            car.cruise = QuarantineWorld.Metres((k.Cruise + rng.Next(8)) * perSecond);
+            car.accel = QuarantineWorld.Metres(Mathf.Max(1, k.Accel) * perSecond * fps);
+            car.decel = Mathf.Max(tuning.emergencyBrake, QuarantineWorld.Metres(k.Decel * perSecond * fps));
+        }
+
+        /// <summary>Puts a pooled car on edge e at s. The speeds are rolled where the step 08 code rolled the cruise, so Calm
+        /// consumes the same random sequence as before.</summary>
+        void Activate(Car car, int e, float s, Vector3 p, Vector3 fwd, int kind, int variant)
+        {
             car.edge = e; car.s = s; car.next = ChooseNext(e); car.next2 = car.next >= 0 ? ChooseNext(car.next) : -1;
             car.holdNext = car.rerouted = false; car.holdCur = car.holdPrev = -1; car.stuck = 0;
             car.knock = car.knockVel = Vector3.zero; car.bumpCooldown = 0;
             car.side = car.sideVel = 0;
+            car.stopCell = -1; car.stopping = false;
             RollHostile(car);
-            bool slow = rng.NextDouble() < tuning.slowShare;
-            var range = slow ? tuning.slowCruise : tuning.cruise;
-            car.cruise = Mathf.Lerp(range.x, range.y, (float)rng.NextDouble());
+            SetSpeeds(car, kind, variant);
             car.speed = Mathf.Min(car.cruise, MaxSpeed(e));
             car.pos = car.prevPos = p; car.fwd = car.prevFwd = fwd;
             car.active = true;
@@ -381,6 +432,109 @@ namespace Quarantine
             car.go.SetActive(true);
             Place(car, 1);
             LiveCars++;
+        }
+
+        // ---------- Original profile: spawn window (step 11 decode, docs/TRAFFIC.md "Original AI") ----------
+        void LoadOriginalTables(GameData g, DistrictInfo d, MapFile mapFile)
+        {
+            districtIndex = d.Index;
+            enemy = null;
+            try { if (d.Index < EnemyTables.Districts && g.Has("ENEMY.ENC")) enemy = EnemyTables.Load(g.PathOf("ENEMY.ENC")); }
+            catch (Exception e) { Debug.LogWarning("Quarantine traffic: ENEMY.ENC not read, Original uses Calm speeds: " + e.Message); }
+            int[] trig = null;
+            try { if (g.Has("TRIGDAT.DAT")) { var t = TrigDat.Load(g.PathOf("TRIGDAT.DAT")); if (d.Index < t.DistrictCount) trig = t.Page(d.Index); } }
+            catch (Exception e) { Debug.LogWarning("Quarantine traffic: TRIGDAT.DAT not read, Original spawns on every road cell: " + e.Message); }
+            cellTrig = new int[mapFile.Words.Length];
+            for (int i = 0; i < cellTrig.Length; i++) { int b = mapFile.Words[i] & 0x7F; cellTrig[i] = trig != null && b < trig.Length ? trig[b] : 3; }
+            var lists = new List<int>[cellTrig.Length];
+            foreach (int e in eligible) (lists[edgeCell[e]] ??= new List<int>()).Add(e);
+            cellEdges = new int[cellTrig.Length][];
+            for (int i = 0; i < lists.Length; i++) cellEdges[i] = lists[i]?.ToArray() ?? Array.Empty<int>();
+        }
+
+        public Vector3 CabOrCamera() => rig != null && rig.cab != null ? rig.cab.position : CameraPos();
+        /// <summary>TRIGDAT spawn class of a MAP cell (0 none, 1 cars, 2 peds, 3 both; 3 when TRIGDAT is missing).</summary>
+        public int SpawnClass(int cx, int cy) => cellTrig == null || cx < 0 || cy < 0 || cx >= map.Width || cy >= map.Height ? 0 : cellTrig[cx + cy * map.Width];
+        public int DistrictIndex => districtIndex;
+
+        /// <summary>TrafficMap side (0 = N) nearest the cab's heading.</summary>
+        public int CabSide()
+        {
+            if (rig == null || rig.cab == null) return 0;
+            var p = rig.cab.position;
+            var a = DistrictLayout.UnityToEngine(new NVec3(p.x, p.y, p.z) * QuarantineWorld.EngineUnitsPerMetre);
+            var f = p + rig.cab.Forward;
+            var b = DistrictLayout.UnityToEngine(new NVec3(f.x, f.y, f.z) * QuarantineWorld.EngineUnitsPerMetre);
+            float dx = b.X - a.X, dy = b.Y - a.Y;
+            int best = 0; float bestDot = float.MinValue;
+            for (int s = 0; s < 4; s++) { float dot = dx * TrafficMap.Dx[s] + dy * TrafficMap.Dy[s]; if (dot > bestDot) { bestDot = dot; best = s; } }
+            return best;
+        }
+
+        /// <summary>The original's 11×11-cell window: retire cars 6+ cells from the cab; every 5 original frames, if a slot of
+        /// 10 is free, try one spawn 5 road cells out (every other try along the cab's heading, the rest cycling N/E/S/W).</summary>
+        void OriginalWindowTick(float dt)
+        {
+            var cab = CabOrCamera();
+            IsRoadCell(cab, out int cx, out int cy);
+            TargetCars = Mathf.Min(Cap, OriginalAi.VehicleSlots);
+            originalTimer += dt;
+            float interval = OriginalAi.ScannerPhases / Mathf.Max(1f, tuning.originalFrameRate);
+            while (originalTimer >= interval)
+            {
+                originalTimer -= interval;
+                if (LiveCars < TargetCars) TrySpawnOriginal(cab, cx, cy);
+            }
+        }
+
+        /// <summary>After moving, as the original does (0x197A4): retire cars 6+ cells from the cab.</summary>
+        void RetireFarCars()
+        {
+            IsRoadCell(CabOrCamera(), out int cx, out int cy);
+            for (int i = 0; i < cars.Count; i++)
+            {
+                var c = cars[i];
+                if (!c.active) continue;
+                IsRoadCell(c.pos, out int x, out int y);
+                if (OriginalAi.Retire(x - cx, y - cy)) Release(c);
+            }
+        }
+
+        bool TrySpawnOriginal(Vector3 cab, int cx, int cy)
+        {
+            int cabSide = CabSide();
+            int side = (spawnTurn++ & 1) == 0 ? cabSide : spawnDir++ & 3;
+            if (!OriginalAi.WalkRoad(map, cx, cy, side, OriginalAi.VehicleSpawnCells, rng, out int ex, out int ey)) return false;
+            int cell = ex + ey * map.Width;
+            if (!OriginalAi.CarsMaySpawn(cellTrig[cell]) || cellEdges[cell].Length == 0) return false;
+            // Heading toward the cab; along the cab's own heading half go the same way as the cab (0x171F8).
+            bool toward = side != cabSide || rng.Next(2) == 0;
+            var list = cellEdges[cell];
+            int start = rng.Next(list.Length), e = -1; float s = 0; Vector3 p = default, fwd = default;
+            for (int k = 0; k < list.Length && e < 0; k++)
+            {
+                int cand = list[(start + k) % list.Length];
+                float cs = edgeLen[cand] / 2;
+                var cp = Eval(cand, cs, out var cf);
+                if (Vector3.Dot(cf, cab - cp) > 0 == toward) { e = cand; s = cs; p = cp; fwd = cf; }
+            }
+            if (e < 0) return false;
+            float clear = QuarantineWorld.Metres(384); // 0x26B58: no actor within ±384 units
+            for (int i = 0; i < cars.Count; i++) if (cars[i].active && (cars[i].pos - p).sqrMagnitude < clear * clear) return false;
+            int type = -1, kind = -1, variant = 0;
+            if (enemy != null)
+                for (int k = 0; k < EnemyTables.Kinds && type < 0; k++)
+                {
+                    kind = enemy.NextKind(districtIndex, ref kindCursor, onRoad: true);
+                    if (kind < 0) break;
+                    int vt = enemy.VehicleType(districtIndex, kind);
+                    if (vt >= 0 && vt < bankOfType.Length && bankOfType[vt] >= 0) type = bankOfType[vt];
+                }
+            var car = FreeCar();
+            if (car == null) return false;
+            // shortcut: a pooled car keeps the 3D prefab (if any) of the type it was created with; fine while no prefabs are set.
+            if (type >= 0) { car.type = type; variant = rng.Next(EnemyTables.Variants); } else kind = -1;
+            Activate(car, e, s, p, fwd, kind, variant);
             return true;
         }
 
@@ -448,28 +602,32 @@ namespace Quarantine
                 return;
             }
             SetBlimpsActive(true);
-            // Aggression or hostile share changed (or first tick): re-roll every car's hostile flag live.
-            var aggression = s != null ? s.aggression : Aggression.Calm; float share = s?.hostileShare ?? 0;
-            if (aggression != lastAggression || share != lastShare)
+            // Car AI profile or hostile share changed (or first tick): re-roll every car's hostile flag live.
+            Profile = CarAiProfile.For(s != null ? s.carAi : AiProfile.Calm); float share = s?.hostileShare ?? 0;
+            if (Profile != lastProfile || share != lastShare)
             {
-                lastAggression = aggression; lastShare = share;
+                lastProfile = Profile; lastShare = share;
                 for (int i = 0; i < cars.Count; i++) if (cars[i].active) RollHostile(cars[i]);
             }
-            countTimer -= dt;
-            if (countTimer <= 0) { countTimer = 1; ComputeTarget(); }
-
-            // Despawn: outside the radius, or over target (only cars out of view).
-            float radius = s?.trafficRadius ?? 0;
-            var camPos = CameraPos();
-            bool trimmed = false;
-            for (int i = 0; i < cars.Count; i++)
+            if (Profile.originalWindow) OriginalWindowTick(dt);
+            else
             {
-                var c = cars[i];
-                if (!c.active) continue;
-                if (radius > 0 && (c.pos - camPos).sqrMagnitude > radius * radius * 1.3f) Release(c);
-                else if (!trimmed && LiveCars > TargetCars && !InView(c.pos)) { Release(c); trimmed = true; }
+                countTimer -= dt;
+                if (countTimer <= 0) { countTimer = 1; ComputeTarget(); }
+
+                // Despawn: outside the radius, or over target (only cars out of view).
+                float radius = s?.trafficRadius ?? 0;
+                var camPos = CameraPos();
+                bool trimmed = false;
+                for (int i = 0; i < cars.Count; i++)
+                {
+                    var c = cars[i];
+                    if (!c.active) continue;
+                    if (radius > 0 && (c.pos - camPos).sqrMagnitude > radius * radius * 1.3f) Release(c);
+                    else if (!trimmed && LiveCars > TargetCars && !InView(c.pos)) { Release(c); trimmed = true; }
+                }
+                for (int k = 0; k < tuning.spawnsPerTick && LiveCars < TargetCars; k++) TrySpawn(true);
             }
-            for (int k = 0; k < tuning.spawnsPerTick && LiveCars < TargetCars; k++) TrySpawn(true);
 
             // Per-edge lists for the path look-ahead.
             for (int i = 0; i < cars.Count; i++) { var c = cars[i]; if (c.active) { edgeHead[c.edge] = -1; if (c.next >= 0) edgeHead[c.next] = -1; if (c.next2 >= 0) edgeHead[c.next2] = -1; } }
@@ -483,6 +641,7 @@ namespace Quarantine
                 Drive(i, c, dt);
                 speedSum += c.speed;
             }
+            if (Profile.originalWindow) RetireFarCars();
             AverageSpeed = LiveCars > 0 ? speedSum / LiveCars : 0;
             TickBlimps(dt);
         }
@@ -541,6 +700,15 @@ namespace Quarantine
                     if (stop < target) { target = stop; c.block = 1; }
                 }
             }
+            // Original profile: half the cars brake to a stop on reaching a crossroads, then go on (0x16770).
+            if (Profile.crossroadsStopChance > 0 && c.next >= 0 && edgeJunction[c.next] && remain < t.reserveDistance &&
+                c.stopCell != edgeCell[c.next] && map.Tags[edgeCell[c.next]] == RoadTag.Intersection)
+            { c.stopCell = edgeCell[c.next]; c.stopping = rng.NextDouble() < Profile.crossroadsStopChance; }
+            if (c.stopping)
+            {
+                if (c.speed < 0.3f) c.stopping = false;
+                else { float stop = StopSpeed(remain - 0.5f - carLength / 2); if (stop < target) { target = stop; c.block = 1; } }
+            }
             if (c.next >= 0 && remain < t.sensorRange)
                 for (int j = edgeHead[c.next]; j >= 0; j = carNextOnEdge[j]) { var o = cars[j]; if (cars[j].edge == c.next) gap = Mathf.Min(gap, remain + o.s); }
             // Corridor sensor: everything (other cars, crossing traffic, the player's cab) roughly in front.
@@ -573,8 +741,8 @@ namespace Quarantine
                 if (follow < target) { target = follow; c.block = 4; }
             }
 
-            if (target > c.speed) c.speed = Mathf.Min(target, c.speed + t.accel * dt);
-            else c.speed = Mathf.Max(target, c.speed - t.emergencyBrake * dt);
+            if (target > c.speed) c.speed = Mathf.Min(target, c.speed + c.accel * dt);
+            else c.speed = Mathf.Max(target, c.speed - c.decel * dt);
 
             c.s += c.speed * dt;
             while (c.s >= edgeLen[c.edge])
@@ -658,7 +826,7 @@ namespace Quarantine
         void RollHostile(Car c)
         {
             var s = Settings;
-            c.hostile = s != null && s.aggression == Aggression.Original && hostileRng.NextDouble() < s.hostileShare;
+            c.hostile = s != null && CarAiProfile.For(s.carAi).hostile && hostileRng.NextDouble() < s.hostileShare;
             c.backoff = 0;
             if (c.hostile) c.mineTimer = Mathf.Lerp(tuning.mineInterval.x, tuning.mineInterval.y, (float)hostileRng.NextDouble());
         }
