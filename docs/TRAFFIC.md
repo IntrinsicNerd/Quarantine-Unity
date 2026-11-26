@@ -196,6 +196,16 @@ Traffic should spawn per strongly connected island, so cars on a small island lo
 - **Soak (10 simulated min per district, re-run by main):** 0 off-road, 0 overlaps, stuck respawns 5–30 per district (never over 5%/min).
   - About 7% of CITY cars float above or below ramps, because lane height is interpolated linearly between nodes (logged as information, not a failure).
 
+## Hostile drivers (step 15, S15-T01, our design)
+- **Settings → Gameplay:** Traffic aggression Calm (default) / Original, Hostile drivers 10/30/50/100% (default 30%), Hazards Auto / Off / Mines only / Mines + guns. All switch live: a change of aggression or share re-rolls every live car's hostile flag (own RNG, so Calm consumes exactly the step 08 random sequence and behaves as before).
+- **Per car:** in Original each spawn is hostile with probability `hostileShare`. The slow drivers (15%) are unchanged and can be hostile too.
+- **Within 120 m of the cab (`chaseRadius`), same floor level:**
+  - Cab ahead: cruise up to 32 m/s (`chaseSpeed`; turns, junctions, other cars and peds still limit it), skip the "brake behind the player" rule, and slide sideways toward the cab's line. Contact goes through the step 13 path (`RearEndCheck` → `cab.ReportImpact` → CabDamage, cab shoved). Alongside, the slide speeds up to 8 m/s and a sideways contact is a side ram (normal = the car's side). After any hit the car backs off for 1.5–4 s (normal following).
+  - Cab behind, closer than 25 m and following: cut into its path and slow to 60% of the cab's speed. While the cab is behind, drop a mine every 4–12 s, 1 m behind the car's tail.
+- **Lanes only:** the car never leaves its lane edge; the sideways offset is at most 3.5 m and is cut short when the body would leave a road cell or meet a wall (same ray test as the step 13 knock).
+- **Mine contract:** `TrafficSystem.MineDropped` (static `event Action<Vector3>`, floor position) is raised only when `GameSettings.EffectiveHazards != Off`; HazardSystem subscribes and places the mine. `TrafficSystem.MinesDropped` and `HostileHits` count them.
+- **Test:** `HostileTest.SoakBatch` (10 min per district, Original then Calm, cab scripted along the lanes at 20 m/s).
+
 ## Pedestrians (step 09, S09-T01)
 
 ### PED sprite banks (Verified by eye, renders outside the repo)
@@ -339,3 +349,24 @@ Read from `SKIPIT.EXE` in Ghidra. The addresses, field layout and evidence are i
 - 36–45: gunners, spawners, turrets, thugs, standing figures, flyers;
 - 48–55: flyers and turrets;
 - 60–63: fares.
+
+## Hazards (step 15, S15-T02)
+Code: `Formats/Hazards.cs` (`HazardTables`), Unity `Runtime/Traffic/HazardSystem.cs` (on the Player; `PlayerRig.Awake` adds it like `CabDamage`, so the prefab is unchanged and a district switch destroys it with the Player). Test: `Editor/HazardTest.cs`. Tables are in `docs/FORMATS.md` (MAP marker bits, Wall guns).
+- **Window (as the original):** a mine or gun is live only while its cell is within ±5 cells of the cab's cell (the 11×11 actor window, `actor_outside_activation_range`). Our scan is simpler than the original's five-phase sampler (`0x25240`, 5 cells ahead by heading): whenever the cab changes cell we retire everything outside the window and spawn every marker 1–3 / gun cell inside it. *Shortcut: no 20-actor cap (the original shares 20 slots between mines and guns); our pool is bounded by the window instead.*
+- **Mines (Verified tables):** markers 1–3, selector 0 = cell centre, 1/2 = the DS:614C lane positions for the cell's COLLDAT class (1 or 2; other classes pick 1 or 2 at random), i.e. ±100 units (±6.25 m) either side of the centre line, the same offset as `LaneGraph.LaneOffset`. Floor height from `DistrictMesh.SupportZ`. Contact box ±42 units (2.6 m) and a 20-unit (1.25 m) height band, as `district-hazards.js:46`: hopping over a mine avoids it. On contact: damage, `EXPLO.SPR` at 15 fps 4 m ahead of the nose (the cab is the camera, as `CabDamage`'s wreck blast) and `EXPLO1/2.VOC`; the mine is consumed until its cell leaves and re-enters the window.
+- **Mine damage (Documented source, our scale):** `ENEMY.ENC` word 198 + 10·district (40/30/40/50/60/8 points) ÷ SB's 400-point cab health → 10 / 7.5 / 10 / 12.5 / 15 / 2 % of integrity, times the durability setting, through `CabDamage.ApplyDamage`.
+- **Dropped mines:** `HazardSystem.DropMine(Vector3)` (subscribed to `TrafficSystem.MineDropped`). Same object; retired outside the window; at most 20 dropped mines live (oldest recycled).
+- **Wall guns (Verified block lists, Documented offsets):** a block in the district's DS:60E8 list gets a turret at its slot's edge offset, standing on the floor, resting toward the cell interior. **Our design:** it turns (120°/s) toward the cab within **80 m** (2.5 cells), and with line of sight (a linecast against the district) fires a tracer every 0.6 s (hits closer than 11 m to the muzzle are ignored: gun blocks wrap the gun in low walls, and the original skips the wall test for a tracer's first 3 ticks = 180 units); 35% are aimed at the cab (1% integrity at multiplier 1 on arrival), the rest land 3–6 m off. Tracers fly at 120 m/s. Fire sound `HOODGUN.VOC` (our pick). The original's guns sweep a fixed 17-step pattern and fire straight along their heading (`0x4D4A0`, SB `district-hazards.js:57-77`); we don't copy that.
+- **Settings:** `GameSettings.EffectiveHazards` is read every tick: Off releases everything, Mines releases guns.
+
+### Hazard sprites (picked by eye; renders outside the repo)
+| Bank | What it shows | Used for |
+|---|---|---|
+| `MINE1.SPR` (3 frames, 88×25) | a flat grey disc mine, three near-identical frames | **mines** (6 fps cycle, front-only). Same disc as `CITYOBJ.SPR` frame 12, which SB's disassembly-based renderer draws for mines. 0.5 engine units per pixel (SB's mine quad scale) → 2.75 m wide. |
+| `EMINES.SPR` (8) | 0–4 a green spiked star tumbling; 5–7 a flat drum with red lights | not used (probably enemy/vehicle-dropped weapons) |
+| `MINE2.SPR` (5) | a spiked ball with blue tentacles | not used (a floating mine?) |
+| `MINE3.SPR` (5) | the same green star as EMINES 0–4 | not used |
+| `MINE4.SPR` (20) | a chrome wheel/disc turning | not used |
+| `TARGSPR2.SPR` (9 views) | a teal/grey twin-barrel turret on a base, front (0) to rear (8) | **wall guns** (as the step prompt asks), directional like the cars, 0.75 units/px (SB's gun quad scale). SB draws `CITYGUN.SPR` frame 0 (a pole turret) instead; see FORMATS.md open question 9. |
+| `ETRACERS.SPR` (4) | a fire ball: round (head-on) to long (side-on) | **tracers**, 9 views 0,1,2,3,3,3,2,1,0 as SB picks them |
+| `EXPLO.SPR` | fire burst | **mine explosion**, 1 unit/px (our scale) |

@@ -168,6 +168,18 @@ namespace Quarantine
             var fade = new DropdownField("Corpses fade after", fadeNames, fadeIndex >= 0 ? fadeIndex : 2);
             fade.RegisterValueChangedCallback(ev => { s.corpseSeconds = fadeValues[fadeNames.IndexOf(ev.newValue)]; Changed(); });
             panel.Add(fade);
+            // Step 15 (BACKLOG Q4). All three apply live: TrafficSystem re-rolls hostile drivers when aggression or share changes.
+            panel.Add(Enum("Traffic aggression", s.aggression, v => { s.aggression = v; Changed(); }));
+            var shareNames = new System.Collections.Generic.List<string> { "10%", "30%", "50%", "100%" };
+            float[] shareValues = { 0.1f, 0.3f, 0.5f, 1f };
+            int shareIndex = System.Array.IndexOf(shareValues, s.hostileShare);
+            var share = new DropdownField("Hostile drivers (Original)", shareNames, shareIndex >= 0 ? shareIndex : 1);
+            share.RegisterValueChangedCallback(ev => { s.hostileShare = shareValues[shareNames.IndexOf(ev.newValue)]; Changed(); });
+            panel.Add(share);
+            var hazNames = new System.Collections.Generic.List<string> { "Auto (by aggression)", "Off", "Mines only", "Mines + guns" };
+            var haz = new DropdownField("Hazards", hazNames, (int)s.hazards);
+            haz.RegisterValueChangedCallback(ev => { s.hazards = (Hazards)hazNames.IndexOf(ev.newValue); Changed(); });
+            panel.Add(haz);
 
             Section("World");
             panel.Add(Toggle("Traffic", s.traffic, v => { s.traffic = v; Changed(); }));

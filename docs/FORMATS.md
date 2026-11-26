@@ -73,6 +73,19 @@ The original notes from SB (RESEARCH §3) are kept below.
 - **Bits 10–15** = map marker (Documented: mine types 1–3 in KCITY). Verified KCITY counts: 211 / 65 / 42, as SB says.
   - **New: markers are not just mines.** Every district except SCITY has many marker values (up to 63). Value 60 is the most common in most districts.
   - What they mean is an open question, and they may matter for traffic and pedestrian spawns (step 08).
+  - **Step 15 (Verified, `Hazards.cs`, test re-reads the EXE):** markers 1–3 index the 12-byte table at DS:5D64 (u32 callback, i16 lane selector, two radii). All three have callback **0x3C758** and selectors **0, 1, 2**. Lane positions DS:614C (6 × i16 x, y, cell-local, indexed 2·class + selector − 1): (256,256) (256,256) **(156,256) (356,256) (256,156) (256,356)**.
+
+**Wall guns (step 15, Verified from SKIPIT.EXE, `HazardTables`).** DS:60E8 + 20·district holds 4 i16 block IDs; the index (slot 0–3) picks the edge.
+| District | Gun block IDs (slot 0, 1, 2, 3) |
+|---|---|
+| CITY | 29, 30, 31, 32 |
+| KCITY | 102, 103, 104, 105 |
+| PCITY | 20, 21, 22, 23 |
+| JCITY | 29, 30, 31, 32 |
+| WCITY | 29, 30, 31, 32 |
+| SCITY | 256 ×4 (no 7-bit block ID can match: no guns) |
+- Edge offsets per slot (cell-local x, y, facing heading in degrees, 0 = south): (32, 256, 90) west edge facing east, (480, 256, 270), (256, 32, 0), (256, 480, 180). These are code constants, not a DS table; taken from SB `Qwebgpu/district-hazards.js:33` (MIT). **Documented** (not re-read from the code bytes).
+- **Mine damage:** `ENEMY.ENC` word 198 + 10·district (SB `district-worker.js:238`): CITY 40, KCITY 30, PCITY 40, JCITY 50, WCITY 60, SCITY 8. SB's cab starts with 400 health (`driving.js:26`, unverified by us), so we take damage/400 as the percent.
 
 **MAP → BLK mapping.**
 - Rule: block ID N → BLK slot N−1. ID 0 = empty (Documented, SB).
@@ -206,3 +219,4 @@ The original notes from SB (RESEARCH §3) are kept below.
 6. `MISSIL*.IMG` text fields, `JUNK.SET`, `GAME.ENC`, `TRIGDAT.DAT`, and the `FLOOR%d.DAT` values.
 7. The DOS (Dec 1994) release has a different `CITY.MAP` (one byte), `CITYGUN.SPR` and `CITYOBJ.SPR` (docs/DATA_SOURCES.md). We use the CD files.
 8. CLAUDE.md says Seabrook's repo is Apache-2.0, but its LICENSE says **MIT**.
+9. **Hazard sprites (step 15).** SB's renderer draws the mine from `CITYOBJ.SPR` frame 12, the blast from `BLAMMOG.SPR` 12–23 and the gun from `CITYGUN.SPR` frame 0 (`district-worker.js:265`), not `MINE*.SPR`/`TARGSPR2.SPR`. `MINE1.SPR` frames look like the same flat disc as CITYOBJ 12. Which banks the DOS game really uses for wall guns is unconfirmed (we use TARGSPR2, see TRAFFIC.md).

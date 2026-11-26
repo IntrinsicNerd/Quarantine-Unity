@@ -56,10 +56,17 @@ namespace Quarantine
             if (IsWrecked) return;
             float closing = -Vector3.Dot(relativeVelocity, normal);
             if (closing <= deadzone) return;
-            float strength = Mathf.Clamp01((closing - deadzone) / (fullSpeed - deadzone));
+            ApplyDamage(Loss(closing), Mathf.Clamp01((closing - deadzone) / (fullSpeed - deadzone)));
+        }
+
+        /// <summary>Takes <paramref name="percent"/> (at multiplier 1) with a hit of <paramref name="strength"/> 0..1 (shake, sound).
+        /// Impacts use it; so do mines and gun hits (step 15, HazardSystem).</summary>
+        public void ApplyDamage(float percent, float strength)
+        {
+            if (IsWrecked) return;
             Shake = Mathf.Max(Shake, strength);
             float mult = rig != null && rig.Settings != null ? rig.Settings.damageMultiplier : 1f;
-            Integrity = Mathf.Max(0, Integrity - Loss(closing) * mult);
+            Integrity = Mathf.Clamp(Integrity - percent * mult, 0, 100);
             Hit?.Invoke(strength);
             if (Integrity <= 0) Wreck();
         }
