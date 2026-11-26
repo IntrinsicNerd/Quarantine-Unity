@@ -7,6 +7,7 @@ $root = Split-Path $PSScriptRoot -Parent
 $version = ((Get-Content "$root\UnityProject\ProjectSettings\ProjectVersion.txt")[0] -split ' ')[1]
 if (-not $Unity) {
     $Unity = @("C:\Program Files\Unity\Hub\Editor\$version\Editor\Unity.exe",
+               "C:\Unity\$version\Editor\Unity.exe",  # Hub install location changed to avoid admin prompts (docs/SETUP.md)
                "$env:ProgramFiles\Unity $version\Editor\Unity.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
 }
 if (-not $Unity -or -not (Test-Path $Unity)) { throw "Unity $version not found. Install it with Unity Hub or pass -Unity <path to Unity.exe>." }

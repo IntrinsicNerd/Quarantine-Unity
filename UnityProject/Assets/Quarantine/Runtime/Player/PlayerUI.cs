@@ -95,8 +95,8 @@ namespace Quarantine
             if (boot != null)
             {
                 var names = Textures.Districts.Select(d => $"{d.Stem} ({d.Name})").ToList();
-                var cur = names.Find(n => n.StartsWith(boot.Stem + " ")) ?? names[0];
-                var dist = new DropdownField("District (reloads)", names, cur);
+                var curDistrict = names.Find(n => n.StartsWith(boot.Stem + " ")) ?? names[0];
+                var dist = new DropdownField("District (reloads)", names, curDistrict);
                 dist.RegisterValueChangedCallback(e => boot.LoadDistrict(e.newValue.Split(' ')[0]));
                 panel.Add(dist);
             }

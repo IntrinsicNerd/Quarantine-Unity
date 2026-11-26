@@ -79,3 +79,6 @@ UnityProject/Assets/StreamingAssets/aa*
 # Formats DLL is build output (tools/sync_formats_to_unity.ps1); its .meta stays tracked to keep the GUID and import settings.
 UnityProject/Assets/Quarantine/Plugins/Quarantine.Formats.dll
 UnityProject/Assets/Quarantine/Plugins/Quarantine.Formats.pdb
+
+# Standalone builds and batch logs (tools/build.ps1)
+/Builds/

@@ -86,7 +86,7 @@ namespace Quarantine
             Application.targetFrameRate = frameCap > 0 ? frameCap : -1;
 
             if (cam != null) cam.farClipPlane = Mathf.Max(10f, drawDistance);
-            foreach (var rs in UnityEngine.Object.FindObjectsByType<QuarantineRenderSettings>(FindObjectsSortMode.None))
+            foreach (var rs in UnityEngine.Object.FindObjectsByType<QuarantineRenderSettings>())
             {
                 rs.fog = fog;
                 rs.fogEnd = Mathf.Max(1f, fogDistance);
