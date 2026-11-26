@@ -10,8 +10,8 @@ You are the orchestrator for this project. The step prompts live in `Prompts/`. 
 5. Otherwise continue from `## Next action`.
 
 ## 1. Setup (first run only)
-- Build the step order from the files in `Prompts/`: `01` … `10`, then `10b`, then `11`. Ignore `00_README.md`, `CLAUDE.md`, `RUNNER.md`, `STATE.md`, `run_all.*`, and `logs/`.
-- Step 11 is optional. Mark it `SKIPPED (optional — user must opt in)` unless the user has said otherwise.
+- Build the step order from the files in `Prompts/`: `01` … `10`, then `10b`, then `11`, then `12` … `20` (the Free Roam phase, see `docs/ROADMAP.md`). Ignore `00_README.md`, `CLAUDE.md`, `RUNNER.md`, `STATE.md`, `run_all.*`, and `logs/`.
+- Steps 11 and 18 are optional. Mark them `SKIPPED (optional — user must opt in)` unless the user has said otherwise.
 - If the repo-root `CLAUDE.md` doesn't exist, copy `Prompts/CLAUDE.md` to the root.
 - Append this block to the **root** `CLAUDE.md` (once; check first) so every new session resumes automatically:
   ```
@@ -39,7 +39,7 @@ You are the orchestrator for this project. The step prompts live in `Prompts/`. 
 - **Subagents (preferred).** For independent sub-tasks with disjoint file ownership (e.g. separate format parsers in step 02, separate Explorer preview panes in step 03, traffic vs. pedestrian research in 08/09), dispatch subagents with the Agent tool. Give each subagent: the sub-task ID, exact files it may touch, the acceptance check, and an instruction to *not* edit STATE.md (you, the orchestrator, update the board when they report back). Run independent ones together; integrate, build, and test after they return.
 - **Never** let two parallel workers own the same file. Shared files (`.sln`, `.csproj`, `GameData.cs`, `STATE.md`, `CLAUDE.md`) are owned by `main` only. Workers that need a change there report it back, and main applies it.
 - **Extra human-opened sessions.** If the user opens another Claude Code session in this folder to help, it must claim a `TODO` sub-task by setting owner `session:<short name>` + `IN_PROGRESS` in STATE.md and committing *before* starting work, then only touch that sub-task's owned files. If a sub-task has been `IN_PROGRESS` for another owner with no commits for a long while (check `git log`), treat it as abandoned: note it in the log and reclaim it.
-- Cross-step parallelism is allowed only where the prompts don't depend on each other. The safe pairs: 10b alongside 08/09 once 07 is DONE; research parts of 08 and 09 together. Everything else runs in order.
+- Cross-step parallelism is allowed only where the prompts don't depend on each other. The safe pairs: 10b alongside 08/09 once 07 is DONE; research parts of 08 and 09 together; step 11 (reverse engineering) alongside any of 12–20; 16, 17 and 19 in any order once 13 is DONE. Everything else runs in order.
 
 ## 4. Stopping rules (gates)
 Set `STATUS: NEEDS_USER`, write one clear question (with options/your recommendation) under `## Open question`, commit, and stop working when:

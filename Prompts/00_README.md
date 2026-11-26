@@ -56,6 +56,15 @@ The runner splits each step into sub-tasks on a board in `STATE.md` and hands in
 | 10 | `10_polish_and_build.md` | Ambient audio, optional texture upscaling, first-run data picker, standalone build |
 | 10b | `10b_enhanced_visuals.md` | Optional: toggleable modern look (post-processing, emissive night city, lights, CRT filter) |
 | 11 | `11_OPTIONAL_reverse_engineer_ai.md` | Optional: Ghidra pass to copy the original traffic/ped behavior exactly |
+| 12 | `12_free_roam_foundation.md` | Free Roam: game mode, title/pause menus, district select and switching |
+| 13 | `13_collisions_and_damage.md` | Cab/car impacts, integrity %, live dash readouts, wreck and respawn |
+| 14 | `14_pedestrian_hits.md` | Hitting pedestrians: death/gib frames, sounds, splats, toggles |
+| 15 | `15_hostile_traffic_and_hazards.md` | Original-style aggressive traffic, mines from map markers, wall guns |
+| 16 | `16_map_and_radar.md` | KEMOMAP city map screen and the dash radar |
+| 17 | `17_free_roam_fares.md` | Optional taxi fares with the original passengers and dialogue, no story |
+| 18 | `18_OPTIONAL_weapons_sandbox.md` | Optional: weapons with guessed stats |
+| 19 | `19_qol_toggles.md` | Quality-of-life toggles from docs/BACKLOG.md |
+| 20 | `20_fidelity_gaps.md` | Roof fill, distance darkening, sky panorama, animated walls, open map questions |
 
 Steps 02–04 matter most. If the world formats are decoded and verified there, the Unity side is fairly mechanical.
 

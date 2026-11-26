@@ -1,10 +1,10 @@
 # Quarantine Port — Run State
 STATUS: RUNNING            <!-- RUNNING | NEEDS_USER | DONE -->
-Current step: 10b
+Current step: 12
 Updated: 2026-11-25
 
 ## Next action
-All non-optional steps are DONE. Push to origin (user OK: "after 10b"). Then: user taste review of the 10b before/after pairs; optional step 11 only if the user opts in; S10-T06 texture upscaling pending the client.
+Plan step 12 (Prompts/12_free_roam_foundation.md): read it plus docs/ROADMAP.md conventions, break into sub-tasks on the board. Phase A (steps 12-20) adds Free Roam gameplay per docs/ROADMAP.md.
 
 ## Open question
 (none blocking) S10-T06 texture upscaling skipped pending the client: optional in the prompt, needs a Real-ESRGAN download.
@@ -25,6 +25,15 @@ All non-optional steps are DONE. Push to origin (user OK: "after 10b"). Then: us
 | 10 | 10_polish_and_build.md | DONE | Unity 6000.6.10f1; T06 upscaling skipped pending client; user to listen to audio + click folder screen; player benchmark = -benchmark flag only (in-game button -> S10b-T05) |
 | 10b | 10b_enhanced_visuals.md | DONE | Original pixel-identical; taste review pending (docs/PROGRESS.md) |
 | 11 | 11_OPTIONAL_reverse_engineer_ai.md | SKIPPED (optional — user must opt in) | |
+| 12 | 12_free_roam_foundation.md | TODO | |
+| 13 | 13_collisions_and_damage.md | TODO | |
+| 14 | 14_pedestrian_hits.md | TODO | |
+| 15 | 15_hostile_traffic_and_hazards.md | TODO | |
+| 16 | 16_map_and_radar.md | TODO | |
+| 17 | 17_free_roam_fares.md | TODO | |
+| 18 | 18_OPTIONAL_weapons_sandbox.md | SKIPPED (optional — user must opt in) | |
+| 19 | 19_qol_toggles.md | TODO | |
+| 20 | 20_fidelity_gaps.md | TODO | |
 
 ## Board (current step)
 | ID | Task | Owns | Deps | Owner | Status | Acceptance |
@@ -75,3 +84,4 @@ none
 - 2026-11-25 main: synced the stale Formats DLL (missing CueSheet), re-captured the Original baseline on 6000.6.10f1, restored a URP global settings file Unity emptied on open, restored 10b WIP (no conflicts), resumed lanes
 - 2026-11-25 subagent:post: S10b-T03 + T05 done on 6000.6.10f1. Post (runtime Volume, grades, bloom, SSAO, STP), CRT/VGA filters, Settings > Run benchmark. Original bit-identical (inf PSNR). Perf at 1440p: Original 1.25 ms, CRT 1.72, VGA 1.82, SSAO +1.2 ms. Lighting lane still running
 - 2026-11-25 main: **Step 10b DONE**. Lighting lane landed; main re-verified Original PSNR inf (spawn + cockpit), 0 C#/shader errors, menu benchmark runs in Enhanced, 603 tests
+- 2026-11-25 main: user asked for a full-port roadmap with a Free Roam mode: docs/ROADMAP.md + step prompts 12-20 (18 optional) written and registered

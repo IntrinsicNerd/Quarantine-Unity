@@ -1,0 +1,59 @@
+# Roadmap: from city port to full port
+
+Written 2026-11-25, after steps 01–10b. Two playable modes are the goal:
+- **Free Roam:** all districts open, no missions, no unlocks, but with the game's physical features (damage, hitting pedestrians, hazards, optional fares). Built from data we have already decoded, plus our own design where the original's rules are unknown.
+- **Campaign (full port):** fares with timers, story missions, shops, passwords, cutscenes, the ending. Needs the original's game logic, which lives undecoded in `SKIPIT.EXE`.
+
+## Done (steps 01–10b)
+- All 6 districts render at full draw distance, matching the original (confirmed by the user).
+- The drivable hovercab (ported physics), fly camera, cockpit dash.
+- Calm traffic, pedestrians (wander/flee/hail), blimps.
+- Engine and effects audio, CD or own-folder music.
+- Runtime import from the player's own data, standalone build.
+- Enhanced visual mode, CRT/VGA filters, an in-game benchmark.
+
+Missing: anything that hurts or scores, menus beyond settings, and all game logic.
+
+## Phase A: Free Roam (steps 12–20, prompts written)
+| Step | Feature | Size |
+|---|---|---|
+| 12 | Free Roam foundation: `GameMode` setting, title/pause menu, district select and switching | S |
+| 13 | Collisions and damage, armor %, live dash readouts | M |
+| 14 | Hitting pedestrians: colliders, death/gib/burn frames, sounds, splats | M |
+| 15 | Hostile traffic ("Original" aggression) and map-marker hazards (mines, wall guns) | M |
+| 16 | Map screen (KEMOMAP) and a working dash radar | M |
+| 17 | Optional fares as a free-roam activity (no story, no unlocks) | M |
+| 18 | Weapons sandbox (optional): hood guns, uzi, missiles, explosions; guessed stats until step 11+ | L |
+| 19 | QoL toggles from `docs/BACKLOG.md` (damage ×, unlimited ammo, rear view, bounce, hover drift) | S each |
+| 20 | Fidelity gaps: roof fill, distance darkening, sky panorama, animated walls, SCITY traffic, open map questions | M |
+
+Order: **12 → 13 → 14 → 16** gives a playable free roam fastest. 15, 17, 19 and 20 can follow in any order, and 18 is optional. Each step only adds features behind toggles; Original visuals stay pixel-identical.
+
+## Phase B: Reverse engineering (step 11, optional; the campaign depends on it)
+Step 11 as written covers traffic and pedestrian AI. The campaign also needs:
+- damage and weapon formulas (`BSTOCK.ENC`, `ENEMY.ENC`)
+- the 64 map-marker callbacks
+- `TRIGDAT`
+- fare pay and timer rules
+- mission scripting
+- `GAME.ENC`, `JUNK.SET`, `MISSIL*.IMG`
+
+That's the least predictable part of the project. It can run alongside Phase A. The Ghidra MCP server was not connecting on 2026-11-25; fix it before starting.
+
+## Phase C: Campaign (prompts not written yet; size depends on Phase B)
+- **Fares** with timers and pay, plus the "two more fares on failure" rule (keep it as a toggle; see BACKLOG G4).
+- **Story missions and bosses per level.** Order from the review: Downtown (KCITY) → Parklands (PCITY) → Old Kemo (CITY) → Projects (JCITY) → Wharf (WCITY) → escape ending. The Underground's (SCITY) role is unknown.
+- **Shops:** weapons, repair, armor, nitro, battery/power grid. Shop screens are `WEAPKING.IMG`/`REPAIRMA.IMG` with `BAY*.KPG` animations.
+- **Passwords** (all three final spellings, BACKLOG B3/G8), saves (`GAM`), cutscenes (`INTRO`/`END.FLI`, intro AVIs), title and option menus.
+
+## Phase D: Release polish
+Controller support, accessibility, the texture-upscaling decision (S10-T06, pending the client), a build check that no game data ships, and the README.
+
+## Conventions for steps 12+
+- **Scope:** CLAUDE.md puts gameplay out of scope "unless a prompt says otherwise". Steps 12–20 say otherwise for Free Roam features only. Missions, unlocks and story stay out until Phase C prompts exist.
+- **Unity** 6000.6.10f1 (Hub default folder on the main machine; `C:\Unity\6000.6.10f1` on the other). One editor per project: close the editor before batch runs.
+- **This machine's editor noise:** opening Unity empties the `m_List` of `UniversalRenderPipelineGlobalSettings.asset` and re-saves some ProjectSettings. Run `git restore` on those after each run; never commit them by accident.
+- **After pulling Formats changes**, run `tools/sync_formats_to_unity.ps1`. The plugin DLL is gitignored, so a pull doesn't update it.
+- **Original must stay pixel-identical.** Compare `DistrictImporter.RenderSpawnBatch` and `DriveTest.CockpitRenderBatch` with `docs/screenshots/enhanced/baseline_6000.6/` (ffmpeg psnr; inf or > 90 dB).
+- **No game data in the repo.** Sprites, sounds and text are loaded at runtime via `QuarantinePaths`/`GameData`.
+- **Free Roam vs. Campaign:** every gameplay feature reads `GameSettings` (`gameMode` plus its own toggle), so the later Campaign can reuse it with different rules.
