@@ -55,7 +55,18 @@ namespace Quarantine
             /// <summary>Sideways knock off the lane (m) and its velocity (m/s); recovers to 0 (step 13, our design).</summary>
             public Vector3 knock, knockVel;
             public float bumpCooldown;
+            /// <summary>Step 15 (Original aggression, our design): chases, rams and cuts in on the cab, drops mines.</summary>
+            public bool hostile;
+            /// <summary>Hostile sideways offset from the lane (m, + = right of fwd) and its rate; 0 for calm cars.</summary>
+            public float side, sideVel;
+            public float backoff, mineTimer;
         }
+
+        /// <summary>A hostile car dropped a mine at this floor position (step 15). HazardSystem subscribes; only raised while
+        /// GameSettings.EffectiveHazards is not Off.</summary>
+        public static event Action<Vector3> MineDropped;
+        public int MinesDropped { get; private set; }
+        public int HostileHits { get; private set; }
 
         // Step 13 impacts, OUR DESIGN: equal masses, half the closing speed goes into each body; the along-lane part changes the
         // car's lane speed, the rest knocks it sideways, which friction stops and the car then steers back to its lane.
@@ -90,6 +101,8 @@ namespace Quarantine
 
         GameObject lanesGo;
         Random rng = new Random(1234);
+        Random hostileRng = new Random(1236); // separate, so Calm runs consume exactly the step 08 sequence
+        Aggression lastAggression; float lastShare = -1;
         float accumulator, statTimer, countTimer;
         int countInRadius;
         readonly Plane[] frustum = new Plane[6];
@@ -118,6 +131,7 @@ namespace Quarantine
         public void Init(GameData g, int seed = 1234)
         {
             rng = new Random(seed);
+            hostileRng = new Random(seed + 2); lastShare = -1;
             var root = FindAnyObjectByType<DistrictRoot>() ?? throw new InvalidOperationException("no DistrictRoot in the scene");
             var d = Textures.Districts[root.districtIndex];
             var page = TrafficMap.CollPage(CollDat.Load(g.PathOf("COLLDAT.DAT")), d.Index);
@@ -355,6 +369,8 @@ namespace Quarantine
             car.edge = e; car.s = s; car.next = ChooseNext(e); car.next2 = car.next >= 0 ? ChooseNext(car.next) : -1;
             car.holdNext = car.rerouted = false; car.holdCur = car.holdPrev = -1; car.stuck = 0;
             car.knock = car.knockVel = Vector3.zero; car.bumpCooldown = 0;
+            car.side = car.sideVel = 0;
+            RollHostile(car);
             bool slow = rng.NextDouble() < tuning.slowShare;
             var range = slow ? tuning.slowCruise : tuning.cruise;
             car.cruise = Mathf.Lerp(range.x, range.y, (float)rng.NextDouble());
@@ -432,6 +448,13 @@ namespace Quarantine
                 return;
             }
             SetBlimpsActive(true);
+            // Aggression or hostile share changed (or first tick): re-roll every car's hostile flag live.
+            var aggression = s != null ? s.aggression : Aggression.Calm; float share = s?.hostileShare ?? 0;
+            if (aggression != lastAggression || share != lastShare)
+            {
+                lastAggression = aggression; lastShare = share;
+                for (int i = 0; i < cars.Count; i++) if (cars[i].active) RollHostile(cars[i]);
+            }
             countTimer -= dt;
             if (countTimer <= 0) { countTimer = 1; ComputeTarget(); }
 
@@ -486,10 +509,12 @@ namespace Quarantine
         {
             var t = tuning;
             float remain = edgeLen[c.edge] - c.s;
-            float target = Mathf.Min(c.cruise, MaxSpeed(c.edge));
+            float cruise = c.cruise, sideWant = 0, sideRate = t.hostileSideSpeed.x;
+            bool chasing = c.hostile && Hostile(c, dt, ref cruise, ref sideWant, ref sideRate);
+            float target = Mathf.Min(cruise, MaxSpeed(c.edge));
             if (c.next >= 0)
             {
-                target = Mathf.Min(target, Mathf.Sqrt(Sq(Mathf.Min(c.cruise, MaxSpeed(c.next))) + 2 * t.brake * remain));
+                target = Mathf.Min(target, Mathf.Sqrt(Sq(Mathf.Min(cruise, MaxSpeed(c.next))) + 2 * t.brake * remain));
                 if (c.next2 >= 0) target = Mathf.Min(target, Mathf.Sqrt(Sq(MaxSpeed(c.next2)) + 2 * t.brake * (remain + edgeLen[c.next])));
             }
             else target = Mathf.Min(target, StopSpeed(remain - 1));
@@ -534,7 +559,7 @@ namespace Quarantine
                 float follow = Mathf.Min(StopSpeed(free), Mathf.Max(0, free) / t.headway);
                 if (follow < target) { target = follow; c.block = 2; }
             }
-            if (rig != null && rig.cab != null)
+            if (rig != null && rig.cab != null && !chasing) // a chasing hostile car means to hit the cab
             {
                 float free = Corridor(c, rig.cab.position, t.playerHalfWidth) - (rig.cab.tuning.bodySize.z + carLength) / 2 - t.minGap;
                 float follow = Mathf.Min(StopSpeed(free), Mathf.Max(0, free) / t.headway);
@@ -568,6 +593,7 @@ namespace Quarantine
             c.prevPos = c.pos; c.prevFwd = c.fwd;
             c.pos = Eval(c.edge, c.s, out c.fwd);
             if (c.knock != Vector3.zero || c.knockVel != Vector3.zero) Knock(c, dt);
+            if (c.hostile || c.side != 0) Swerve(c, sideWant, sideRate, dt);
             c.bumpCooldown -= dt;
             if (c.bumpCooldown <= 0) RearEndCheck(c);
 
@@ -597,6 +623,7 @@ namespace Quarantine
             c.knockVel += push - c.fwd * along;
             // A cab that drove into the car already bounced off it (HovercabController.Move); one that was hit gets shoved.
             if (rearEnding) rig.cab.shove -= push;
+            if (rearEnding && c.hostile) { HostileHits++; c.backoff = Mathf.Lerp(tuning.ramBackoff.x, tuning.ramBackoff.y, (float)hostileRng.NextDouble()); }
         }
 
         /// <summary>Knocked off the lane: slide, stop, then steer back. Never into a wall (ray from the lane point, which is
@@ -609,14 +636,85 @@ namespace Quarantine
             float len = want.magnitude, half = tuning.colliderSize.x / 2;
             if (len > 1e-4f)
             {
-                var from = c.pos + Vector3.up * (tuning.hover + tuning.colliderSize.y / 2);
-                int n = Physics.RaycastNonAlloc(from, want / len, knockHits, len + half, ~(1 << HovercabController.QueryOnlyLayer), QueryTriggerInteraction.Ignore);
-                float best = len + half;
-                for (int i = 0; i < n; i++) if (knockHits[i].collider.attachedRigidbody == null) best = Mathf.Min(best, knockHits[i].distance); // cars have bodies, walls don't
+                float best = WallFree(c.pos, want / len, len + half);
                 if (best < len + half) { want *= Mathf.Max(0, best - half) / len; c.knockVel = Vector3.zero; KnockClamps++; }
             }
             c.knock = want;
             c.pos += want;
+        }
+
+        /// <summary>Distance from the car body at lane point <paramref name="pos"/> to the first wall along dir (cars have bodies,
+        /// walls don't), or <paramref name="len"/> when clear.</summary>
+        float WallFree(Vector3 pos, Vector3 dir, float len)
+        {
+            var from = pos + Vector3.up * (tuning.hover + tuning.colliderSize.y / 2);
+            int n = Physics.RaycastNonAlloc(from, dir, knockHits, len, ~(1 << HovercabController.QueryOnlyLayer), QueryTriggerInteraction.Ignore);
+            float best = len;
+            for (int i = 0; i < n; i++) if (knockHits[i].collider.attachedRigidbody == null) best = Mathf.Min(best, knockHits[i].distance);
+            return best;
+        }
+
+        // ---------- Hostile drivers (step 15, BACKLOG Q4 "Original" aggression; behaviour is OUR DESIGN) ----------
+        void RollHostile(Car c)
+        {
+            var s = Settings;
+            c.hostile = s != null && s.aggression == Aggression.Original && hostileRng.NextDouble() < s.hostileShare;
+            c.backoff = 0;
+            if (c.hostile) c.mineTimer = Mathf.Lerp(tuning.mineInterval.x, tuning.mineInterval.y, (float)hostileRng.NextDouble());
+        }
+
+        /// <summary>Cab within the chase radius: ahead -> chase at chaseSpeed and line up on it (rear-end; lunge sideways when
+        /// alongside = side ram); behind -> drop a mine now and then, and cut into its path, slowing, when it is close and
+        /// following. Returns true while chasing (the cab-follow brake is then skipped). Lanes only: the car keeps its lane edge
+        /// and just moves sideways (<see cref="Swerve"/>), and it still brakes for other cars, junctions and peds.</summary>
+        bool Hostile(Car c, float dt, ref float cruise, ref float sideWant, ref float sideRate)
+        {
+            var cab = rig != null ? rig.cab : null;
+            if (cab == null || cab.tuning == null) return false;
+            var t = tuning;
+            if (c.backoff > 0) c.backoff -= dt;
+            var rel = cab.position - c.pos;
+            if (Mathf.Abs(rel.y - cab.tuning.rideHeight) > 3f || rel.x * rel.x + rel.z * rel.z > t.chaseRadius * t.chaseRadius) return false;
+            float along = rel.x * c.fwd.x + rel.z * c.fwd.z, lat = rel.x * c.fwd.z - rel.z * c.fwd.x, lim = t.hostileMaxOffset;
+            if (along < 0)
+            {
+                c.mineTimer -= dt;
+                if (c.mineTimer <= 0) { c.mineTimer = Mathf.Lerp(t.mineInterval.x, t.mineInterval.y, (float)hostileRng.NextDouble()); DropMine(c); }
+                if (along > -t.cutInDistance && cab.speed > 8 && Vector3.Dot(cab.Forward, c.fwd) > 0.5f)
+                { sideWant = Mathf.Clamp(c.side + lat, -lim, lim); cruise = Mathf.Min(cruise, cab.speed * 0.6f); }
+                return false; // the cab-follow sensor only looks ahead anyway
+            }
+            if (c.backoff > 0) return false;
+            cruise = Mathf.Max(cruise, t.chaseSpeed);
+            sideWant = Mathf.Clamp(c.side + lat, -lim, lim);
+            if (along < (carLength + cab.tuning.bodySize.z) / 2 + 1) sideRate = t.hostileSideSpeed.y;
+            return true;
+        }
+
+        /// <summary>Moves the hostile sideways offset toward <paramref name="want"/>, never so its body leaves a road cell or
+        /// meets a wall (ray from the lane point, which is on the road); calm cars only ever ease back to 0.</summary>
+        void Swerve(Car c, float want, float rate, float dt)
+        {
+            float next = Mathf.MoveTowards(c.side, c.hostile ? want : 0, rate * dt);
+            var right = new Vector3(c.fwd.z, 0, -c.fwd.x);
+            if (next != 0)
+            {
+                float sign = Mathf.Sign(next), half = tuning.colliderSize.x / 2, len = Mathf.Abs(next);
+                if (!IsRoadCell(c.pos + right * (next + sign * half), out _, out _)) len = Mathf.Max(0, Mathf.Abs(c.side) - rate * dt);
+                len = Mathf.Min(len, Mathf.Max(0, WallFree(c.pos, right * sign, len + half) - half));
+                next = sign * len;
+            }
+            c.sideVel = (next - c.side) / dt;
+            c.side = next;
+            c.pos += right * next;
+        }
+
+        void DropMine(Car c)
+        {
+            var s = Settings;
+            if (s == null || s.EffectiveHazards == Hazards.Off) return;
+            MinesDropped++;
+            MineDropped?.Invoke(c.pos - c.fwd * (carLength / 2 + 1));
         }
 
         /// <summary>This car's front touching the cab (an AI car running into it; step 15's hostile drivers).</summary>
@@ -626,12 +724,21 @@ namespace Quarantine
             if (cab == null || cab.tuning == null) return;
             var rel = cab.position - c.pos;
             if (Mathf.Abs(rel.y - cab.tuning.rideHeight) > 2f) return;
-            float along = rel.x * c.fwd.x + rel.z * c.fwd.z, lateral = Mathf.Abs(rel.x * c.fwd.z - rel.z * c.fwd.x);
+            float along = rel.x * c.fwd.x + rel.z * c.fwd.z, latS = rel.x * c.fwd.z - rel.z * c.fwd.x, lateral = Mathf.Abs(latS);
             var b = cab.tuning.bodySize;
             float ca = Mathf.Abs(Vector3.Dot(cab.Forward, c.fwd)), sa = Mathf.Sqrt(Mathf.Max(0, 1 - ca * ca)); // cab box projected on the car's axes
-            if (along <= 0 || along > (carLength + ca * b.z + sa * b.x) / 2 || lateral > (tuning.colliderSize.x + sa * b.z + ca * b.x) / 2) return;
+            float alongReach = (carLength + ca * b.z + sa * b.x) / 2, latReach = (tuning.colliderSize.x + sa * b.z + ca * b.x) / 2;
+            var normal = c.fwd; var carVel = c.fwd * c.speed;
+            var right = new Vector3(c.fwd.z, 0, -c.fwd.x);
+            if (c.sideVel != 0) carVel += right * c.sideVel;
+            if (along <= 0 || along > alongReach || lateral > latReach)
+            {
+                // Step 15 side ram: a hostile car beside the cab moving sideways into it.
+                if (!c.hostile || Mathf.Abs(along) > alongReach || lateral > latReach || c.sideVel * latS <= 0) return;
+                normal = right * Mathf.Sign(latS);
+            }
             rearEnding = true;
-            cab.ReportImpact(c.go.GetComponent<Collider>(), c.fwd, cab.Forward * cab.speed + cab.shove - c.fwd * c.speed);
+            cab.ReportImpact(c.go.GetComponent<Collider>(), normal, cab.Forward * cab.speed + cab.shove - carVel);
             rearEnding = false;
         }
 

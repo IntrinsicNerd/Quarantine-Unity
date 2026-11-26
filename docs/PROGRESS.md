@@ -1,5 +1,23 @@
 # Progress
 
+## Step 15: hostile traffic and hazards — DONE (2026-11-26)
+**Done**
+- **Traffic aggression** (BACKLOG Q4): Calm (default, exactly the step 08 AI, verified by identical soak numbers) / Original. In Original a share of drivers (default 30%, setting 10/30/50/100%) is hostile, our design: within 120 m they speed up behind you and slide into your line (rear-ends), lunge sideways alongside (side rams), cut in ahead and slow down, and drop mines while you follow (every 4–12 s). They stay on their road cell (max 3.5 m off the lane, clipped at walls), back off 1.5–4 s after a hit, and damage goes through the step 13 path.
+- **Mines** from MAP markers 1–3 (DS:5D64, lane table DS:614C), spawned and retired in the original's ±5-cell window, pooled. Sprite `MINE1.SPR` (the flat disc; the other mine banks were checked by eye and don't match Seabrook's renderer). Damage from `ENEMY.ENC` word 198 + 10·district ÷ 400 (CITY 10 %, KCITY 7.5 %, PCITY 10 %, JCITY 12.5 %, WCITY 15 %, SCITY 2 %; the 400 is unverified). Dropped mines (`TrafficSystem.MineDropped` → `HazardSystem.DropMine`) use the same object, max 20.
+- **Wall guns** from the per-district block lists at DS:60E8 (CITY/JCITY/WCITY 29–32, KCITY 102–105, PCITY 20–23, SCITY none), turret `TARGSPR2.SPR` (9 views), tracers `ETRACERS.SPR`. Our design: within 80 m, turn 120°/s, fire every 0.6 s with line of sight, 35 % hit for 1 % integrity. Which turret bank the original uses is FORMATS open question 9 (Seabrook draws `CITYGUN.SPR`).
+- **Settings → Gameplay:** Traffic aggression, Hostile drivers %, Hazards (Auto = Mines + guns in Original, Off in Calm / Off / Mines only / Mines + guns), all live.
+- Formats: `HazardTables` (markers, gun lists, lane table, mine damage) with tests. `CabDamage.ApplyDamage` for non-impact damage.
+
+**Verified**
+- `HostileTest.SoakBatch` 10 min × 5 districts (workers) and 3 min JCITY/WCITY Both (main): 0 off-road, 0 wall crossings, 0 overlaps, integrity in range, wrecks respawn; Calm matches the pre-change soak exactly. Original: 1.3–7.6 rear-ends/min, up to 1 ram/min, 0.5–1.6 mines/min.
+- `HazardTest.RunBatch`, all 6 districts (re-run by main): every marker mine and gun cell found in a full sweep (KCITY 318 mines, 111 guns; marker counts 211/65/42 match the MAP), the ±5 window holds every tick, guns never fire beyond 80 m, settings switch live, pools don't grow. Formats tests 605 pass.
+- Crash test and ped soak PASS; spawn render PSNR inf. Stills checked: mine discs on the road, turret at a gun block, explosion.
+
+**Not verified / known limits**
+- Nothing tried in Play mode (how Original feels, the guns' pressure: JCITY has 204 gun cells; `hitChance`, `gunDamage`, `gunRange` are tunable).
+- The soak's cab is teleported along lanes, so hostile pushes against real cab physics aren't exercised.
+- HazardSystem rebuilds the district mesh in `Start` (a few hundred ms per district load, even with hazards Off). No 20-actor cap like the original's scanner.
+
 ## Step 14: pedestrian hits — DONE (2026-11-26)
 **Done**
 - **Hits** (`Runtime/Traffic/PedHits.cs`, no colliders): each ped tick tests live peds against the cab body as a capsule swept since the last tick. Under 8 m/s (~29 km/h, raised from 3 after the user playtest): shoved 0.6 m along the walkway with the startled frame 23 for 0.6 s, then flees the cab (the cower frame read as a corpse, and re-shoves kept it down while the cab touched it). 8–20 m/s: death frames 18–21 at 8 fps, then frame 21 stays as the corpse. Over 20 m/s: gibs 77–82 or the `PEDH4` body explosion (50/50), leaving only the splat. Cab moves over 120 m/s count as teleports (no hits, no flee).

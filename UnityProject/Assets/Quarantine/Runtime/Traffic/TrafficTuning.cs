@@ -40,6 +40,15 @@ namespace Quarantine
         public float playerHalfWidth = 2.5f;
         [Tooltip("Junction cell reservations are requested this far before the cell.")] public float reserveDistance = 40f;
 
+        [Header("Hostile drivers (Original aggression, step 15, our design)")]
+        [Tooltip("Hostile cars chase the cab when it is this close.")] public float chaseRadius = 120f;
+        [Tooltip("Cruise while chasing the cab (straights; turns and traffic still limit it).")] public float chaseSpeed = 32f;
+        [Tooltip("Furthest a hostile car moves sideways off its lane centre (m).")] public float hostileMaxOffset = 3.5f;
+        [Tooltip("Sideways speed when lining up / cutting in, and when lunging at a cab alongside (m/s).")] public Vector2 hostileSideSpeed = new Vector2(3, 8);
+        [Tooltip("A hostile car this far ahead of the cab cuts into its path and slows down.")] public float cutInDistance = 25f;
+        [Tooltip("After a hit the car backs off (normal following) this long.")] public Vector2 ramBackoff = new Vector2(1.5f, 4f);
+        [Tooltip("Seconds between mine drops while the cab is behind within the chase radius.")] public Vector2 mineInterval = new Vector2(4, 12);
+
         [Header("Stuck / spawning")]
         public float stuckSpeed = 0.5f;
         public float stuckSeconds = 8f;

@@ -45,6 +45,8 @@ namespace Quarantine
             FlySpeed = cab.tuning.flySpeed;
             if (damage == null && !cab.TryGetComponent(out damage)) damage = cab.gameObject.AddComponent<CabDamage>(); // not in the prefab
             damage.rig = this;
+            if (!TryGetComponent<HazardSystem>(out var hazards)) hazards = gameObject.AddComponent<HazardSystem>(); // step 15, not in the prefab
+            hazards.rig = this;
             var map = controls.FindActionMap("Player", true);
             InputAction A(string n) => map.FindAction(n, true);
             throttle = A("Throttle"); steer = A("Steer"); move = A("Move"); look = A("Look"); upDown = A("UpDown");

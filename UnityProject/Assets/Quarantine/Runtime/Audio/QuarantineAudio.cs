@@ -84,7 +84,7 @@ namespace Quarantine
             foreach (var c in explosions) if (c != null) Destroy(c);
         }
 
-        static AudioClip Clip(GameData g, string file)
+        internal static AudioClip Clip(GameData g, string file)
         {
             if (!g.Has(file)) return null;
             var voc = Voc.Load(g.PathOf(file));
