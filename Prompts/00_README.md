@@ -65,6 +65,9 @@ The runner splits each step into sub-tasks on a board in `STATE.md` and hands in
 | 18 | `18_OPTIONAL_weapons_sandbox.md` | Optional: weapons with guessed stats |
 | 19 | `19_qol_toggles.md` | Quality-of-life toggles from docs/BACKLOG.md |
 | 20 | `20_fidelity_gaps.md` | Roof fill, distance darkening, sky panorama, animated walls, open map questions |
+| 21 | `21_music_jukebox.md` | Original + custom music together, shuffle/order, exclude, play now, queue |
+| 22 | `22_ai_profiles.md` | Car and ped AI profiles: Calm / Original / Smart / Gentle |
+| 23 | `23_clean_hud_and_guidance.md` | Minimal Clean HUD and route guidance (arrow/lines) |
 
 Steps 02–04 matter most. If the world formats are decoded and verified there, the Unity side is fairly mechanical.
 

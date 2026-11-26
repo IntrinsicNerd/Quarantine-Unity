@@ -14,7 +14,7 @@ Written 2026-11-25, after steps 01–10b. Two playable modes are the goal:
 
 Missing: anything that hurts or scores, menus beyond settings, and all game logic.
 
-## Phase A: Free Roam (steps 12–20, prompts written)
+## Phase A: Free Roam (steps 12–23, prompts written)
 | Step | Feature | Size |
 |---|---|---|
 | 12 | Free Roam foundation: `GameMode` setting, title/pause menu, district select and switching | S |
@@ -26,8 +26,17 @@ Missing: anything that hurts or scores, menus beyond settings, and all game logi
 | 18 | Weapons sandbox (optional): hood guns, uzi, missiles, explosions; guessed stats until step 11+ | L |
 | 19 | QoL toggles from `docs/BACKLOG.md` (damage ×, unlimited ammo, rear view, bounce, hover drift) | S each |
 | 20 | Fidelity gaps: roof fill, distance darkening, sky panorama, animated walls, SCITY traffic, open map questions | M |
+| 21 | Music jukebox: original + custom music together, shuffle/in order, exclude tracks, play now, queue | S |
+| 22 | AI profiles for cars and peds, chosen separately: Calm / Original / Smart (original's personality, without the 1994 limits) / Gentle | M–L |
+| 23 | Minimal Clean HUD (all key info without the dash) and optional route guidance (arrow, road lines, or both) | M |
 
-Order: **12 → 13 → 14 → 16** gives a playable free roam fastest. 15, 17, 19 and 20 can follow in any order, and 18 is optional. Each step only adds features behind toggles; Original visuals stay pixel-identical.
+Order: **12 → 13 → 14 → 16** gives a playable free roam fastest. 15, 17, 19 and 20 can follow in any order, and 18 is optional.
+
+**When to do 21–23 (added 2026-11-26 from the user's wishlist):**
+- **21 Music jukebox:** depends on nothing new, only `MusicPlayer` and the settings. It can run alongside 16 (the safest parallel pair, since it touches different files). Do it right after 15.
+- **23 Clean HUD and guidance:** after **16** (radar, map), **17** (fare destinations to guide to) and **19** (the rear-view inset it has to share the screen with). The Campaign's missions reuse its `Guidance.SetTarget` API, so it must land before Phase C.
+- **22 AI profiles:** after **15** (it generalises Calm/Original) and after 23, so the Smart AI can be judged with the minimap. It's the best late Phase A step. If step 11 runs, re-tune its "Original" profile from the decoded rules.
+- Recommended full order: **15 → 16 (+21 in parallel) → 17 → 19 → 23 → 22 → 20**, with 18 optional anywhere after 13. Each step only adds features behind toggles; Original visuals stay pixel-identical.
 
 ## Phase B: Reverse engineering (step 11, optional; the campaign depends on it)
 Step 11 as written covers traffic and pedestrian AI. The campaign also needs:
@@ -35,6 +44,7 @@ Step 11 as written covers traffic and pedestrian AI. The campaign also needs:
 - the 64 map-marker callbacks
 - `TRIGDAT`
 - fare pay and timer rules
+- the traffic/ped AI rules, to re-tune step 22's "Original" profile
 - mission scripting
 - `GAME.ENC`, `JUNK.SET`, `MISSIL*.IMG`
 
@@ -44,6 +54,7 @@ That's the least predictable part of the project. It can run alongside Phase A. 
 - **Fares** with timers and pay, plus the "two more fares on failure" rule (keep it as a toggle; see BACKLOG G4).
 - **Story missions and bosses per level.** Order from the review: Downtown (KCITY) → Parklands (PCITY) → Old Kemo (CITY) → Projects (JCITY) → Wharf (WCITY) → escape ending. The Underground's (SCITY) role is unknown.
 - **Shops:** weapons, repair, armor, nitro, battery/power grid. Shop screens are `WEAPKING.IMG`/`REPAIRMA.IMG` with `BAY*.KPG` animations.
+- **Mission guidance** reuses step 23's route arrow/lines (`Guidance.SetTarget`).
 - **Passwords** (all three final spellings, BACKLOG B3/G8), saves (`GAM`), cutscenes (`INTRO`/`END.FLI`, intro AVIs), title and option menus.
 
 ## Phase D: Release polish

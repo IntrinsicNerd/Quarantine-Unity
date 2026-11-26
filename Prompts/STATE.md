@@ -34,6 +34,9 @@ Wait for subagents hostile (S15-T01) and hazards (S15-T02); integrate (hostile c
 | 18 | 18_OPTIONAL_weapons_sandbox.md | SKIPPED (optional — user must opt in) | |
 | 19 | 19_qol_toggles.md | TODO | |
 | 20 | 20_fidelity_gaps.md | TODO | |
+| 21 | 21_music_jukebox.md | TODO | after 15; parallel with 16 |
+| 22 | 22_ai_profiles.md | TODO | after 23 |
+| 23 | 23_clean_hud_and_guidance.md | TODO | after 16, 17, 19 |
 
 ## Board (current step)
 | ID | Task | Owns | Deps | Owner | Status | Acceptance |
