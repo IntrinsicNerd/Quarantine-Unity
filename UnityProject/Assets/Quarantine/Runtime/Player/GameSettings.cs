@@ -16,6 +16,10 @@ namespace Quarantine
     public enum GameMode { FreeRoam }
     /// <summary>Step 14. Reduced = corpse frame only, no gibs or splat.</summary>
     public enum Gore { Full, Reduced }
+    /// <summary>Step 15 (BACKLOG Q4). Calm = the step 08 AI; Original = a share of drivers chase, ram and drop mines.</summary>
+    public enum Aggression { Calm, Original }
+    /// <summary>Step 15. Auto = Mines + guns in Original aggression, Off in Calm.</summary>
+    public enum Hazards { Auto, Off, Mines, MinesAndGuns }
 
     /// <summary>Step 10b per-effect toggles. Contract shared by the post/retro lane and the lighting/materials lane:
     /// read <see cref="GameSettings.enhanced"/> in a <see cref="GameSettings.Applied"/> handler; never write here from effect code.</summary>
@@ -87,6 +91,11 @@ namespace Quarantine
         public bool pedHits = true;
         public Gore gore = Gore.Full;
         public float corpseSeconds = 60f;      // corpses and splats fade after this; at most 30 at once
+        // Hostile traffic and hazards (step 15)
+        public Aggression aggression = Aggression.Calm;
+        public float hostileShare = 0.3f;       // share of hostile drivers in Original
+        public Hazards hazards = Hazards.Auto;
+        public Hazards EffectiveHazards => hazards != Hazards.Auto ? hazards : aggression == Aggression.Original ? Hazards.MinesAndGuns : Hazards.Off;
         // Audio
         public float masterVolume = 1f, effectsVolume = 0.8f, musicVolume = 0.6f;
         public MusicSource musicSource = MusicSource.CD;

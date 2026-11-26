@@ -4,7 +4,7 @@ Current step: 15
 Updated: 2026-11-26
 
 ## Next action
-Plan step 15 (Prompts/15_hostile_traffic_and_hazards.md). Play-mode batches run WITHOUT -quit; pass -dataPath 'C:\Games\Quarantine\Q' (QUARANTINE_DOS_DIR isn't set in spawned shells).
+Wait for subagents hostile (S15-T01) and hazards (S15-T02); integrate (hostile cars call HazardSystem.DropMine), run both soaks + PSNR, update PROGRESS, commit 'Step 15: hostile traffic and hazards'.
 
 ## Open question
 (none blocking) S10-T06 texture upscaling skipped pending the client: optional in the prompt, needs a Real-ESRGAN download.
@@ -28,7 +28,7 @@ Plan step 15 (Prompts/15_hostile_traffic_and_hazards.md). Play-mode batches run 
 | 12 | 12_free_roam_foundation.md | DONE | |
 | 13 | 13_collisions_and_damage.md | DONE | cockpit baseline updated on purpose; play-mode feel unchecked |
 | 14 | 14_pedestrian_hits.md | DONE | play-mode look/sound unchecked |
-| 15 | 15_hostile_traffic_and_hazards.md | TODO | |
+| 15 | 15_hostile_traffic_and_hazards.md | IN_PROGRESS | |
 | 16 | 16_map_and_radar.md | TODO | |
 | 17 | 17_free_roam_fares.md | TODO | |
 | 18 | 18_OPTIONAL_weapons_sandbox.md | SKIPPED (optional — user must opt in) | |
@@ -38,9 +38,12 @@ Plan step 15 (Prompts/15_hostile_traffic_and_hazards.md). Play-mode batches run 
 ## Board (current step)
 | ID | Task | Owns | Deps | Owner | Status | Acceptance |
 |----|------|------|------|-------|--------|------------|
+| S15-T00 | Settings contract: aggression, hostileShare, hazards (+EffectiveHazards) | GameSettings.cs | - | main | DONE | compiles |
+| S15-T01 | Hostile drivers (chase, ram, cut in, drop mines) + Settings UI rows for aggression/share/hazards | Traffic/TrafficSystem.cs, Traffic/TrafficTuning.cs, Player/PlayerUI.cs, Editor/TrafficTest.cs | T00 | subagent:hostile | IN_PROGRESS | 10-min Original soak per district: no off-road/tunnelling; Calm unchanged |
+| S15-T02 | Mines from MAP markers 1-3 (5-cell scanner) + wall guns (DS:60E8) + tracers; HazardSystem.DropMine API | new Traffic/HazardSystem.cs, Formats (wall-gun table + tests), Editor/HazardTest.cs | T00 | subagent:hazards | IN_PROGRESS | KCITY marker counts 211/65/42; spawn/retire in ±5 cells; guns fire only in range |
 
 ## Lanes / active workers
-none
+subagent:hostile (S15-T01), subagent:hazards (S15-T02)
 
 ## Log
 - 2026-11-23 17:15 main: runner initialized (git init, STATE.md, session-start block in CLAUDE.md)
@@ -91,3 +94,4 @@ none
 - 2026-11-26 main: **Step 13 DONE**. CrashTest PASS (monotonic loss, wreck+respawn, nothing in walls), traffic soak PASS, street PSNR inf; dash readouts from planar CABFONT.SPR match reference shots; cockpit baseline updated on purpose
 - 2026-11-26 main: cab durability setting (G1) + audio null fix committed and pushed with step 13
 - 2026-11-26 main: **Step 14 DONE** (subagent:peds). PedHitTest PASS (frames per speed, floor 0.00 m, cap 30, 5-min no leaks), crash/ped/traffic soaks PASS, PSNR inf
+- 2026-11-26 main: ped-hit playtest tweak pushed. Step 15 planned (T00 done; hostile + hazards dispatched)
