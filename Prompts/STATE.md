@@ -1,10 +1,10 @@
 # Quarantine Port — Run State
 STATUS: RUNNING            <!-- RUNNING | NEEDS_USER | DONE -->
-Current step: 14
+Current step: 15
 Updated: 2026-11-26
 
 ## Next action
-Plan step 14 (Prompts/14_pedestrian_hits.md). Play-mode batches run WITHOUT -quit.
+Plan step 15 (Prompts/15_hostile_traffic_and_hazards.md). Play-mode batches run WITHOUT -quit; pass -dataPath 'C:\Games\Quarantine\Q' (QUARANTINE_DOS_DIR isn't set in spawned shells).
 
 ## Open question
 (none blocking) S10-T06 texture upscaling skipped pending the client: optional in the prompt, needs a Real-ESRGAN download.
@@ -27,7 +27,7 @@ Plan step 14 (Prompts/14_pedestrian_hits.md). Play-mode batches run WITHOUT -qui
 | 11 | 11_OPTIONAL_reverse_engineer_ai.md | SKIPPED (optional — user must opt in) | |
 | 12 | 12_free_roam_foundation.md | DONE | |
 | 13 | 13_collisions_and_damage.md | DONE | cockpit baseline updated on purpose; play-mode feel unchecked |
-| 14 | 14_pedestrian_hits.md | TODO | |
+| 14 | 14_pedestrian_hits.md | DONE | play-mode look/sound unchecked |
 | 15 | 15_hostile_traffic_and_hazards.md | TODO | |
 | 16 | 16_map_and_radar.md | TODO | |
 | 17 | 17_free_roam_fares.md | TODO | |
@@ -89,3 +89,5 @@ none
 - 2026-11-26 main: **Step 12 DONE**. Title/pause/district select/switching; switch test 6x2 both paths no leaks (re-run by main), Original PSNR inf; fixed unreadable menu labels (TSS)
 - 2026-11-26 main: step 12 pushed. Step 13 planned (T00 done, T01 crash + T02 dash dispatched)
 - 2026-11-26 main: **Step 13 DONE**. CrashTest PASS (monotonic loss, wreck+respawn, nothing in walls), traffic soak PASS, street PSNR inf; dash readouts from planar CABFONT.SPR match reference shots; cockpit baseline updated on purpose
+- 2026-11-26 main: cab durability setting (G1) + audio null fix committed and pushed with step 13
+- 2026-11-26 main: **Step 14 DONE** (subagent:peds). PedHitTest PASS (frames per speed, floor 0.00 m, cap 30, 5-min no leaks), crash/ped/traffic soaks PASS, PSNR inf

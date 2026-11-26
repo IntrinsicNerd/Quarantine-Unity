@@ -116,7 +116,7 @@ namespace Quarantine.Editor
             }
             ok = worstFloor < 1f && worstWall < 1f && overlapTotal == 0 && p.FleeEvents > 0 && p.LivePeds > 0;
             log.AppendLine($"  {stem}: off-floor samples {offTotal} (longest {worstFloor:0.00} s), in-wall samples {wallTotal} (longest {worstWall:0.00} s), " +
-                           $"car-ped overlaps {overlapTotal}, flee events {p.FleeEvents}, car stuck respawns {t.StuckRespawns} (ped-caused {t.StuckBy[4]}), {sw.Elapsed.TotalSeconds:0} s wall → {(ok ? "PASS" : "FAIL")}");
+                           $"car-ped overlaps {overlapTotal}, flee events {p.FleeEvents}, run down {p.Killed} (shoved {p.Shoved}), car stuck respawns {t.StuckRespawns} (ped-caused {t.StuckBy[4]}), {sw.Elapsed.TotalSeconds:0} s wall → {(ok ? "PASS" : "FAIL")}");
             return ok;
         }
 

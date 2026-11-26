@@ -8,7 +8,7 @@ namespace Quarantine
     /// <summary>
     /// Sound effects from the original VOCs (read from the player's data folder at runtime, never shipped):
     /// the cab's ENG7.VOC loop pitched like SKIPIT does, quiet 3D engine loops on the nearest AI cars, IMPACT.VOC on impacts and EXPLO1/2.VOC on wrecks (CabDamage),
-    /// HORN.VOC from cars the player is blocking, and AARGH*.VOC when pedestrians flee the cab. On the Player prefab.
+    /// HORN.VOC from cars the player is blocking, and AARGH*.VOC when pedestrians flee the cab or are run down (at the body). On the Player prefab.
     /// </summary>
     public sealed class QuarantineAudio : MonoBehaviour
     {
@@ -32,7 +32,7 @@ namespace Quarantine
         AudioSource cabEngine, oneShot2D;
         readonly List<AudioSource> voices = new List<AudioSource>();
         readonly List<TrafficSystem.Car> nearest = new List<TrafficSystem.Car>();
-        int lastFlees;
+        int lastFlees, lastKills;
         AudioClip[] explosions = new AudioClip[2];
         float hornCooldown, impactCooldown;
         public string Status { get; private set; } = "off";
@@ -119,6 +119,12 @@ namespace Quarantine
                 lastFlees = traffic.peds.FleeEvents;
                 if (screams.Count > 0 && UnityEngine.Random.value < 0.5f)
                     AudioSource.PlayClipAtPoint(screams[UnityEngine.Random.Range(0, screams.Count)], rig.cab.transform.position, 0.6f * sfx);
+            }
+
+            if (traffic != null && traffic.peds != null && traffic.peds.Killed != lastKills)
+            {
+                lastKills = traffic.peds.Killed; // step 14: always a scream, positional at the body
+                if (screams.Count > 0) AudioSource.PlayClipAtPoint(screams[UnityEngine.Random.Range(0, screams.Count)], traffic.peds.LastKillPos + Vector3.up, 0.9f * sfx);
             }
 
             UpdateCarVoices(listener, sfx);

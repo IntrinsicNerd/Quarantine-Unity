@@ -14,6 +14,8 @@ namespace Quarantine
     public enum TimeOfDay { Day, Dusk, Night }
     /// <summary>Step 12. Free Roam: every district open, no missions. A later Campaign adds its own rules; gameplay features read this.</summary>
     public enum GameMode { FreeRoam }
+    /// <summary>Step 14. Reduced = corpse frame only, no gibs or splat.</summary>
+    public enum Gore { Full, Reduced }
 
     /// <summary>Step 10b per-effect toggles. Contract shared by the post/retro lane and the lighting/materials lane:
     /// read <see cref="GameSettings.enhanced"/> in a <see cref="GameSettings.Applied"/> handler; never write here from effect code.</summary>
@@ -81,6 +83,10 @@ namespace Quarantine
         // Free Roam gameplay (step 13)
         public float damageMultiplier = 1f;     // 0 = invulnerable; Settings "Cab durability" offers 2 / 1 / 0.5 / 0.25 / 0.1 / 0
         public bool screenShake = true, flashes = true;
+        // Pedestrian hits (step 14). Off = the cab passes through peds, as before.
+        public bool pedHits = true;
+        public Gore gore = Gore.Full;
+        public float corpseSeconds = 60f;      // corpses and splats fade after this; at most 30 at once
         // Audio
         public float masterVolume = 1f, effectsVolume = 0.8f, musicVolume = 0.6f;
         public MusicSource musicSource = MusicSource.CD;

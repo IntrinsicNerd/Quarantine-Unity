@@ -12,10 +12,10 @@ namespace Quarantine
     /// ped AI is not recovered. Peds wander node to node at walk speed (walk frames advance with distance walked), sometimes
     /// stand for a few seconds, take crosswalks only when no car is near, and scatter from the cab when it comes close and
     /// fast (they run along the graph, so never into walls). A few stand at the kerb waving (the hail frames). No combat,
-    /// "psychos", jaywalking or roof jumpers: gameplay is out of scope. Ticked by TrafficSystem before the cars, which brake
+    /// "psychos", jaywalking or roof jumpers. The cab can hit them (step 14, PedHits.cs). Ticked by TrafficSystem before the cars, which brake
     /// for peds via <see cref="GapAhead"/>. Pooled; Tick allocates nothing.
     /// </summary>
-    public sealed class PedestrianSystem : MonoBehaviour
+    public sealed partial class PedestrianSystem : MonoBehaviour
     {
         public TrafficTuning tuning;
         public PlayerRig rig;
@@ -32,7 +32,7 @@ namespace Quarantine
         public WalkProbe Probe { get; private set; }
         public SidewalkGraph Graph { get; private set; }
 
-        public enum State { Walk, Idle, Hail, Wait }
+        public enum State { Walk, Idle, Hail, Wait, Stumble }
 
         public sealed class Ped
         {
@@ -72,12 +72,14 @@ namespace Quarantine
         {
             if (banks != null) foreach (var b in banks) if (b != null) Destroy(b.Texture);
             if (material != null) Destroy(material);
+            DestroyGore();
         }
 
         public void Init(GameData g, DistrictInfo d, TrafficMap map, DistrictMesh mesh, int seed = 99)
         {
             rng = new Random(seed);
             foreach (var p in peds) Release(p);
+            ClearCorpses(); haveCab = false;
             Probe = new WalkProbe((x, y) => mesh.BuildCell(x, y), map.Width, map.Height);
             Graph = SidewalkGraph.Build(map, Probe);
             var gr = Graph;
@@ -123,6 +125,7 @@ namespace Quarantine
                 banks = new SpriteBank[PedSprites.Series.Length];
                 for (int i = 0; i < banks.Length; i++) banks[i] = PedSprites.Build(g, PedSprites.Series[i], pal, mpp);
                 material = new Material(tuning.vehicleShader != null ? tuning.vehicleShader : Shader.Find("Quarantine/Vehicle")) { name = "Pedestrians", hideFlags = HideFlags.DontSave };
+                BuildGore(g, pal, mpp);
             }
             Status = $"{d.Stem}: {n} walk nodes, {m} edges ({Count(edgeCross)} crosswalks), {spawnable.Length} spawnable; dropped {gr.DroppedNodes} nodes / {gr.DroppedEdges} edges";
         }
@@ -219,6 +222,7 @@ namespace Quarantine
             if (s != null && !s.pedestrians)
             {
                 for (int i = 0; i < peds.Count; i++) Release(peds[i]);
+                ClearCorpses();
                 TargetPeds = 0; Fleeing = Hailing = Waiting = 0;
                 return;
             }
@@ -239,12 +243,17 @@ namespace Quarantine
             for (int k = 0; k < 4 && LivePeds < TargetPeds; k++) TrySpawn(true);
 
             // The cab is a threat when close and fast (velocity from its motion, so a scripted or teleported cab counts too).
-            bool threat = false; Vector3 cabPos = Vector3.zero;
+            bool threat = false, hits = false; Vector3 cabPos = Vector3.zero, prevCab = Vector3.zero; float v = 0, hitV = 0;
             if (rig != null && rig.cab != null)
             {
                 cabPos = rig.cab.position;
-                float v = haveCab ? Vector3.Distance(new Vector3(cabPos.x, 0, cabPos.z), new Vector3(lastCab.x, 0, lastCab.z)) / dt : 0;
-                threat = v > tuning.fleeCabSpeed;
+                prevCab = haveCab ? lastCab : cabPos;
+                v = haveCab ? Vector3.Distance(new Vector3(cabPos.x, 0, cabPos.z), new Vector3(lastCab.x, 0, lastCab.z)) / dt : 0;
+                threat = v > tuning.fleeCabSpeed && v < MaxHitSpeed; // a teleport is not a threat
+                hits = (s == null || s.pedHits) && v < MaxHitSpeed; // faster = a teleport (respawn, district switch), not a drive
+                // The cab's own speed when it has one: in play mode it ticks on its own clock, so the motion per ped tick
+                // jitters (0, then twice). Scripted (teleported) cabs have none, so their motion counts.
+                hitV = Mathf.Abs(rig.cab.speed) > 0.01f ? Mathf.Abs(rig.cab.speed) : v;
                 lastCab = cabPos; haveCab = true;
             }
 
@@ -259,6 +268,7 @@ namespace Quarantine
                     var d = p.pos - cabPos;
                     if (Mathf.Abs(d.y) < 6 && d.x * d.x + d.z * d.z < tuning.fleeRadius * tuning.fleeRadius) StartFlee(p, cabPos);
                 }
+                if (hits && TryHit(p, prevCab, cabPos, hitV)) continue; // killed: released, now a corpse
                 if (p.fleeing && clock > p.fleeUntil) p.fleeing = false;
                 Step(p, dt, cabPos);
                 if (p.fleeing) Fleeing++;
@@ -267,6 +277,7 @@ namespace Quarantine
                 AddToGrid(i);
                 Animate(p);
             }
+            TickCorpses();
         }
 
         void StartFlee(Ped p, Vector3 cab)
@@ -286,6 +297,7 @@ namespace Quarantine
             {
                 case State.Idle:
                 case State.Hail:
+                case State.Stumble:
                     p.timer -= dt;
                     if (p.timer <= 0) p.state = State.Walk;
                     return;
@@ -373,6 +385,7 @@ namespace Quarantine
         void Animate(Ped p)
         {
             if (p.state == State.Hail) { p.bb.fixedFrame = PedSprites.Wave(p.walker, (int)(clock * 2.5f)); return; }
+            if (p.state == State.Stumble) { p.bb.fixedFrame = PedSprites.Cower; return; }
             p.bb.fixedFrame = -1;
             int phase = p.state == State.Walk ? (int)p.anim & 1 : 0;
             p.bb.frameOffset = PedSprites.WalkBase(p.walker) + phase * 8;
@@ -439,6 +452,7 @@ namespace Quarantine
         public void FaceAll(Vector3 cameraPos)
         {
             for (int i = 0; i < peds.Count; i++) if (peds[i].active) peds[i].bb.Face(cameraPos);
+            FaceCorpses(cameraPos);
         }
     }
 }

@@ -21,11 +21,23 @@ namespace Quarantine
             50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, // 16-31 walker B (teal shirt): PEDx2 16-30 + PEDx3 0
             68, 69,                                                       // 32-33 A waving, front (PEDx3 3-4)
             66, 67,                                                       // 34-35 B waving, front (PEDx3 1-2)
+            18, 19, 20, 21,                                               // 36-39 A shot/blown down to a corpse, front (step 14)
+            24,                                                           // 40    A cowering, front (step 14)
+            77, 78, 79, 80, 81, 82,                                       // 41-46 gib burst and debris (PEDx3 12-17, step 14)
         };
 
         public const int Walkers = 2;
         public static int WalkBase(int walker) => walker * 16;
         public static int Wave(int walker, int phase) => (walker == 0 ? 32 : 34) + (phase & 1);
+        // Step 14. The action frames exist for walker A only, so walker B borrows them (our design).
+        public const int Death = 36, DeathFrames = 4, Corpse = 39, Cower = 40, Gib = 41, GibFrames = 6;
+
+        /// <summary>PEDH4: the 10-frame body explosion (blood and bones), front-only. Only the H series has a file 4.</summary>
+        public static SpriteBank BuildExplosion(GameData g, Palette palette, float metresPerPixel)
+        {
+            if (!g.Has("PEDH4.SPR")) return null;
+            return VehicleSprites.Build("PEDH4", g.GetSprite("PEDH4.SPR").Frames, new[] { 1 }, palette, metresPerPixel);
+        }
 
         /// <summary>View 0..7 for <paramref name="relDeg"/> = clockwise angle (from above) from the ped's facing to the camera.</summary>
         public static int View(float relDeg) => (int)Mathf.Round(Mathf.Repeat(relDeg, 360f) / 45f) & 7;

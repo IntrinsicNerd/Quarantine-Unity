@@ -160,6 +160,14 @@ namespace Quarantine
             panel.Add(dmg);
             panel.Add(Toggle("Screen shake on impacts", s.screenShake, v => { s.screenShake = v; Changed(); }));
             panel.Add(Toggle("Dash flashes (low integrity)", s.flashes, v => { s.flashes = v; Changed(); }));
+            panel.Add(Toggle("Pedestrian hits", s.pedHits, v => { s.pedHits = v; Changed(); }));
+            panel.Add(Enum("Gore", s.gore, v => { s.gore = v; Changed(); }));
+            var fadeNames = new System.Collections.Generic.List<string> { "15 s", "30 s", "60 s", "120 s" };
+            float[] fadeValues = { 15, 30, 60, 120 };
+            int fadeIndex = System.Array.IndexOf(fadeValues, s.corpseSeconds);
+            var fade = new DropdownField("Corpses fade after", fadeNames, fadeIndex >= 0 ? fadeIndex : 2);
+            fade.RegisterValueChangedCallback(ev => { s.corpseSeconds = fadeValues[fadeNames.IndexOf(ev.newValue)]; Changed(); });
+            panel.Add(fade);
 
             Section("World");
             panel.Add(Toggle("Traffic", s.traffic, v => { s.traffic = v; Changed(); }));
@@ -273,6 +281,7 @@ namespace Quarantine
             {
                 var ped = traffic.peds;
                 sb.Append($"\npeds {(rig.Settings.pedestrians ? "on" : "off")}: {ped.LivePeds}/{ped.TargetPeds}, fleeing {ped.Fleeing} (events {ped.FleeEvents}), hailing {ped.Hailing}, waiting to cross {ped.Waiting}   {ped.Status}");
+                sb.Append($"\npeds hit {(rig.Settings.pedHits ? "on" : "off")}: killed {ped.Killed}, shoved {ped.Shoved}, corpses {ped.Corpses}/{PedestrianSystem.CorpseCap}");
             }
             var sfx = rig.GetComponent<QuarantineAudio>();
             var music = rig.GetComponent<MusicPlayer>();
