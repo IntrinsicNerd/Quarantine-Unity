@@ -10,12 +10,14 @@ Run `tools\fetch_tools.ps1` once per machine. It installs everything below throu
 | DOSBox Staging | running the original game | `winget install DOSBoxStaging.DOSBoxStaging` | `%LOCALAPPDATA%\Programs\DOSBox Staging\dosbox.exe` |
 
 ## Unity
-- Editor **6000.0.45f1** (Unity 6 LTS) via Unity Hub. You sign in to the Hub once for the licence; batch mode then works.
-- Open `UnityProject/` in the Hub. The project uses URP 17.0.4.
+- Editor **6000.6.10f1** via Unity Hub (moved up from 6000.0.45f1 on 2026-11-25, when the Hub stopped listing it). You sign in to the Hub once for the licence; batch mode then works.
+- If the Hub's editor install fails with "needs admin" even after you enter the password: Hub → Settings → Installs → Installs location → a folder you own, and untick the Visual Studio module. On this machine the editor is `C:\Unity\6000.6.10f1\Editor\Unity.exe` (`tools\build.ps1` looks there and in the Hub's default folder).
+- Open `UnityProject/` in the Hub. The project uses URP 17.6.0 and Input System 1.20.1.
 - `Quarantine.Formats.dll` gets into `UnityProject/Assets/Quarantine/Plugins/` automatically after every `dotnet build` of Formats, or by running `tools\sync_formats_to_unity.ps1` (Release). The DLL is gitignored; its `.meta` is tracked.
 - Data path inside Unity: **Quarantine ▸ Settings…** (stored in EditorPrefs and never committed; defaults to `QUARANTINE_DOS_DIR`). **Validate data** runs the same checks as `Quarantine.Cli validate`.
 - Smoke test: **Quarantine ▸ Debug ▸ Load Palette + One Sprite**.
-- Play: open `District_KCITY` and press Play.
+- Play like a build: **Quarantine ▸ Build ▸ Play Boot Scene** (data-folder screen, runtime district build). Build: `tools\build.ps1` (close the editor first). Player benchmark: `Builds\Win64\Quarantine.exe -benchmark 30 -district KCITY -benchOut bench.txt`.
+- Play an editor-imported scene: open `District_KCITY` and press Play.
   - Driving: arrows/WASD, Z to hop.
   - Toggles: F1 fly mode, F2 cab ↔ fly, H HUD, F3 debug HUD, Esc settings.
   - Tune the cab live in `Assets/Quarantine/Settings/HovercabTuning.asset`.

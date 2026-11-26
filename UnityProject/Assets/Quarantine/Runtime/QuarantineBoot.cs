@@ -63,7 +63,9 @@ namespace Quarantine
         IEnumerator Load(GameData g)
         {
             phase = Phase.Loading;
-            string stem = PlayerPrefs.GetString(DistrictPrefKey, Textures.Districts[DistrictLayout.NewGameSpawn.District].Stem);
+            var args = Environment.GetCommandLineArgs();
+            int di = Array.IndexOf(args, "-district"); // command line wins (benchmarks); doesn't touch the saved choice
+            string stem = di >= 0 && di + 1 < args.Length ? args[di + 1].ToUpperInvariant() : PlayerPrefs.GetString(DistrictPrefKey,Textures.Districts[DistrictLayout.NewGameSpawn.District].Stem);
             var d = Array.Find(g.GetDistricts(),x => x.Stem == stem) ?? Textures.Districts[DistrictLayout.NewGameSpawn.District];
             Stem = d.Stem;
             result = new DistrictBuilder.Result();
@@ -80,6 +82,11 @@ namespace Quarantine
             player.GetComponentInChildren<Camera>().farClipPlane = DistrictBuilder.FarClip(g);
             new GameObject("Render Settings", typeof(QuarantineRenderSettings));
             if (loadingCamera != null) loadingCamera.gameObject.SetActive(false);
+            if (BenchmarkRunner.Requested(out float secs, out string benchOut))
+            {
+                var b = player.AddComponent<BenchmarkRunner>();
+                b.rig = player.GetComponent<PlayerRig>(); b.seconds = secs; b.outPath = benchOut;
+            }
             phase = Phase.Playing;
         }
 

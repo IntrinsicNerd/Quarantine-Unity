@@ -1,13 +1,13 @@
 # Quarantine Port — Run State
-STATUS: NEEDS_USER           <!-- RUNNING | NEEDS_USER | DONE -->
-Current step: 10
+STATUS: RUNNING            <!-- RUNNING | NEEDS_USER | DONE -->
+Current step: 10b
 Updated: 2026-11-25
 
 ## Next action
-Waiting on user: install Unity Hub + 6000.0.45f1 and sign in (winget Hub install failed silently). Then: open UnityProject once (compile), run Quarantine > Import > All Districts and compare reports, Quarantine > Build > Create Boot Scene, Play Boot Scene. Then rebuild Player prefab (Quarantine > Debug > Rebuild Player Prefab, adds audio), fix compile errors in T01-T04 code, verify, S10-T05 perf, tools/build.ps1. CD image: C:/Games/Quarantine_work/cdimage.
+Plan step 10b (Prompts/10b_enhanced_visuals.md): read it, break into sub-tasks on the board. Unity editor: C:/Unity/6000.6.10f1/Editor/Unity.exe. Open (non-blocking): client decision on S10-T06 texture upscaling (skipped).
 
 ## Open question
-Unity isn't installed on this machine (winget Unity Hub install failed silently). User: install Unity Hub + editor 6000.0.45f1, sign in, then say continue. Also undecided: S10-T06 texture upscaling is optional in the prompt; recommend skipping it unless the client wants it.
+(none blocking) S10-T06 texture upscaling skipped pending the client: optional in the prompt, needs a Real-ESRGAN download.
 ## User input
 
 ## Steps
@@ -22,20 +22,13 @@ Unity isn't installed on this machine (winget Unity Hub install failed silently)
 | 07 | 07_camera_and_hovercab.md | DONE | |
 | 08 | 08_traffic.md | DONE | include docs/BACKLOG.md Q4 aggression, Q5 density, Q7 blimps |
 | 09 | 09_pedestrians.md | DONE | include docs/BACKLOG.md Q6 ped types |
-| 10 | 10_polish_and_build.md | IN_PROGRESS | BACKLOG Q8 own music; CD has 11 Red Book music tracks (cue/bin in QUARANTINE_CD_DIR) |
+| 10 | 10_polish_and_build.md | DONE | Unity 6000.6.10f1; T06 upscaling skipped pending client; user to listen to audio + click folder screen |
 | 10b | 10b_enhanced_visuals.md | TODO | |
 | 11 | 11_OPTIONAL_reverse_engineer_ai.md | SKIPPED (optional — user must opt in) | |
 
 ## Board (current step)
 | ID | Task | Owns | Deps | Owner | Status | Acceptance |
 |----|------|------|------|-------|--------|------------|
-| S10-T01 | Move importer build code to Runtime `DistrictBuilder` (in-memory); Editor importer = thin wrapper that saves assets | Runtime/World/DistrictBuilder.cs, Editor/DistrictImporter.cs | - | main | CODE (not compiled: Unity not installed) | editor import report unchanged (faces/tris/chunks per district) |
-| S10-T02 | Boot scene: data folder picker + validation, runtime district build, player spawn, district switch | Scenes/Boot.unity, Runtime/Boot/* | T01 | main | CODE (not compiled) | play Boot with empty _Imported -> KCITY drivable with traffic + peds |
-| S10-T03 | Build guard (no _Imported deps), tools/build.ps1, Windows x64 build | Editor/BuildGuard.cs, tools/build.ps1 | T02 | main | CODE (not compiled) | build passes; output has no IMAGEX/game data signatures |
-| S10-T04 | Audio: cab ENG7 loop pitched by speed, AI 3D engines (voice cap), ambient VOCs; CD music streamed from cue/bin (CueSheet in Formats) + own-music folder | Formats/CueSheet.cs, Runtime/Audio/* | T02 | main | CODE (not compiled) | cue test vs real cue; user hears engine/music |
-| S10-T05 | Performance pass at 4K, max traffic/peds; numbers in PROGRESS | as needed | T02 | main | TODO | stable fps recorded |
-| S10-T06 | Optional texture upscaling: tools/upscale_textures.ps1 (Real-ESRGAN ncnn) + Original/Upscaled toggle | tools/, DistrictBuilder | T01 | main | TODO | upscaled set loads; tiling artifacts noted |
-| S10-T07 | README.md, PROGRESS.md, step acceptance | README.md, docs | all | main | TODO | fresh build on clean folder asks for data, imports, plays |
 
 ## Lanes / active workers
 none
@@ -75,3 +68,4 @@ none
 - 2026-11-25 main: new machine set up (setx env vars, fetch_tools, reference/ re-cloned; 601 tests pass). Unity Hub winget install failed silently: user installing. Checkpoint: CueSheet (2 tests pass vs real cue, 11 tracks), DistrictBuilder (Runtime) + thin importer, QuarantineBoot (folder picker + runtime build), BuildTool (guard + batch build), tools/build.ps1 (signature scan verified on real IMG/VOC). NOT compiled yet
 - 2026-11-25 main: S10-T04 audio code: QuarantineAudio (ENG7 pitch per SKIPIT 0x4ACA6, 8 v-units per m/s; 6 nearest-car 3D voices; IMPACT/HORN/AARGH), MusicPlayer (CD streamed from cue/bin starting track 02; own folder; C = next), settings + menu. Not compiled
 - 2026-11-25 main: README.md written, engine-pitch port noted in THIRD_PARTY_NOTICES. NEEDS_USER: Unity install
+- 2026-11-25 main: **Step 10 DONE**. Unity moved to 6000.6.10f1 (0.45 no longer in Hub; Hub install location C:/Unity). Runtime DistrictBuilder (1.7-2 s KCITY, so no disk cache) + Boot folder screen + build guard + tools/build.ps1 (101 MB, no data headers). Audio (ENG7 pitch per SKIPIT, car voices, horns/impacts/screams) + CD music streamed from cue/bin + own folder. Benchmark on Ryzen 5700U iGPU at 4K internal, 500 cars/1000 peds: 51-73 fps avg, 99th pct ~25-33 ms (CPU-side). 603 tests; all Unity batches pass. T06 upscaling skipped pending client

@@ -60,6 +60,8 @@ namespace Quarantine.Editor
         static BuildReport Build(string exe)
         {
             if (!File.Exists(BootScene)) CreateBootScene();
+            PlayerSettings.productName = "Quarantine"; // window title and PlayerPrefs key
+            PlayerSettings.companyName = "Quarantine Port";
             var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
             {
                 scenes = new[] { BootScene },

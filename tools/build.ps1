@@ -24,7 +24,8 @@ if ($p.ExitCode -ne 0) { Select-String -Path $log -Pattern 'error|Quarantine' | 
 
 # No game data: no original file types, and no known original-data signatures in any byte of the output.
 $ext = '.map', '.blk', '.bsp', '.spr', '.img', '.voc', '.fli', '.enc', '.dat', '.kpg', '.zzz', '.gam', '.set'
-$bad = Get-ChildItem $out -Recurse -File | Where-Object { $ext -contains $_.Extension.ToLower() }
+# MonoBleedingEdge\etc\mono\*\settings.map are Mono runtime config; the signature scan below still reads them.
+$bad = Get-ChildItem $out -Recurse -File | Where-Object { $ext -contains $_.Extension.ToLower() -and $_.FullName -notlike "*\MonoBleedingEdge\*" }
 if ($bad) { throw "Build contains original game file types: $($bad.FullName -join ', ')" }
 # Data headers, not just magic words (Quarantine.Formats.dll contains "IMAGEX" as a literal):
 # IMG = "IMAGEX" + width 320 + height 200 (LE words); VOC = magic + 0x1A + header size 0x001A.
