@@ -25,6 +25,7 @@
   - opportunist / ram-and-mine / rival-cab / tail-and-shoot attitudes;
   - car-car and car-cab contact.
 - **Fares:** per-district rate and time factor from GAME.ENC, price = rate × distance ±3 %, time limit, −10 per second when late, destinations = fare-marker cells 8–49 cells away, payout and special-job results.
+- **Shops:** BSTOCK.ENC = per-district stock flags for the weapons and repair shops; GAME.ENC price tables and price formulas; item names from the EXE's shop texts.
 - **Corrections:** BODA sprites are the passenger portrait, not traffic. TRAFFIC.md's marker callback addresses are +0x10000.
 - Started step 22 on the same branch: Car AI / Pedestrian AI settings with Calm and **Original** built from the decode (`Formats/OriginalAi.cs`, `Runtime/Traffic/AiProfiles.cs`); step 15's aggression setting migrates to Car AI.
 

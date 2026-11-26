@@ -44,7 +44,8 @@ Started 2026-11-26 on branch `ClC/step11-decomp-b79025` (Ghidra MCP working). St
 - **Done:** the map-marker callbacks (31 distinct; 4 handlers still Unknown).
 - **Done:** `TRIGDAT` = per-block spawn class.
 - **Done:** enemy-vehicle weapons and damage (`ENEMY.ENC`).
-- To do: the cab's own weapons and damage formulas (`BSTOCK.ENC`).
+- **Done:** shop stock and prices (`BSTOCK.ENC`, GAME.ENC tables; DECOMP_LOG "shops").
+- To do: the cab's own weapon behaviour and damage (the player-weapon code).
 - **Done:** fare pay and timer rules (GAME.ENC rate and time factor per district, destinations, the late penalty; DECOMP_LOG "fares"). Step 17 can use them.
 - To do: mission scripting.
 - To do: `GAME.ENC`, `JUNK.SET`, `MISSIL*.IMG`.

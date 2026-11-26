@@ -332,6 +332,53 @@ Builds on Seabrook's notes on pickup and fare selection (SB README:173-182). Add
 - The shop tables in GAME.ENC.
 - The job-kind meanings 0–12.
 
+## 2026-11-26: shops (BSTOCK.ENC, GAME.ENC stock tables)
+**BSTOCK.ENC** (500 bytes = 250 plain words, all 0/1; Verified). `load_bstock_enc` (`0x12BB4`) reads 50 words per district (`district × 50`):
+- words 0–29 → `DS:3C40`: the **weapons shop** stock, 6 rows × 5 columns;
+- words 30–49 → `DS:3C7C`: the **repair shop** stock, 4 rows × 5.
+
+1 means the item is for sale in that district. The shop cursor (`shop_next_item_in_stock` / `shop_prev_item_in_stock`, `0x12768`/`0x127D8`) skips columns whose flag is 0. Column 4 is always 0.
+
+**Prices** (`shop_draw_price` `0x1166C`; GAME.ENC words 5–124 → `DS:25B0`, 30 × 4 words, and words 125–172 → `DS:1558`, 12 × 4; Verified formulas):
+- **Weapons shop** (shop type `DS:3C34` = 3), item = row × 5 + column:
+  - buying the item costs word 0;
+  - ammo for rows 0–4 costs quantity × word 3;
+  - for row 5 the cost is ceil(quantity / word 2).
+- **Repair shop** (type 1), entry = row × 3 + column:
+  - row 0 (repairs) costs quantity × entry 0's word 3 (**5 per unit**);
+  - other rows cost word 0, or quantity × word 3 in the quantity mode.
+
+**Items.** Names come from the shop text tables `weapon_shop_item_text` (`DS:3CB8`) and `repair_shop_item_text` (`DS:3D94`).
+- The weapons-shop alignment is **Likely**: it fits all zero-price slots except two. Slots 17 and 18 have a price but "EMPTY" text, and the HMG 50 slot has text but no price.
+- Words 1 and 2 per item are **Unknown**, except word 2 as the divisor in row 5. Word 1 is plausibly the starting load: BALLISTIC MISSILE has 10 and its text says "MAX. LOAD 10".
+
+| Weapons shop | Col 0 | Col 1 | Col 2 | Col 3 |
+|---|---|---|---|---|
+| Row 0 hood weapons | Gel lobber 549 (3, 300, ammo 1) | Flamethrower 249 (10, 35, 3) | Mortar 849 (6, 300, 2) | Photon spinner 1199 (0, 5, 100) |
+| Row 1 missiles | Ballistic 399 (10, 50, 4) | Targeted 949 (1, 400, 1) | Remote bomber 2599 (0, 5, 500) | Multi-target 999 (8, 50, 10) |
+| Row 2 mines | Hover mine 349 (20, 10, 18) | Matter disruptor 529 (30, 15, 20) | Spike mine 439 (50, 10, 30) | Roller mine 989 (30, 10, 70) |
+| Row 3 close range | Power saw 399 (10, 10, 5) | Bumper bombs 1899 (0, 10, 50) | ? 199 (10, 30, 4) | ? 699 (20, 25, 20) |
+| Row 4 front guns | Headlight MG 22 cal 899 (1, 150, 5) | MG 33 cal 899 (0, 3, 200) | MG 50 cal (no price) | – |
+| Row 5 shells | 20 mm 199 (1, 250, 10) | 10 gauge 899 (2, 300, 5) | 60 mm 1099 (3, 350, 5) | Shocker ammo (no price) |
+
+| Repair shop | Col 0 | Col 1 | Col 2 |
+|---|---|---|---|
+| Row 0 | Repairs, 5 per unit | – | – |
+| Row 1 batteries (Likely, from the text) | 249 (30) | 799 (60) | 2099 (90) |
+| Row 2 armour | Steel 349 (100) | Titanium 899 (200) | Plastisteel 1099 (400) |
+| Row 3 | Nitro, 100 each (3) | – | – |
+
+The bracketed numbers in the repair table are word 2 (Likely: battery capacity and armour points).
+
+**What each district sells** (BSTOCK; the first item of every row is always stocked):
+- **CITY:** gel lobber, flamethrower, mortar; ballistic, targeted, multi-target missiles; hover mine, matter disruptor, roller mine; saw, slot 17; MG 22; all three shells. Repair shop: repairs, all three batteries, steel + titanium armour, nitro.
+- **KCITY:** gel lobber, ballistic missile, hover mine, saw, slot 17, MG 22, 20 mm and 10 gauge. Repair shop: repairs, the first battery, steel armour, nitro.
+- **PCITY:** gel lobber, flamethrower; ballistic, multi-target; hover mine, disruptor; saw, slot 17; MG 22; 20 mm, 10 gauge. Repair shop: as CITY.
+- **JCITY:** everything except bumper bombs, MG 50 and the Shocker. Repair shop: all items.
+- **WCITY:** everything JCITY has, plus bumper bombs. Repair shop: all items.
+
+**Not here:** the cab weapons' damage, range and fire rate. Those are in the player-weapon code, which isn't decoded yet. The descriptions give flavour ranges, e.g. ballistic missile 1.7 km, mortar 28 m, gel lobber 40 m.
+
 ## How to close the unknowns
 | Unknown | Method | Who | Cost |
 |---|---|---|---|
