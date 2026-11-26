@@ -4,7 +4,7 @@ Current step: 12
 Updated: 2026-11-25
 
 ## Next action
-Plan step 12 (Prompts/12_free_roam_foundation.md): read it plus docs/ROADMAP.md conventions, break into sub-tasks on the board. Phase A (steps 12-20) adds Free Roam gameplay per docs/ROADMAP.md.
+subagent:freeroam is doing S12-T01 (all of step 12). When it reports: close-editor check, run its switching batch + Original PSNR myself, LOOK at the title/pause/district-select renders, git status (restore Unity settings noise), docs + commit "Step 12: free roam foundation (menus, district switching)".
 
 ## Open question
 (none blocking) S10-T06 texture upscaling skipped pending the client: optional in the prompt, needs a Real-ESRGAN download.
@@ -25,7 +25,7 @@ Plan step 12 (Prompts/12_free_roam_foundation.md): read it plus docs/ROADMAP.md 
 | 10 | 10_polish_and_build.md | DONE | Unity 6000.6.10f1; T06 upscaling skipped pending client; user to listen to audio + click folder screen; player benchmark = -benchmark flag only (in-game button -> S10b-T05) |
 | 10b | 10b_enhanced_visuals.md | DONE | Original pixel-identical; taste review pending (docs/PROGRESS.md) |
 | 11 | 11_OPTIONAL_reverse_engineer_ai.md | SKIPPED (optional — user must opt in) | |
-| 12 | 12_free_roam_foundation.md | TODO | |
+| 12 | 12_free_roam_foundation.md | IN_PROGRESS | |
 | 13 | 13_collisions_and_damage.md | TODO | |
 | 14 | 14_pedestrian_hits.md | TODO | |
 | 15 | 15_hostile_traffic_and_hazards.md | TODO | |
@@ -38,9 +38,11 @@ Plan step 12 (Prompts/12_free_roam_foundation.md): read it plus docs/ROADMAP.md 
 ## Board (current step)
 | ID | Task | Owns | Deps | Owner | Status | Acceptance |
 |----|------|------|------|-------|--------|------------|
+| S12-T01 | GameMode in GameSettings; title + pause menus; district select (thumbnails at runtime) + switching for editor scenes and Boot runtime path; continue-last-district; switching soak batch | UnityProject/Assets/Quarantine/** | - | subagent:freeroam | IN_PROGRESS | 6 districts x2 both paths, no leaks; Original PSNR inf |
+| S12-T02 | Verify, docs, commit | docs/* | T01 | main | TODO | acceptance |
 
 ## Lanes / active workers
-none
+- subagent:freeroam S12-T01
 
 ## Log
 - 2026-11-23 17:15 main: runner initialized (git init, STATE.md, session-start block in CLAUDE.md)
@@ -85,3 +87,4 @@ none
 - 2026-11-25 subagent:post: S10b-T03 + T05 done on 6000.6.10f1. Post (runtime Volume, grades, bloom, SSAO, STP), CRT/VGA filters, Settings > Run benchmark. Original bit-identical (inf PSNR). Perf at 1440p: Original 1.25 ms, CRT 1.72, VGA 1.82, SSAO +1.2 ms. Lighting lane still running
 - 2026-11-25 main: **Step 10b DONE**. Lighting lane landed; main re-verified Original PSNR inf (spawn + cockpit), 0 C#/shader errors, menu benchmark runs in Enhanced, 603 tests
 - 2026-11-25 main: user asked for a full-port roadmap with a Free Roam mode: docs/ROADMAP.md + step prompts 12-20 (18 optional) written and registered
+- 2026-11-25 main: pushed roadmap; step 12 started (one lane). User editor open at start
