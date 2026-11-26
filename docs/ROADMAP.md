@@ -45,7 +45,7 @@ Started 2026-11-26 on branch `ClC/step11-decomp-b79025` (Ghidra MCP working). St
 - **Done:** `TRIGDAT` = per-block spawn class.
 - **Done:** enemy-vehicle weapons and damage (`ENEMY.ENC`).
 - To do: the cab's own weapons and damage formulas (`BSTOCK.ENC`).
-- In progress: fare pay and timer rules.
+- **Done:** fare pay and timer rules (GAME.ENC rate and time factor per district, destinations, the late penalty; DECOMP_LOG "fares"). Step 17 can use them.
 - To do: mission scripting.
 - To do: `GAME.ENC`, `JUNK.SET`, `MISSIL*.IMG`.
 

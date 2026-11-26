@@ -293,6 +293,45 @@ If the floor is more than 30 above the actor, it becomes type 14.
 - Marker 39, 51/55 and 54 handlers.
 - Nothing was confirmed at run time (no DOSBox debugger session).
 
+## 2026-11-26: fares (pay, timer, destinations)
+Builds on Seabrook's notes on pickup and fare selection (SB README:173-182). Addresses are run-time. Confidence: Verified unless marked.
+
+**Constants from GAME.ENC.** `load_game_enc` (`0x455FC`) reads GAME.ENC as 183 plain words. `reset_district_state_table` (`0x45340`) copies the per-district values when a district starts.
+
+| | CITY | KCITY | PCITY | JCITY | WCITY |
+|---|---|---|---|---|---|
+| Rate per cell (words 173–177 → `DS:8C4E`) | 20 | 15 | 15 | 30 | 40 |
+| Time factor (words 178–182 → `DS:37A0`) | 70 | 140 | 55 | 90 | 100 |
+
+- Word 0 is the starting cash (`DS:3926` = 10).
+- Words 5–124 and 125–172 are two 4-word tables (30 and 12 rows) that look like the shop stock: price, then three values, e.g. 549/3/300/1 (Likely; not decoded).
+
+**The fare flow:**
+1. **Hail.** A fare (type-10 actor from markers 60–63, `fare_waiting_hail_update` `0x1F918`) waves until the cab is in its marker cell. Then the passenger is chosen (Seabrook: a special job, or an ordinary fare `rand%80 + 1` whose line comes from FARE.ENC), the elapsed time (`DS:34FE`) is reset, and the time limit `DS:3500` = **30 + rand%10 s**. The actor waits (sub-state 3).
+2. **Boarding.** `update_waiting_fare_pickup` (`0x1FA7C`) sets "pending" while the cab is in that cell with |speed| < 10. The map screen (`show_city_map` `0x50260`) then takes the passenger aboard (`DS:8C4C` = 1, sound 28). The map shows the BODA portrait (`select_traffic_vehicle_sprite_parts`).
+3. **Destination.** `pick_fare_destination_marker_cell` (`0x52FEC`) scans the MAP from a cursor that persists between calls. It stops at a cell whose marker is 60–63 when `rand < 20` (about 8% per candidate) and returns that cell's centre. The draw is repeated until the destination is **8–49 cells** from the cab (straight-line, in cells) and is not the cab's own cell. Special jobs instead use a fixed cell or a mission box, by the first hex digit of their dialogue line.
+4. **Price.** With d = the rounded straight-line distance in cells: base = rate × d, and price = base + base × (rand(0–15) − 7) / 256, so **±3 %** (`DS:38E8`).
+   - Example: a 30-cell CITY fare pays about 600.
+   - Fare kinds 2, 3 and 5 keep a fixed price from their job record.
+5. **Time limit.** `DS:3500` += time factor × (d × 11 / 10) / 100 seconds.
+   - Example: CITY 30 cells → 30–39 + 23 = 53–62 s; KCITY 30 cells → 30–39 + 46 s.
+   - In WCITY while `DS:38DC` < 20, the limit is instead elapsed + **600 s**.
+6. **Clock.** `fare_timer_tick_late_penalty` (`0x53108`) adds 1 to the elapsed time each time the game clock `DS:33F4` changes (seconds: the dash shows limit − elapsed as MM:SS, `draw_dash_fare_timer_and_cash` `0x2F3A0`). Once the limit has passed, **the fare drops by 10 every second**, down to 0. The dash shows the running fare while a passenger is aboard, the cash otherwise.
+7. **Delivery.** The map screen opens on the destination cell (`DS:34F8`). Within the limit the result is state 3 (on time); after it, state 6 (late). A special job pays 0 when late. Any other cell gives state 4 (wrong place, nothing paid).
+8. **Payout.** The fare counts into the cash 5 per frame (1 per frame below 5). The passenger actor is then retired. A late special job marks its alternate record (`0x45B58`); otherwise the special index advances (`0x45B18`) and `DS:38E2` (fares done, Likely) increments.
+
+**Special jobs** (`update_special_job_state` `0x4601C`; job records from FARE%d.ENC and `MISSIL%d.IMG` via `load_missil_job_record` `0x454E8`):
+- A minutes:seconds job clock (`DS:38F4`/`38FA`, 59 s per minute). When it runs out, the game-over path `0x2FBDC(3)` runs.
+- The target is a cell box (`DS:3902..38FA` × `38FE..38F4`). Results: 1 = failed (the cab takes 100 damage via `0x31F88`), 2 = done (`0x466C4`), 4 = time up.
+- The job kinds 0–12 in the map screen switch set the mission state `DS:390A`, e.g. kind 2 adds 30 s per item, kind 7 adds 30 s.
+- `DS:38DC` starts at 60 (`initialize_district_for_play`) and is re-read from the job file. Ambient fares only spawn while it is non-zero (`marker_init_m60_m63`). Its meaning is **Unknown** (a quota or a day clock, Likely).
+
+**Unknown:**
+- The cab's speed units in the "< 10" pickup test (the dash speed value, Likely).
+- What exactly `DS:38DC` counts.
+- The shop tables in GAME.ENC.
+- The job-kind meanings 0–12.
+
 ## How to close the unknowns
 | Unknown | Method | Who | Cost |
 |---|---|---|---|
