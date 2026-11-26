@@ -1,10 +1,10 @@
 # Quarantine Port — Run State
 STATUS: RUNNING            <!-- RUNNING | NEEDS_USER | DONE -->
-Current step: 12
-Updated: 2026-11-25
+Current step: 13
+Updated: 2026-11-26
 
 ## Next action
-subagent:freeroam is doing S12-T01 (all of step 12). When it reports: close-editor check, run its switching batch + Original PSNR myself, LOOK at the title/pause/district-select renders, git status (restore Unity settings noise), docs + commit "Step 12: free roam foundation (menus, district switching)".
+Plan step 13 (Prompts/13_collisions_and_damage.md). Note: FreeRoamTest/MenuBenchmark-style batches that drive Play mode must run WITHOUT -quit.
 
 ## Open question
 (none blocking) S10-T06 texture upscaling skipped pending the client: optional in the prompt, needs a Real-ESRGAN download.
@@ -25,7 +25,7 @@ subagent:freeroam is doing S12-T01 (all of step 12). When it reports: close-edit
 | 10 | 10_polish_and_build.md | DONE | Unity 6000.6.10f1; T06 upscaling skipped pending client; user to listen to audio + click folder screen; player benchmark = -benchmark flag only (in-game button -> S10b-T05) |
 | 10b | 10b_enhanced_visuals.md | DONE | Original pixel-identical; taste review pending (docs/PROGRESS.md) |
 | 11 | 11_OPTIONAL_reverse_engineer_ai.md | SKIPPED (optional — user must opt in) | |
-| 12 | 12_free_roam_foundation.md | IN_PROGRESS | |
+| 12 | 12_free_roam_foundation.md | DONE | |
 | 13 | 13_collisions_and_damage.md | TODO | |
 | 14 | 14_pedestrian_hits.md | TODO | |
 | 15 | 15_hostile_traffic_and_hazards.md | TODO | |
@@ -38,11 +38,9 @@ subagent:freeroam is doing S12-T01 (all of step 12). When it reports: close-edit
 ## Board (current step)
 | ID | Task | Owns | Deps | Owner | Status | Acceptance |
 |----|------|------|------|-------|--------|------------|
-| S12-T01 | GameMode in GameSettings; title + pause menus; district select (thumbnails at runtime) + switching for editor scenes and Boot runtime path; continue-last-district; switching soak batch | UnityProject/Assets/Quarantine/** | - | subagent:freeroam | IN_PROGRESS | 6 districts x2 both paths, no leaks; Original PSNR inf |
-| S12-T02 | Verify, docs, commit | docs/* | T01 | main | TODO | acceptance |
 
 ## Lanes / active workers
-- subagent:freeroam S12-T01
+none
 
 ## Log
 - 2026-11-23 17:15 main: runner initialized (git init, STATE.md, session-start block in CLAUDE.md)
@@ -88,3 +86,4 @@ subagent:freeroam is doing S12-T01 (all of step 12). When it reports: close-edit
 - 2026-11-25 main: **Step 10b DONE**. Lighting lane landed; main re-verified Original PSNR inf (spawn + cockpit), 0 C#/shader errors, menu benchmark runs in Enhanced, 603 tests
 - 2026-11-25 main: user asked for a full-port roadmap with a Free Roam mode: docs/ROADMAP.md + step prompts 12-20 (18 optional) written and registered
 - 2026-11-25 main: pushed roadmap; step 12 started (one lane). User editor open at start
+- 2026-11-26 main: **Step 12 DONE**. Title/pause/district select/switching; switch test 6x2 both paths no leaks (re-run by main), Original PSNR inf; fixed unreadable menu labels (TSS)

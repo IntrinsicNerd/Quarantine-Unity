@@ -244,7 +244,7 @@ namespace Quarantine
 
         void LateUpdate()
         {
-            if (On) Tick(cam != null ? cam : Camera.main);
+            if (On && Time.timeScale > 0) Tick(cam != null ? cam : Camera.main); // paused: lights stay put
         }
 
         /// <summary>Per-frame placement: nearest street lights (re-sorted 4×/s), headlights, rain. Public for batch renders.</summary>

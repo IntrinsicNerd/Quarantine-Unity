@@ -39,6 +39,19 @@ namespace Quarantine
             }
         }
 
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void Hook() { UnityEngine.SceneManagement.SceneManager.sceneUnloaded -= OnUnloaded; UnityEngine.SceneManagement.SceneManager.sceneUnloaded += OnUnloaded; }
+        static void OnUnloaded(UnityEngine.SceneManagement.Scene _) => Release();
+
+        /// <summary>Destroys every derived array and material clone (a district switch unloads the renderers that used them).</summary>
+        public static void Release()
+        {
+            foreach (var fx in fxByMain.Values) UnityEngine.Rendering.CoreUtils.Destroy(fx); // Destroy in play mode, DestroyImmediate in edit mode
+            foreach (var m in clones) UnityEngine.Rendering.CoreUtils.Destroy(m);
+            fxByMain.Clear(); clones.Clear(); cloneOf.Clear();
+            Status = "not built";
+        }
+
         /// <summary>Glowing palette indices of a district: its own set, else the "*" default.</summary>
         public static int[] Indices(string stem)
         {

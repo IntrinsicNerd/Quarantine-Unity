@@ -68,6 +68,14 @@ namespace Quarantine
             Status = $"engine {(engine != null ? "ok" : "missing")}, {voices.Count} car voices, {screams.Count} screams";
         }
 
+        void OnDestroy() // runtime clips: a district switch destroys the Player, free them with it
+        {
+            foreach (var c in screams) Destroy(c);
+            if (engine != null) Destroy(engine);
+            if (impact != null) Destroy(impact);
+            if (horn != null) Destroy(horn);
+        }
+
         static AudioClip Clip(GameData g, string file)
         {
             if (!g.Has(file)) return null;

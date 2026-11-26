@@ -1,1 +1,6 @@
 @import url("unity-theme://default");
+
+/* Field labels: the default runtime theme draws them dark, unreadable on our dark menu panels. */
+.unity-base-field__label {
+    color: rgb(225, 225, 235);
+}

@@ -92,7 +92,7 @@ namespace Quarantine
 
         void OnDestroy()
         {
-            if (quad != null) Destroy(quad);
+            if (quad != null) { Destroy(quad.GetComponent<MeshFilter>().sharedMesh); Destroy(quad); }
             if (material != null) Destroy(material);
             if (Texture != null) Destroy(Texture);
         }

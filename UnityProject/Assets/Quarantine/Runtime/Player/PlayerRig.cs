@@ -20,7 +20,15 @@ namespace Quarantine
 
         public Mode mode = Mode.Cab;
         public GameSettings Settings { get; private set; }
-        public bool MenuOpen { get; set; }
+        /// <summary>The pause menu. Open = paused: time stops (cab, traffic, peds, blimps, lighting rig), engines mute, music ducks.</summary>
+        public bool MenuOpen
+        {
+            get => menuOpen;
+            set { menuOpen = value; Time.timeScale = value ? 0f : 1f; }
+        }
+        bool menuOpen;
+        Vector3 spawnPosition;
+        float spawnYaw;
         public bool DebugHud { get; set; }
         public float FlySpeed { get; private set; }
         public event Action Changed; // mode / HUD toggles, so the UI can refresh
@@ -47,10 +55,20 @@ namespace Quarantine
         void Start()
         {
             cab.EnsureProbe();
-            cab.Teleport(transform.position, transform.eulerAngles.y);
+            spawnPosition = transform.position; spawnYaw = transform.eulerAngles.y; // both paths spawn the Player at the district's Spawn
+            cab.Teleport(spawnPosition, spawnYaw);
             try { cockpit.Load(QuarantinePaths.Open()); }
             catch (Exception e) { Debug.LogWarning("Quarantine: no game data for the cockpit overlay (" + e.Message + "). Set the data folder via Quarantine > Import."); }
             ApplySettings();
+        }
+
+        void OnDestroy() { if (menuOpen) Time.timeScale = 1f; } // a switch or quit while paused must not leave time stopped
+
+        /// <summary>Puts the cab back at this district's Spawn (pause ▸ Change district ▸ Back to Spawn).</summary>
+        public void Respawn()
+        {
+            SetMode(Mode.Cab, false);
+            cab.Teleport(spawnPosition, spawnYaw);
         }
 
         public void ApplySettings()

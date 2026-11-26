@@ -1,5 +1,28 @@
 # Progress
 
+## Step 12: Free Roam foundation — DONE (2026-11-26)
+**Done**
+- `GameMode { FreeRoam }` in `GameSettings` (room left for Campaign).
+- **Title screen** (after the Boot data-folder screen): the original `TITLE.IMG` background, decoded at runtime, with Free Roam / Continue (last district) / Settings / Quit. It's skipped for `-district`, the benchmark, batch mode and the editor's Play KCITY.
+- **Pause (Esc):** Resume / Change district / Settings / Quit to title. Time stops (cab, traffic, pedestrians, blimps, lighting updates) and music ducks to 30%.
+- **District select:** the six in-game names with map thumbnails built at runtime from the MAP grid and road classification, plus "Back to Spawn".
+- **Switching** (`FreeRoam.Go`): the Boot path reloads Boot and builds with `DistrictBuilder`; the editor path loads the imported scene. A single scene load tears everything down.
+- **Leaks fixed** (found by the switch test): the cockpit quad mesh (1 per switch), VOC clips never freed, and `MaterialsFx` clones and FX arrays kept forever.
+- **Menu labels readable:** the runtime theme drew field labels dark on the dark panels (since step 07). One TSS rule fixes all of them.
+
+**Verified (re-run by main)**
+- `FreeRoamTest.SwitchBatch` (run without `-quit`): all 6 districts × 2 rounds, on both the Boot and editor paths.
+  - Identical GameObject/light/material/texture/mesh counts between rounds, so no leaks.
+  - Slowest switch 4.08 s (KCITY; target < 5 s). 0 errors.
+- Original is pixel-identical: spawn and cockpit both PSNR ∞ against `baseline_6000.6`.
+- Title, pause, district-select and settings screenshots checked by eye.
+- (Agent) the play-mode smoke test on both paths, the menu benchmark, and a standalone build (101 MB) all pass.
+
+**Needs a human**
+- The full flow in a real standalone build: Boot → title → Free Roam → district → drive → Esc → change district → Quit to title → Continue. Check the mouse cursor and that music ducks.
+- The thumbnails' north/south orientation hasn't been checked against KEMOMAP (marked `shortcut:` in the code).
+- **Your Continue district was overwritten to The Underground by the agent's first test run**, before the test learned to restore it. Picking any district once resets it.
+
 ## Step 10b: optional enhanced visual mode — DONE (2026-11-25, Unity 6000.6.10f1)
 **Done**
 - **Visual Mode: Original / Enhanced** in Settings, with a toggle for every effect (Post, Materials, Lighting, Atmosphere) and a Display filter. Live, persisted. Original ignores every Enhanced setting.

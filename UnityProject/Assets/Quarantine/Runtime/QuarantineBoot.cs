@@ -4,18 +4,18 @@ using System.Runtime.InteropServices;
 using System.Text;
 using Quarantine.Formats;
 using UnityEngine;
-using UnityEngine.SceneManagement;
+using UnityEngine.UIElements;
 
 namespace Quarantine
 {
     /// <summary>
     /// The only scene in a build (Scenes/Boot.unity, no game data). Asks for the Quarantine folder if it isn't known or valid,
     /// then builds the chosen district at runtime with <see cref="DistrictBuilder"/> (the editor importer's code) and drops the
-    /// Player prefab at its spawn. Switching district reloads this scene.
+    /// Player prefab at its spawn. Shows the title screen first (step 12); switching district reloads this scene (FreeRoam.Go).
     /// </summary>
     public sealed class QuarantineBoot : MonoBehaviour
     {
-        public const string DistrictPrefKey = "Quarantine.District";
+        public const string DistrictPrefKey = FreeRoam.LastDistrictKey;
 
         public Shader districtShader;
         public GameObject playerPrefab;
@@ -25,7 +25,7 @@ namespace Quarantine
         public static QuarantineBoot Instance { get; private set; }
         public string Stem { get; private set; }
 
-        enum Phase { AskFolder, Loading, Playing, Failed }
+        enum Phase { AskFolder, Title, Loading, Playing, Failed }
         Phase phase;
         string pathField = "", message = "", status = "";
         float progress;
@@ -36,7 +36,7 @@ namespace Quarantine
         void Start()
         {
             pathField = QuarantinePaths.DataPath;
-            if (TryOpen(pathField, out var g)) StartCoroutine(Load(g));
+            if (TryOpen(pathField, out var g)) Begin(g);
             else phase = Phase.AskFolder;
         }
 
@@ -52,21 +52,29 @@ namespace Quarantine
             catch (Exception e) { message = string.IsNullOrWhiteSpace(path) ? "Point this at your copy of Quarantine (the folder with SKIPIT.EXE)." : e.Message; return false; }
         }
 
-        /// <summary>Reloads the boot scene and builds another district (the settings menu calls this).</summary>
-        public void LoadDistrict(string stem)
+        /// <summary>After the data folder is known: build the district <see cref="FreeRoam.Go"/> asked for, show the title, or (first
+        /// boot) build straight away when the command line names a district, runs the benchmark or runs in batch mode (tests).</summary>
+        void Begin(GameData g)
         {
-            PlayerPrefs.SetString(DistrictPrefKey, stem);
-            PlayerPrefs.Save();
-            SceneManager.LoadScene(gameObject.scene.buildIndex >= 0 ? gameObject.scene.buildIndex : 0);
+            string stem = FreeRoam.PendingStem;
+            bool title = FreeRoam.PendingTitle;
+            FreeRoam.PendingStem = null; FreeRoam.PendingTitle = false;
+            if (stem == null && !title)
+            {
+                var args = Environment.GetCommandLineArgs();
+                int di = Array.IndexOf(args, "-district"); // command line wins (benchmarks); doesn't touch the saved choice
+                if (di >= 0 && di + 1 < args.Length) stem = args[di + 1].ToUpperInvariant();
+                else if (BenchmarkRunner.Requested(out _, out _) || Application.isBatchMode) stem = FreeRoam.LastDistrict;
+                else title = true;
+            }
+            if (title) ShowTitle(g);
+            else StartCoroutine(Load(g, stem));
         }
 
-        IEnumerator Load(GameData g)
+        IEnumerator Load(GameData g, string stem)
         {
             phase = Phase.Loading;
-            var args = Environment.GetCommandLineArgs();
-            int di = Array.IndexOf(args, "-district"); // command line wins (benchmarks); doesn't touch the saved choice
-            string stem = di >= 0 && di + 1 < args.Length ? args[di + 1].ToUpperInvariant() : PlayerPrefs.GetString(DistrictPrefKey,Textures.Districts[DistrictLayout.NewGameSpawn.District].Stem);
-            var d = Array.Find(g.GetDistricts(),x => x.Stem == stem) ?? Textures.Districts[DistrictLayout.NewGameSpawn.District];
+            var d = Array.Find(g.GetDistricts(), x => x.Stem == stem) ?? Textures.Districts[DistrictLayout.NewGameSpawn.District];
             Stem = d.Stem;
             result = new DistrictBuilder.Result();
             var build = DistrictBuilder.Build(g, d, DistrictBuilder.Options.Default, districtShader, result, (t, p) => { status = t; progress = p; });
@@ -90,9 +98,66 @@ namespace Quarantine
             phase = Phase.Playing;
         }
 
+        // ---------- Title screen (step 12, UI Toolkit on the Player prefab's panel settings) ----------
+        Texture2D titleArt;
+        GameSettings titleSettings;
+
+        void ShowTitle(GameData g)
+        {
+            phase = Phase.Title;
+            UnityEngine.Cursor.lockState = CursorLockMode.None; UnityEngine.Cursor.visible = true; // coming back from a district, the rig had locked it
+            var doc = new GameObject("Title Screen").AddComponent<UIDocument>();
+            doc.panelSettings = playerPrefab.GetComponentInChildren<UIDocument>(true).panelSettings;
+            var root = doc.rootVisualElement;
+            root.style.backgroundColor = Color.black;
+            try { if (g.Has("TITLE.IMG")) { titleArt = CockpitOverlay.BuildTexture(g.GetImg("TITLE.IMG"), -1); titleArt.name = "TITLE.IMG (runtime)"; } } // never saved
+            catch (Exception e) { Debug.LogWarning("Quarantine: no title art (" + e.Message + "); plain menu"); }
+            if (titleArt != null)
+            {
+                // 320x200 shown at 4:3, the DOS 1.2:1 pixel aspect.
+                var art = new Image { image = titleArt, scaleMode = ScaleMode.StretchToFill, name = "title-art" };
+                art.style.position = Position.Absolute;
+                root.Add(art);
+                root.RegisterCallback<GeometryChangedEvent>(_ =>
+                {
+                    var r = root.contentRect;
+                    float h = Mathf.Min(r.height, r.width * 3f / 4f), w = h * 4f / 3f;
+                    art.style.width = w; art.style.height = h; art.style.left = (r.width - w) / 2; art.style.top = (r.height - h) / 2;
+                });
+            }
+
+            var main = Menus.Panel("title-menu", "", 980);
+            main.RemoveAt(0); // no heading: the art says Quarantine
+            main.contentContainer.style.flexDirection = FlexDirection.Row; // one row under the logo
+            main.contentContainer.style.justifyContent = Justify.SpaceBetween;
+            main.style.top = new Length(91, LengthUnit.Percent);
+            main.Add(Menus.Button("Free Roam", () => Page("district-select")));
+            string last = FreeRoam.LastDistrict;
+            var lastInfo = Textures.ForStem(last);
+            var cont = Menus.Button(lastInfo != null ? $"Continue ({System.Globalization.CultureInfo.InvariantCulture.TextInfo.ToTitleCase(lastInfo.Name.ToLowerInvariant())})" : "Continue", () => FreeRoam.Go(last));
+            cont.SetEnabled(lastInfo != null);
+            main.Add(cont);
+            main.Add(Menus.Button("Settings", () => Page("settings-menu")));
+            main.Add(Menus.Button("Quit", Application.Quit));
+            foreach (var c in main.contentContainer.Children()) c.style.width = 230;
+            root.Add(main);
+
+            titleSettings = GameSettings.Load();
+            root.Add(PlayerUI.BuildSettings(titleSettings, () => { titleSettings.Apply(loadingCamera); titleSettings.Save(); }, null, null, () => Page("title-menu")));
+            root.Add(FreeRoam.DistrictSelect(null, FreeRoam.Go, null, () => Page("title-menu")));
+            Page("title-menu");
+
+            void Page(string name)
+            {
+                foreach (var c in root.Children())
+                    if (c.name != "title-art") c.style.display = c.name == name ? DisplayStyle.Flex : DisplayStyle.None;
+            }
+        }
+
         void OnDestroy()
         {
             if (Instance == this) Instance = null;
+            if (titleArt != null) Destroy(titleArt);
             if (result == null) return;
             foreach (var (_, meshes) in result.Groups) foreach (var m in meshes) Destroy(m);
             Destroy(result.Surfaces); Destroy(result.Billboards); Destroy(result.SurfaceMat); Destroy(result.BillboardMat);
@@ -101,7 +166,7 @@ namespace Quarantine
         // ---------- Screens (IMGUI: two simple screens, no assets) ----------
         void OnGUI()
         {
-            if (phase == Phase.Playing) return;
+            if (phase == Phase.Playing || phase == Phase.Title) return;
             GUI.color = Color.white;
             var box = new Rect(Screen.width / 2f - 320, Screen.height / 2f - 110, 640, 220);
             GUI.Box(box, "");
@@ -133,7 +198,7 @@ namespace Quarantine
                 {
                     QuarantinePaths.Save(pathField.Trim());
                     message = "";
-                    StartCoroutine(Load(g));
+                    Begin(g);
                 }
                 if (GUILayout.Button("Quit", GUILayout.Width(90), GUILayout.Height(28))) Application.Quit();
                 GUILayout.EndHorizontal();

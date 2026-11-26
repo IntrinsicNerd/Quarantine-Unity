@@ -59,7 +59,7 @@ namespace Quarantine
         {
             if (rig == null || source == null) return;
             var s = rig.Settings;
-            source.volume = s.musicVolume;
+            source.volume = s.musicVolume * (rig.MenuOpen ? 0.3f : 1f); // ducked while paused
             string path = s.musicSource == MusicSource.CD ? s.cdPath : s.musicFolder;
             if (s.musicSource != loaded || path != loadedPath) Reload(s.musicSource, path);
             if (loaded == MusicSource.Off || loading) return;

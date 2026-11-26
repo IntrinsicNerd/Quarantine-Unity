@@ -29,7 +29,7 @@ namespace Quarantine
             debug.style.paddingLeft = debug.style.paddingRight = 6; debug.style.paddingTop = debug.style.paddingBottom = 4;
             debug.style.fontSize = 13;
             root.Add(debug);
-            hint = new Label("Esc settings · F1 fly · F2 cab↔fly · F3 debug · F4 lanes · H HUD · C next track");
+            hint = new Label("Esc pause · F1 fly · F2 cab↔fly · F3 debug · F4 lanes · H HUD · C next track");
             hint.style.position = Position.Absolute; hint.style.right = 8; hint.style.bottom = 6;
             hint.style.color = new Color(1, 1, 1, 0.5f); hint.style.fontSize = 11;
             root.Add(hint);
@@ -40,9 +40,34 @@ namespace Quarantine
             bench.style.fontSize = 14; bench.style.display = DisplayStyle.None;
             root.Add(bench);
             traffic = rig.GetComponent<TrafficSystem>();
-            menu = BuildMenu();
+            pause = Menus.Panel("pause-menu", "Paused");
+            pause.Add(Menus.Button("Resume (Esc)", () => { rig.MenuOpen = false; Refresh(); }));
+            pause.Add(Menus.Button("Change district", () => Show(Page.Districts)));
+            pause.Add(Menus.Button("Settings", () => Show(Page.Settings)));
+            pause.Add(Menus.Button("Quit to title", FreeRoam.QuitToTitle));
+            root.Add(pause);
+            menu = BuildSettings(rig.Settings, () => { rig.ApplySettings(); rig.Settings.Save(); }, traffic, () => RunBenchmark(), () => Show(Page.Pause));
             root.Add(menu);
             rig.Changed += Refresh;
+            Refresh();
+        }
+
+        public enum Page { Pause, Settings, Districts }
+        public Page CurrentPage { get; private set; }
+        VisualElement pause, districts;
+        bool wasOpen;
+
+        /// <summary>Switches the open pause menu to a page (the district page is built on first use: it reads the game data).</summary>
+        public void Show(Page p)
+        {
+            if (p == Page.Districts && districts == null)
+            {
+                var here = FindAnyObjectByType<DistrictRoot>();
+                districts = FreeRoam.DistrictSelect(here != null ? here.stem : null, FreeRoam.Go,
+                    () => { rig.Respawn(); rig.MenuOpen = false; Refresh(); }, () => Show(Page.Pause));
+                GetComponent<UIDocument>().rootVisualElement.Add(districts);
+            }
+            CurrentPage = p;
             Refresh();
         }
 
@@ -51,25 +76,21 @@ namespace Quarantine
         void Refresh()
         {
             if (menu == null) return;
-            menu.style.display = rig.MenuOpen ? DisplayStyle.Flex : DisplayStyle.None;
+            if (rig.MenuOpen && !wasOpen) CurrentPage = Page.Pause; // Esc always opens on the pause page
+            wasOpen = rig.MenuOpen;
+            menu.style.display = rig.MenuOpen && CurrentPage == Page.Settings ? DisplayStyle.Flex : DisplayStyle.None;
+            pause.style.display = rig.MenuOpen && CurrentPage == Page.Pause ? DisplayStyle.Flex : DisplayStyle.None;
+            if (districts != null) districts.style.display = rig.MenuOpen && CurrentPage == Page.Districts ? DisplayStyle.Flex : DisplayStyle.None;
             debug.style.display = rig.DebugHud ? DisplayStyle.Flex : DisplayStyle.None;
         }
 
-        VisualElement BuildMenu()
+        /// <summary>The settings panel (pause menu and title screen). <paramref name="changed"/> applies and saves; a null
+        /// <paramref name="benchmark"/> (title screen, no district loaded) hides the benchmark button.</summary>
+        public static ScrollView BuildSettings(GameSettings s, System.Action changed, TrafficSystem traffic, System.Action benchmark, System.Action back)
         {
-            var s = rig.Settings;
-            var panel = new ScrollView { name = "settings-menu" };
-            panel.style.position = Position.Absolute;
-            panel.style.left = new Length(50, LengthUnit.Percent); panel.style.top = new Length(50, LengthUnit.Percent);
-            panel.style.translate = new Translate(new Length(-50, LengthUnit.Percent), new Length(-50, LengthUnit.Percent));
-            panel.style.width = 520; panel.style.maxHeight = new Length(90, LengthUnit.Percent);
-            panel.style.backgroundColor = new Color(0.08f, 0.06f, 0.12f, 0.94f);
-            panel.style.paddingLeft = panel.style.paddingRight = panel.style.paddingTop = panel.style.paddingBottom = 12;
-            var title = new Label("Settings");
-            title.style.fontSize = 20; title.style.unityFontStyleAndWeight = FontStyle.Bold; title.style.color = Color.white;
-            panel.Add(title);
+            var panel = Menus.Panel("settings-menu", "Settings", 520);
 
-            void Changed() { rig.ApplySettings(); s.Save(); }
+            void Changed() => changed();
             void Section(string text) { var l = new Label(text); l.style.marginTop = 10; l.style.color = new Color(1f, 0.85f, 0.3f); panel.Add(l); }
 
             Section("Display");
@@ -130,15 +151,6 @@ namespace Quarantine
             enhancedBox.Add(Toggle("Rain", e.rain, v => { e.rain = v; Changed(); }));
 
             Section("World");
-            var boot = QuarantineBoot.Instance;
-            if (boot != null)
-            {
-                var names = Textures.Districts.Select(d => $"{d.Stem} ({d.Name})").ToList();
-                var curDistrict = names.Find(n => n.StartsWith(boot.Stem + " ")) ?? names[0];
-                var dist = new DropdownField("District (reloads)", names, curDistrict);
-                dist.RegisterValueChangedCallback(e => boot.LoadDistrict(e.newValue.Split(' ')[0]));
-                panel.Add(dist);
-            }
             panel.Add(Toggle("Traffic", s.traffic, v => { s.traffic = v; Changed(); }));
             panel.Add(Slider("Traffic density (cars per road cell)", s.trafficDensity, 0, 0.5f, v => { s.trafficDensity = v; Changed(); }));
             panel.Add(Slider("Traffic radius (m, 0 = whole district)", s.trafficRadius, 0, 3000, v => { s.trafficRadius = v; Changed(); }));
@@ -157,13 +169,12 @@ namespace Quarantine
             panel.Add(Text("CD image (.cue or its folder; empty = QUARANTINE_CD_DIR)", s.cdPath, v => { s.cdPath = v; Changed(); }));
             panel.Add(Text("Own music folder (.ogg/.wav/.mp3)", s.musicFolder, v => { s.musicFolder = v; Changed(); }));
 
-            Section("Benchmark");
-            panel.Add(new Button(() => RunBenchmark()) { text = "Run benchmark (20 s spin with the current settings)" });
-
-            var close = new Button(() => { rig.MenuOpen = false; Refresh(); }) { text = "Resume (Esc)" };
-            close.style.marginTop = 12;
-            panel.Add(close);
-            if (!Application.isEditor) panel.Add(new Button(Application.Quit) { text = "Quit" });
+            if (benchmark != null)
+            {
+                Section("Benchmark");
+                panel.Add(new Button(benchmark) { text = "Run benchmark (20 s spin with the current settings)" });
+            }
+            panel.Add(Menus.Button("Back", back));
             return panel;
         }
 

@@ -12,6 +12,8 @@ namespace Quarantine
     public enum ColorGrade { OriginalIsh, NeonNoir, Smog }
     public enum DisplayFilter { None, CRT, VGA }
     public enum TimeOfDay { Day, Dusk, Night }
+    /// <summary>Step 12. Free Roam: every district open, no missions. A later Campaign adds its own rules; gameplay features read this.</summary>
+    public enum GameMode { FreeRoam }
 
     /// <summary>Step 10b per-effect toggles. Contract shared by the post/retro lane and the lighting/materials lane:
     /// read <see cref="GameSettings.enhanced"/> in a <see cref="GameSettings.Applied"/> handler; never write here from effect code.</summary>
@@ -44,8 +46,9 @@ namespace Quarantine
         public const string MipBiasProperty = "_QuarantineMipBias";
         public const string EnhancedKeyword = "QUARANTINE_ENHANCED";
 
+        public GameMode gameMode = GameMode.FreeRoam;
         // Display
-        public int width, height;               // 0 = keep the current resolution
+        public int width, height;              // 0 = keep the current resolution
         public FullScreenMode fullScreenMode = FullScreenMode.FullScreenWindow;
         public bool vSync = true;
         public int frameCap;                    // 0 = unlimited
