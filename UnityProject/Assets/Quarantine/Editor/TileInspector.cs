@@ -88,7 +88,7 @@ namespace Quarantine.Editor
             if (showChunks)
             {
                 Handles.color = new Color(1, 1, 0, 0.6f);
-                foreach (var c in FindObjectsByType<ChunkInfo>(FindObjectsSortMode.None))
+                foreach (var c in FindObjectsByType<ChunkInfo>())
                     if (c.surfaces != null && c.surfaces.TryGetComponent(out Renderer r)) Handles.DrawWireCube(r.bounds.center, r.bounds.size);
             }
             if (showColliders) DrawColliders(sv.camera);
@@ -100,7 +100,7 @@ namespace Quarantine.Editor
             float best = float.MaxValue;
             bool found = false;
             Vector3 right = cam.transform.right; right.y = 0; right = right.sqrMagnitude > 1e-8f ? right.normalized : Vector3.right;
-            foreach (var c in FindObjectsByType<ChunkInfo>(FindObjectsSortMode.None))
+            foreach (var c in FindObjectsByType<ChunkInfo>())
                 for (int which = 0; which < 2; which++)
                 {
                     var mf = which == 0 ? c.surfaces : c.billboards;
@@ -201,12 +201,12 @@ namespace Quarantine.Editor
             lineMat.SetColor("_Color", new Color(0.2f, 1f, 0.3f, 0.8f));
             lineMat.SetPass(0);
             GL.wireframe = true;
-            foreach (var mc in FindObjectsByType<MeshCollider>(FindObjectsSortMode.None))
+            foreach (var mc in FindObjectsByType<MeshCollider>())
                 if (mc.sharedMesh != null) Graphics.DrawMeshNow(mc.sharedMesh, mc.transform.localToWorldMatrix);
             GL.wireframe = false;
             Handles.color = new Color(1f, 0.5f, 0.1f, 0.9f);
             var camPos = cam.transform.position;
-            foreach (var bc in FindObjectsByType<BoxCollider>(FindObjectsSortMode.None))
+            foreach (var bc in FindObjectsByType<BoxCollider>())
             {
                 var c = bc.transform.TransformPoint(bc.center);
                 if ((c - camPos).sqrMagnitude < 300 * 300) Handles.DrawWireCube(c, bc.size);

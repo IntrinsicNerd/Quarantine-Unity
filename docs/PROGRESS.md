@@ -1,5 +1,60 @@
 # Progress
 
+## Step 10: audio, runtime import, build — DONE (2026-11-25)
+**Done**
+- **Unity moved to 6000.6.10f1** (URP 17.6.0, Input System 1.20.1), because the Hub no longer offers 6000.0.45f1. The only code change needed was replacing the deprecated `FindObjectsSortMode` calls.
+- New machine setup: env vars set with `setx`, `fetch_tools.ps1` run, `reference/` re-cloned at the recorded commits, and the Hub's install location moved to `C:\Unity` (its default needs admin). See `docs/SETUP.md`.
+- **Runtime import:**
+  - `Runtime/DistrictBuilder.cs` holds the importer's mesh, texture and spawn code, building in memory and yielding so a loading bar can draw. `Editor/DistrictImporter.cs` is now a thin wrapper that saves the builder's output as assets.
+  - `Scenes/Boot.unity` with `QuarantineBoot`: an IMGUI screen asks for the Quarantine folder (path box, Windows Browse button, validated with `GameData`). The path is saved in PlayerPrefs; builds also read `quarantine_data_path.txt` and the env var.
+  - Boot then builds the district and spawns the tracked Player prefab. The Esc menu has a District picker (it reloads Boot) and a Quit button.
+  - **No disk cache.** A runtime build takes 1.7–2.0 s for KCITY (0.3–1.4 s per district in the importer), faster than loading a cache would be. The step prompt asked for a `persistentDataPath` cache; skipped on these measurements.
+- **Build:**
+  - `Editor/BuildTool.cs`: Boot is the only build scene, and `IPreprocessBuildWithReport` fails the build if a build scene depends on anything under `Assets/_Imported`. Product name "Quarantine".
+  - `tools/build.ps1`: a batch build into `Builds\Win64`, then a scan that fails on original file types or on the IMG and VOC **data headers** (`IMAGEX` + 320×200, and the VOC magic + header size). Plain `IMAGEX` would match our own Formats DLL.
+- **Audio** (`Runtime/Audio/`):
+  - `QuarantineAudio`: the cab engine loops `ENG7.VOC`, with pitch = SKIPIT 0x4ACA6's 16.16 step (`0x8BA2 + min(350,|v|)·0x745D/350` at 11 kHz, via Seabrook's `driving-audio.js`), where v is in velocity units at 8 per m/s (HovercabTuning).
+  - The 6 nearest AI cars get quiet 3D engine loops. `IMPACT.VOC` plays on wall hits, `HORN.VOC` from cars the cab is blocking, and `AARGH1–3.VOC` when pedestrians scatter.
+- **Music** (`MusicPlayer`):
+  - CD tracks stream **straight from the user's cue/bin**, so nothing is ripped or shipped. Playback starts at track 02 and continues in order, like a new game (Seabrook: SKIPIT 0x1044E/0x10453). C skips to the next track, as in the original.
+  - It can instead play a folder of the user's own .ogg/.wav/.mp3 files (BACKLOG Q8).
+  - Formats `CueSheet.cs` parses the cue sheet: one BIN per track, or a whole-disc BIN split at the INDEX entries.
+- Settings: an Audio section (volumes, music source, CD path, music folder). The F3 HUD shows audio and music status.
+- `README.md` (what this is, running it, controls, settings, building, credits, no game assets). `THIRD_PARTY_NOTICES.md` notes the engine-pitch port.
+- Player benchmark: `Quarantine.exe -benchmark 30 [-district X] [-benchOut f] [-benchNative]`.
+
+**Verified**
+- 603 Formats tests pass, including the cue sheet against the real image (11 audio tracks, about 42 min) and a synthetic single-BIN case.
+- Re-import in 6.6 gives the same 1,451 files as step 06, with the same per-district face counts as step 04.
+- Batch: Boot-scene play test PASS (the Player is up 6.3 s after Play, with 150 cars, peds, engine audio and 11 CD tracks found). The KCITY scene play test, drive test (3 districts), traffic soak (5) and ped soak (6) all PASS on 6.6 (soaks shortened to 1 min).
+- **Standalone build** (101 MB): the guard reports no `_Imported` dependencies, and the scan finds no game file types or data headers.
+  - With `QUARANTINE_DOS_DIR` hidden, the exe shows the folder screen.
+  - With the data available, it builds KCITY in 2.0 s and shows the spawn view with the cockpit, matching the step 04 render.
+- **Performance** (this machine: Ryzen 7 5700U laptop, **integrated** Radeon; 500 cars and 1,000 peds across the whole district, VSync off, 30 s camera spin):
+
+| District | 3840×2160 internal: avg | 99th pct | worst | 1920×1080: avg | 99th pct |
+|---|---|---|---|---|---|
+| KCITY | 17.6 ms (57 fps) | 32.2 ms | 46 ms | 10.7 ms (93 fps) | 25.4 ms |
+| JCITY | 16.8 ms (59 fps) | 28.4 ms | 48 ms | | |
+| WCITY | 18.2 ms (55 fps) | 30.7 ms | 50 ms | | |
+| PCITY (435 cars) | 13.7 ms (73 fps) | 22.8 ms | 33 ms | | |
+| CITY | 19.5 ms (51 fps) | 33.2 ms | 46 ms | 11.1 ms (90 fps) | 25.6 ms |
+
+  - The average is GPU-bound at 4K on this iGPU. The 99th percentile (about 25 ms at either resolution) is CPU-side: the traffic and ped simulation at max counts.
+  - Step 06 measured the geometry alone at 0.7–1.8 ms per frame on an RTX 4060.
+  - Earlier "5–6 s worst frames" were the benchmark's own setup frame (the fullscreen and render-scale switch to 4K on the iGPU), not gameplay. Timing now starts after it.
+
+**Not verified (needs a human)**
+- Listening: engine pitch feel, car voices, horns and screams, and CD music playback and track skipping (C), plus the own-music folder. Batch runs only confirm the clips and tracks load.
+- Clicking **Browse…** and **Use this folder** on the folder screen (shown, but not clicked by automation), and the District picker reload.
+- The Unity 6.6 move: open the editor once and check the Tile Inspector and menus still behave.
+
+**Skipped / open**
+- **S10-T06 texture upscaling (optional in the prompt): not built.** Waiting on whether the client wants it (it needs a third-party Real-ESRGAN download).
+- No disk cache for runtime builds (not needed at 1–2 s).
+- Performance: there was no fix to make at default settings. If max-density lows matter, profile `TrafficSystem.Tick` / `PedestrianSystem.Tick` at 500 cars and 1,000 peds.
+- Unity 6.6's editor search indexer throws an internal exception on the first batch launch. The play test ignores it.
+
 ## Step 09: pedestrians — DONE (2026-11-24)
 **Done**
 - PED banks decoded (`docs/TRAFFIC.md`, Pedestrians):

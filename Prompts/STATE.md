@@ -1,13 +1,13 @@
 # Quarantine Port — Run State
 STATUS: RUNNING            <!-- RUNNING | NEEDS_USER | DONE -->
 Current step: 10b
-Updated: 2026-11-25 10:00
+Updated: 2026-11-25
 
 ## Next action
-Two lanes run (S10b-T02 lighting/materials, S10b-T03 post/retro/settings UI). When both report: Unity compile, re-render baseline (docs/screenshots/enhanced/baseline, gitignored) in Original mode and compare with ffmpeg psnr (>90 dB = identical; GPU noise between identical runs is ~102 dB), review before/after shots, perf table, then docs + commit "Step 10b: optional enhanced visual mode".
+Merged origin/main (step 10 done on another machine, Unity 6000.6.10f1) into this copy. The 10b lane work is in git stash "10b WIP (lighting + post agents, paused for pull)": pop it, resolve PlayerUI.cs, re-verify the 10b work on Unity 6000.6.10f1 (URP 17.6.0; it was written against 6000.0.45f1 / URP 17.0.4), re-capture the Original baseline on the new version, then resume S10b-T02/T03. Add S10b-T05: Settings menu "Run benchmark" button that starts the existing BenchmarkRunner (step 10 has only the -benchmark flag). Open (non-blocking): client decision on S10-T06 texture upscaling (skipped).
 
 ## Open question
-
+(none blocking) S10-T06 texture upscaling skipped pending the client: optional in the prompt, needs a Real-ESRGAN download.
 ## User input
 
 ## Steps
@@ -22,8 +22,8 @@ Two lanes run (S10b-T02 lighting/materials, S10b-T03 post/retro/settings UI). Wh
 | 07 | 07_camera_and_hovercab.md | DONE | |
 | 08 | 08_traffic.md | DONE | include docs/BACKLOG.md Q4 aggression, Q5 density, Q7 blimps |
 | 09 | 09_pedestrians.md | DONE | include docs/BACKLOG.md Q6 ped types |
-| 10 | 10_polish_and_build.md | TODO | + in-game benchmark (section 4b, user request); BACKLOG Q8 own music; CD has 11 Red Book music tracks (cue/bin in QUARANTINE_CD_DIR) |
-| 10b | 10b_enhanced_visuals.md | IN_PROGRESS | user chose 10b before 10; |
+| 10 | 10_polish_and_build.md | DONE | Unity 6000.6.10f1; T06 upscaling skipped pending client; user to listen to audio + click folder screen; player benchmark = -benchmark flag only (in-game button -> S10b-T05) |
+| 10b | 10b_enhanced_visuals.md | IN_PROGRESS | user chose 10b; lanes paused for the merge, WIP in git stash |
 | 11 | 11_OPTIONAL_reverse_engineer_ai.md | SKIPPED (optional — user must opt in) | |
 
 ## Board (current step)
@@ -68,5 +68,11 @@ Two lanes run (S10b-T02 lighting/materials, S10b-T03 post/retro/settings UI). Wh
 - 2026-11-24 02:00 main: step 09 planned (one lane). No Sidewalk tag exists in the data: walkways = road-cell edge strips, floor/wall-checked
 - 2026-11-24 02:30 subagent:peds: S09-T01 code done, Unity batches NOT run (user editor open). 601 Formats tests pass. PED: 8 views x 2 walk phases, linear; walkways at +/-160 (no raised kerb, pavement = separate floor polys); no SCITY peds. Checkpoint commit (unverified in Unity)
 - 2026-11-24 03:10 main: editor closed; ran Unity batches. **Step 09 DONE**: ped soak 10 min x 6 districts PASS (0 off-floor/in-wall/overlaps), angle grid + street renders checked
+- 2026-11-25 main: step 10 planned (T01-T07, one lane: Unity allows one editor per project). CD music streams from the user's cue/bin instead of being ripped. Env vars unset on this machine
+- 2026-11-25 main: new machine set up (setx env vars, fetch_tools, reference/ re-cloned; 601 tests pass). Unity Hub winget install failed silently: user installing. Checkpoint: CueSheet (2 tests pass vs real cue, 11 tracks), DistrictBuilder (Runtime) + thin importer, QuarantineBoot (folder picker + runtime build), BuildTool (guard + batch build), tools/build.ps1 (signature scan verified on real IMG/VOC). NOT compiled yet
+- 2026-11-25 main: S10-T04 audio code: QuarantineAudio (ENG7 pitch per SKIPIT 0x4ACA6, 8 v-units per m/s; 6 nearest-car 3D voices; IMPACT/HORN/AARGH), MusicPlayer (CD streamed from cue/bin starting track 02; own folder; C = next), settings + menu. Not compiled
+- 2026-11-25 main: README.md written, engine-pitch port noted in THIRD_PARTY_NOTICES. NEEDS_USER: Unity install
+- 2026-11-25 main: **Step 10 DONE**. Unity moved to 6000.6.10f1 (0.45 no longer in Hub; Hub install location C:/Unity). Runtime DistrictBuilder (1.7-2 s KCITY, so no disk cache) + Boot folder screen + build guard + tools/build.ps1 (101 MB, no data headers). Audio (ENG7 pitch per SKIPIT, car voices, horns/impacts/screams) + CD music streamed from cue/bin + own folder. Benchmark on Ryzen 5700U iGPU at 4K internal, 500 cars/1000 peds: 51-73 fps avg, 99th pct ~25-33 ms (CPU-side). 603 tests; all Unity batches pass. T06 upscaling skipped pending client
 - 2026-11-25 10:00 main: user asked for 10b (before 10). S10b-T01: EnhancedSettings contract in GameSettings + Original baseline renders (spawn, cockpit). GPU noise between identical renders = 102 dB PSNR
 - 2026-11-25 10:30 user: add an in-game benchmark (Settings button + -benchmark flag) -> added as section 4b of Prompts/10_polish_and_build.md
+- 2026-11-25 main: pulled origin/main (step 10 from the other machine) and merged with no rebase. Conflict only in STATE.md. 10b WIP stashed. In-game benchmark request: step 10 already has a -benchmark flag (BenchmarkRunner); the remaining ask is a Settings button (S10b-T05)

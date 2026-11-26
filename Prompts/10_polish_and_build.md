@@ -21,12 +21,8 @@ The standalone build must not contain game assets. Implement **runtime import**:
 Profile a full district at 4K with max traffic/peds. Target a stable high frame rate on mid-range hardware. Record numbers in PROGRESS.md. Typical fixes: GPU instancing on billboards, fewer physics raycasts per AI, LOD-free since the geometry is tiny.
 
 ## 4b. In-game benchmark (user request, 2026-11-25)
-- Runnable by players, not only in the editor: **Settings ▸ Run benchmark** button, plus a `-benchmark [district]` command-line flag for the standalone build (runs, writes results, quits).
-- A fixed, repeatable run: a scripted camera fly-through per district (the spawn street view, a drive along a main road, a high oblique overview of the whole district). About 60 s, with traffic and pedestrians at the current settings and a **fixed random seed** so runs compare fairly.
-- Uses the current settings (resolution, Visual Mode, every Enhanced toggle, render scale), so it can compare Original vs. Enhanced or one effect on vs. off.
-- Results: average fps, average / 1% low / worst frame time (ms), GPU frame time where `FrameTimingManager` provides it, and the triangle and draw-call counts. Show them in an on-screen results panel, and append them to `benchmark_results.csv` in `Application.persistentDataPath` with the settings used and the hardware (GPU, CPU, resolution).
-- Reuse the existing timing code (step 06 `BenchmarkBatch`, step 10b `PerfBatch`) rather than writing a third copy.
-- Use it for this step's performance pass numbers in PROGRESS.md.
+- **Done in step 10:** the player benchmark `Quarantine.exe -benchmark [seconds] [-district X] [-benchOut file]` (`Runtime/BenchmarkRunner.cs`, started by `QuarantineBoot`).
+- **Still to do (tracked as S10b-T05):** start it from inside the game with **Settings ▸ Run benchmark**. Reuse `BenchmarkRunner` (no second timing copy), keep the current settings (Visual Mode, every Enhanced toggle, render scale) so runs compare Original vs. Enhanced or one effect on vs. off, and show the results on screen as well as writing them to the file.
 
 ## 5. Build
 - Windows x64 standalone build into `Builds/` (gitignored). Write `tools/build.ps1` that runs a batchmode Unity build.

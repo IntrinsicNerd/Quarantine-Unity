@@ -44,14 +44,18 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 19102, guid: 0000000000000000e000000000000000, type: 0}
   m_Name: 
-  m_EditorClassIdentifier: 
+  m_EditorClassIdentifier: UnityEngine.dll::UnityEngine.UIElements.UIDocument
   m_PanelSettings: {fileID: 11400000, guid: 2477dd5d77d6bb84094ef75a5fbd5da9, type: 2}
   m_ParentUI: {fileID: 0}
   sourceAsset: {fileID: 0}
   m_SortingOrder: 0
+  m_Position: 0
   m_WorldSpaceSizeMode: 1
   m_WorldSpaceWidth: 1920
   m_WorldSpaceHeight: 1080
+  m_PivotReferenceSize: 0
+  m_Pivot: 0
+  m_WorldSpaceCollider: {fileID: 0}
 --- !u!114 &3375540044271901388
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -63,7 +67,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: a5fe1a3a89dc13e4a8f9b359d4726e24, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: 
+  m_EditorClassIdentifier: Quarantine.Runtime::Quarantine.PlayerUI
   rig: {fileID: 1597699081636892612}
 --- !u!1 &4671401044814722072
 GameObject:
@@ -108,7 +112,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: a2734c82d31443f49a919ca4da64215e, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: 
+  m_EditorClassIdentifier: Quarantine.Runtime::Quarantine.HovercabController
   tuning: {fileID: 11400000, guid: 0a83fa72129063b4392c1bae316b0d2c, type: 2}
   mask:
     serializedVersion: 2
@@ -130,6 +134,8 @@ GameObject:
   - component: {fileID: 2503167483163183194}
   - component: {fileID: 1597699081636892612}
   - component: {fileID: 2245247636943675994}
+  - component: {fileID: 2208299966852974178}
+  - component: {fileID: 39596116888800113}
   m_Layer: 0
   m_Name: Player
   m_TagString: Untagged
@@ -166,7 +172,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 774df4504b76aca4c8d1759ea8dbc205, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: 
+  m_EditorClassIdentifier: Quarantine.Runtime::Quarantine.PlayerRig
   controls: {fileID: -944628639613478452, guid: c60dfef94fb3c1b40b8dc013e21eb2fe, type: 3}
   cab: {fileID: 7024571777779323859}
   cam: {fileID: 5393454121632705082}
@@ -183,10 +189,40 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 2eede47767ecafa47a760bfada7c9c0d, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: 
+  m_EditorClassIdentifier: Quarantine.Runtime::Quarantine.TrafficSystem
   tuning: {fileID: 11400000, guid: 777a7774e4e904d4db86980479b44d43, type: 2}
   rig: {fileID: 1597699081636892612}
   showLanes: 0
+  peds: {fileID: 0}
+--- !u!114 &2208299966852974178
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4756496084926998640}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5872ee146436896488b79a00045ec2aa, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Quarantine.Runtime::Quarantine.QuarantineAudio
+  rig: {fileID: 1597699081636892612}
+  traffic: {fileID: 2245247636943675994}
+  carVoices: 6
+  carVoiceRange: 60
+--- !u!114 &39596116888800113
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4756496084926998640}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fe4572a20b058f948bb20b1f6bf012d9, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Quarantine.Runtime::Quarantine.MusicPlayer
+  rig: {fileID: 1597699081636892612}
 --- !u!1 &8839652230859494838
 GameObject:
   m_ObjectHideFlags: 0
@@ -291,7 +327,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 3af5e93551ec71e468dedac012582b35, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: 
+  m_EditorClassIdentifier: Quarantine.Runtime::Quarantine.CockpitOverlay
   shader: {fileID: 4800000, guid: e016b47e3fcd7c645b2cab3ea69fe642, type: 3}
   stretch: 0
   fill: {r: 0, g: 0, b: 0, a: 1}

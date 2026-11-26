@@ -74,13 +74,13 @@ namespace Quarantine.Editor
                 {
                     EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
                     string stem = Path.GetFileNameWithoutExtension(scenePath).Substring("District_".Length);
-                    var renderers = UnityEngine.Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None);
+                    var renderers = UnityEngine.Object.FindObjectsByType<MeshRenderer>();
                     var filters = renderers.Select(r => r.GetComponent<MeshFilter>()).ToArray();
                     var bounds = renderers.Select(r => r.bounds).ToArray();
                     var all = bounds.Aggregate((a, b) => { a.Encapsulate(b); return a; });
                     long allTris = filters.Sum(f => (long)f.sharedMesh.GetIndexCount(0) / 3);
                     var meshes = new HashSet<Mesh>(filters.Select(f => f.sharedMesh));
-                    foreach (var mc in UnityEngine.Object.FindObjectsByType<MeshCollider>(FindObjectsSortMode.None)) meshes.Add(mc.sharedMesh);
+                    foreach (var mc in UnityEngine.Object.FindObjectsByType<MeshCollider>()) meshes.Add(mc.sharedMesh);
                     var texs = new HashSet<Texture>(renderers.Select(r => r.sharedMaterial.GetTexture("_MainArr")));
                     double texMb = texs.Sum(t => Profiler.GetRuntimeMemorySizeLong(t)) / 1048576.0;
                     double meshMb = meshes.Sum(m => Profiler.GetRuntimeMemorySizeLong(m)) / 1048576.0;

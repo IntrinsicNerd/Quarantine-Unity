@@ -69,7 +69,7 @@ namespace Quarantine.Editor
             var cab = rig.cab;
             var t = cab.tuning;
             float ride = t.rideHeight, dt = cab.TickDt;
-            float street = Object.FindObjectsByType<MeshCollider>(FindObjectsSortMode.None).Min(c => c.bounds.min.y);
+            float street = Object.FindObjectsByType<MeshCollider>().Min(c => c.bounds.min.y);
             int ticks = 0, failures = 0, airborneTicks = 0, airborneRun = 0, maxAirborneRun = 0, reverseWallHits = 0;
             float maxSpeed = 0, minHover = float.MaxValue, maxHover = 0;
             string firstFailure = null;
@@ -189,7 +189,9 @@ namespace Quarantine.Editor
         {
             string data = BatchArgs.Get("-dataPath");
             if (!string.IsNullOrEmpty(data)) Environment.SetEnvironmentVariable(GameData.EnvVar, data); // process only; EditorPrefs untouched
-            EditorSceneManager.OpenScene(DistrictImporter.ScenePath("KCITY"), OpenSceneMode.Single);
+            // -scene boot: the build's path (Boot scene, runtime district build, Player spawned when it's done).
+            if (BatchArgs.Get("-scene") == "boot") { if (!File.Exists(BuildTool.BootScene)) BuildTool.CreateBootScene(); EditorSceneManager.OpenScene(BuildTool.BootScene, OpenSceneMode.Single); }
+            else EditorSceneManager.OpenScene(DistrictImporter.ScenePath("KCITY"), OpenSceneMode.Single);
             SessionState.SetBool(PlayModeTestHook.Key, true);
             EditorApplication.isPlaying = true;
         }
@@ -199,7 +201,7 @@ namespace Quarantine.Editor
         {
             public const string Key = "Quarantine.PlayModeTest";
             static readonly StringBuilder errors = new StringBuilder();
-            static double start;
+            static double start, waitStart;
             static int stage;
 
             static PlayModeTestHook()
@@ -207,6 +209,7 @@ namespace Quarantine.Editor
                 if (!SessionState.GetBool(Key, false)) return;
                 Application.logMessageReceivedThreaded += (msg, stack, type) =>
                 {
+                    if (stack != null && stack.Contains("UnityEditor.Search.SearchDatabase")) return; // Unity 6.6 editor indexer bug at startup, not ours
                     if (type == LogType.Error || type == LogType.Exception || type == LogType.Assert) lock (errors) errors.AppendLine($"{type}: {msg}");
                 };
                 EditorApplication.update += Step;
@@ -215,9 +218,17 @@ namespace Quarantine.Editor
             static void Step()
             {
                 if (!EditorApplication.isPlaying) return;
+                var rig = Object.FindAnyObjectByType<PlayerRig>();
+                if (rig == null) // Boot scene: still building the district
+                {
+                    if (waitStart == 0) waitStart = EditorApplication.timeSinceStartup;
+                    if (EditorApplication.timeSinceStartup - waitStart < 60) return;
+                    lock (errors) errors.AppendLine("no PlayerRig after 60 s");
+                    stage = 2; start = 1; // fall through to the fail exit
+                }
+                else if (waitStart > 0 && start == 0) Debug.Log($"Quarantine play mode: Player spawned {EditorApplication.timeSinceStartup - waitStart:0.0} s after entering play mode");
                 if (start == 0) start = EditorApplication.timeSinceStartup;
                 double t = EditorApplication.timeSinceStartup - start;
-                var rig = Object.FindAnyObjectByType<PlayerRig>();
                 if (stage == 0 && t > 1)
                 {
                     stage = 1;
