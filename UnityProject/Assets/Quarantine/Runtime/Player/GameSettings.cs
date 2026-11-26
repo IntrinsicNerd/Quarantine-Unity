@@ -79,7 +79,7 @@ namespace Quarantine
         public float pedRadius = 250f;
         public int pedMax = 150;
         // Free Roam gameplay (step 13)
-        public float damageMultiplier = 1f;     // 0 = invulnerable; 0.5 / 1 / 2
+        public float damageMultiplier = 1f;     // 0 = invulnerable; Settings "Cab durability" offers 2 / 1 / 0.5 / 0.25 / 0.1 / 0
         public bool screenShake = true, flashes = true;
         // Audio
         public float masterVolume = 1f, effectsVolume = 0.8f, musicVolume = 0.6f;

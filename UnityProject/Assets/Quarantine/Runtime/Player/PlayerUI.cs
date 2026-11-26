@@ -151,10 +151,11 @@ namespace Quarantine
             enhancedBox.Add(Toggle("Rain", e.rain, v => { e.rain = v; Changed(); }));
 
             Section("Gameplay");
-            var dmgNames = new System.Collections.Generic.List<string> { "Invulnerable", "0.5×", "1×", "2×" };
-            float[] dmgValues = { 0, 0.5f, 1, 2 };
+            // Durability = 1 / damage taken (BACKLOG G1: frequent repairs). Stored as GameSettings.damageMultiplier.
+            var dmgNames = new System.Collections.Generic.List<string> { "Fragile (½×)", "Normal (1×)", "Tough (2×)", "Very tough (4×)", "Tank (10×)", "Invulnerable" };
+            float[] dmgValues = { 2, 1, 0.5f, 0.25f, 0.1f, 0 };
             int dmgIndex = System.Array.IndexOf(dmgValues, s.damageMultiplier);
-            var dmg = new DropdownField("Damage", dmgNames, dmgIndex >= 0 ? dmgIndex : 2);
+            var dmg = new DropdownField("Cab durability", dmgNames, dmgIndex >= 0 ? dmgIndex : 1);
             dmg.RegisterValueChangedCallback(ev => { s.damageMultiplier = dmgValues[dmgNames.IndexOf(ev.newValue)]; Changed(); });
             panel.Add(dmg);
             panel.Add(Toggle("Screen shake on impacts", s.screenShake, v => { s.screenShake = v; Changed(); }));

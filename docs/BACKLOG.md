@@ -29,7 +29,7 @@ Scope: CLAUDE.md puts full gameplay (fares, missions, combat, shops) out of scop
 ## If gameplay is added later
 | ID | Toggle | Why |
 |---|---|---|
-| G1 | Damage taken ×0.25 / ×0.5 / ×1, plus invulnerable | The strongest armor is gone before you cross town. |
+| G1 | Damage taken ×0.25 / ×0.5 / ×1, plus invulnerable | The strongest armor is gone before you cross town. **Done (step 13):** Settings → Gameplay → Cab durability: Fragile ½× / Normal / Tough 2× / Very tough 4× / Tank 10× / Invulnerable. |
 | G2 | Armor strength multiplier; auto-repair or cheaper repairs | Constant trips to the repair bay. |
 | G3 | Mission timers off / ×1.5 / ×2; "late kill still counts" | Every job is timed; bosses must die before the clock runs out (B4). |
 | G4 | No "two more fares" penalty after a failure | He calls the core fare loop tedious. |

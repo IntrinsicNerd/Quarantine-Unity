@@ -98,7 +98,7 @@ namespace Quarantine
 
         void Update()
         {
-            if (rig == null) return;
+            if (rig == null || oneShot2D == null) return; // Start bailed: no game data, no sound
             var s = rig.Settings;
             AudioListener.volume = s.masterVolume;
             float sfx = s.effectsVolume;
