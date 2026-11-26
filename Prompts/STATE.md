@@ -4,7 +4,7 @@ Current step: 10
 Updated: 2026-11-25
 
 ## Next action
-S10-T01: extract DistrictBuilder (Runtime) from Editor/DistrictImporter.cs. CD image: C:/Games/Quarantine_work/cdimage. Env vars unset on this machine: pass paths explicitly.
+Waiting on user: install Unity Hub + 6000.0.45f1 and sign in (winget Hub install failed silently). Then: open UnityProject once (compile), run Quarantine > Import > All Districts and compare reports, Quarantine > Build > Create Boot Scene, Play Boot Scene. Then S10-T04 audio. CD image: C:/Games/Quarantine_work/cdimage.
 
 ## Open question
 
@@ -29,9 +29,9 @@ S10-T01: extract DistrictBuilder (Runtime) from Editor/DistrictImporter.cs. CD i
 ## Board (current step)
 | ID | Task | Owns | Deps | Owner | Status | Acceptance |
 |----|------|------|------|-------|--------|------------|
-| S10-T01 | Move importer build code to Runtime `DistrictBuilder` (in-memory); Editor importer = thin wrapper that saves assets | Runtime/World/DistrictBuilder.cs, Editor/DistrictImporter.cs | - | main | TODO | editor import report unchanged (faces/tris/chunks per district) |
-| S10-T02 | Boot scene: data folder picker + validation, runtime district build, player spawn, district switch | Scenes/Boot.unity, Runtime/Boot/* | T01 | main | TODO | play Boot with empty _Imported -> KCITY drivable with traffic + peds |
-| S10-T03 | Build guard (no _Imported deps), tools/build.ps1, Windows x64 build | Editor/BuildGuard.cs, tools/build.ps1 | T02 | main | TODO | build passes; output has no IMAGEX/game data signatures |
+| S10-T01 | Move importer build code to Runtime `DistrictBuilder` (in-memory); Editor importer = thin wrapper that saves assets | Runtime/World/DistrictBuilder.cs, Editor/DistrictImporter.cs | - | main | CODE (not compiled: Unity not installed) | editor import report unchanged (faces/tris/chunks per district) |
+| S10-T02 | Boot scene: data folder picker + validation, runtime district build, player spawn, district switch | Scenes/Boot.unity, Runtime/Boot/* | T01 | main | CODE (not compiled) | play Boot with empty _Imported -> KCITY drivable with traffic + peds |
+| S10-T03 | Build guard (no _Imported deps), tools/build.ps1, Windows x64 build | Editor/BuildGuard.cs, tools/build.ps1 | T02 | main | CODE (not compiled) | build passes; output has no IMAGEX/game data signatures |
 | S10-T04 | Audio: cab ENG7 loop pitched by speed, AI 3D engines (voice cap), ambient VOCs; CD music streamed from cue/bin (CueSheet in Formats) + own-music folder | Formats/CueSheet.cs, Runtime/Audio/* | T02 | main | TODO | cue test vs real cue; user hears engine/music |
 | S10-T05 | Performance pass at 4K, max traffic/peds; numbers in PROGRESS | as needed | T02 | main | TODO | stable fps recorded |
 | S10-T06 | Optional texture upscaling: tools/upscale_textures.ps1 (Real-ESRGAN ncnn) + Original/Upscaled toggle | tools/, DistrictBuilder | T01 | main | TODO | upscaled set loads; tiling artifacts noted |
@@ -72,3 +72,4 @@ none
 - 2026-11-24 02:30 subagent:peds: S09-T01 code done, Unity batches NOT run (user editor open). 601 Formats tests pass. PED: 8 views x 2 walk phases, linear; walkways at +/-160 (no raised kerb, pavement = separate floor polys); no SCITY peds. Checkpoint commit (unverified in Unity)
 - 2026-11-24 03:10 main: editor closed; ran Unity batches. **Step 09 DONE**: ped soak 10 min x 6 districts PASS (0 off-floor/in-wall/overlaps), angle grid + street renders checked
 - 2026-11-25 main: step 10 planned (T01-T07, one lane: Unity allows one editor per project). CD music streams from the user's cue/bin instead of being ripped. Env vars unset on this machine
+- 2026-11-25 main: new machine set up (setx env vars, fetch_tools, reference/ re-cloned; 601 tests pass). Unity Hub winget install failed silently: user installing. Checkpoint: CueSheet (2 tests pass vs real cue, 11 tracks), DistrictBuilder (Runtime) + thin importer, QuarantineBoot (folder picker + runtime build), BuildTool (guard + batch build), tools/build.ps1 (signature scan verified on real IMG/VOC). NOT compiled yet

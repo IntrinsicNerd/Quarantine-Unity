@@ -91,6 +91,15 @@ namespace Quarantine
             panel.Add(Enum("Lighting", s.lighting, v => { s.lighting = v; Changed(); }));
 
             Section("World");
+            var boot = QuarantineBoot.Instance;
+            if (boot != null)
+            {
+                var names = Textures.Districts.Select(d => $"{d.Stem} ({d.Name})").ToList();
+                var cur = names.Find(n => n.StartsWith(boot.Stem + " ")) ?? names[0];
+                var dist = new DropdownField("District (reloads)", names, cur);
+                dist.RegisterValueChangedCallback(e => boot.LoadDistrict(e.newValue.Split(' ')[0]));
+                panel.Add(dist);
+            }
             panel.Add(Toggle("Traffic", s.traffic, v => { s.traffic = v; Changed(); }));
             panel.Add(Slider("Traffic density (cars per road cell)", s.trafficDensity, 0, 0.5f, v => { s.trafficDensity = v; Changed(); }));
             panel.Add(Slider("Traffic radius (m, 0 = whole district)", s.trafficRadius, 0, 3000, v => { s.trafficRadius = v; Changed(); }));
@@ -104,6 +113,7 @@ namespace Quarantine
             var close = new Button(() => { rig.MenuOpen = false; Refresh(); }) { text = "Resume (Esc)" };
             close.style.marginTop = 12;
             panel.Add(close);
+            if (!Application.isEditor) panel.Add(new Button(Application.Quit) { text = "Quit" });
             return panel;
         }
 
