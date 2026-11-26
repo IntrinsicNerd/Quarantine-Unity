@@ -62,6 +62,9 @@ sealed class MainForm : Form
         menu.Items.Add(file);
         menu.Items.Add(export);
         menu.Items.Add(tools);
+        var palette = new ToolStripMenuItem("&Palette");
+        palette.DropDownItems.Add("Emissive picker…", null, (_, _) => new EmissivePickerForm(this.g).Show(this));
+        menu.Items.Add(palette);
         MainMenuStrip = menu;
 
         var dump = new Button { Text = "Dump to JSON (debug)", Dock = DockStyle.Top, Height = 26 };

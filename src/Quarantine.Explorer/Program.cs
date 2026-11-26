@@ -13,6 +13,10 @@ static class Program
             return SelfTest.Run(args[1]);
         if (args.Length >= 1 && (args[0] == "--render" || args[0] == "--render-spawn"))
             return RenderCommand.Run(args);
+        if (args.Length >= 3 && args[0] == "--emissive-sheet")
+            return DistrictArt.SheetCommand(args);
+        if (args.Length >= 1 && args[0] == "--propose-lamps")
+            return LampProposal.Command(args);
 
         var g = DataFolder.Choose(forcePicker: false);
         if (g == null) return 1;

@@ -1,0 +1,124 @@
+{
+  "lamps": [
+    {
+      "district": "CITY",
+      "bank": 15,
+      "image": 7
+    },
+    {
+      "district": "CITY",
+      "bank": 15,
+      "image": 9
+    },
+    {
+      "district": "KCITY",
+      "bank": 15,
+      "image": 0
+    },
+    {
+      "district": "KCITY",
+      "bank": 15,
+      "image": 2
+    },
+    {
+      "district": "KCITY",
+      "bank": 15,
+      "image": 3
+    },
+    {
+      "district": "KCITY",
+      "bank": 15,
+      "image": 4
+    },
+    {
+      "district": "KCITY",
+      "bank": 15,
+      "image": 5
+    },
+    {
+      "district": "KCITY",
+      "bank": 15,
+      "image": 6
+    },
+    {
+      "district": "KCITY",
+      "bank": 15,
+      "image": 7
+    },
+    {
+      "district": "KCITY",
+      "bank": 15,
+      "image": 8
+    },
+    {
+      "district": "KCITY",
+      "bank": 15,
+      "image": 9
+    },
+    {
+      "district": "KCITY",
+      "bank": 15,
+      "image": 10
+    },
+    {
+      "district": "PCITY",
+      "bank": 6,
+      "image": 9
+    },
+    {
+      "district": "PCITY",
+      "bank": 6,
+      "image": 10
+    },
+    {
+      "district": "PCITY",
+      "bank": 6,
+      "image": 11
+    },
+    {
+      "district": "PCITY",
+      "bank": 7,
+      "image": 9
+    },
+    {
+      "district": "PCITY",
+      "bank": 8,
+      "image": 11
+    },
+    {
+      "district": "PCITY",
+      "bank": 9,
+      "image": 9
+    },
+    {
+      "district": "JCITY",
+      "bank": 15,
+      "image": 2
+    },
+    {
+      "district": "JCITY",
+      "bank": 15,
+      "image": 3
+    },
+    {
+      "district": "JCITY",
+      "bank": 15,
+      "image": 8
+    },
+    {
+      "district": "WCITY",
+      "bank": 15,
+      "image": 2
+    },
+    {
+      "district": "WCITY",
+      "bank": 15,
+      "image": 4
+    },
+    {
+      "district": "WCITY",
+      "bank": 15,
+      "image": 5
+    }
+  ]
+}

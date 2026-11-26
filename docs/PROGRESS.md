@@ -1,5 +1,64 @@
 # Progress
 
+## Step 10b: optional enhanced visual mode — DONE (2026-11-25, Unity 6000.6.10f1)
+**Done**
+- **Visual Mode: Original / Enhanced** in Settings, with a toggle for every effect (Post, Materials, Lighting, Atmosphere) and a Display filter. Live, persisted. Original ignores every Enhanced setting.
+- **Post** (`Runtime/Enhanced/PostFx.cs`, Volume built at runtime):
+  - Neutral/ACES tonemapping and three grades (Original-ish, Neon noir, Smog).
+  - Bloom, SSAO, vignette, grain; motion blur and chromatic aberration off by default.
+  - STP upscaling when render scale < 1.
+- **Display filters** (`RetroFeature.cs`, both modes, cockpit included):
+  - CRT: curvature, scanlines, phosphor mask.
+  - VGA: a 320×200 point grid snapped to the district palette through a runtime lookup texture.
+- **Lighting and materials** (`LightingRig.cs`, `MaterialsFx.cs`, `EnhancedLighting.hlsl`, all behind `QUARANTINE_ENHANCED`):
+  - URP Forward+ main light with 4 shadow cascades out to 400 m, plus additional lights.
+  - Day/Dusk/Night presets.
+  - Street lights at 24 lamp sprite types (`Settings/Resources/LampFixtures.json`), with the nearest 96 lit.
+  - Headlights on the cab and nearby cars.
+  - Emissive glow from palette indices (`EmissivePalette.json`), normal maps from luminance, a roughness term.
+  - Height fog, and rain (particles plus wet roads).
+  - The derived maps are built in memory, so the editor scenes and the Boot runtime build both work without re-importing.
+- Explorer ▸ Palette ▸ **Emissive picker** chooses which palette indices glow. Only the index list is committed.
+- **Settings ▸ Benchmark ▸ Run benchmark** (user request) runs the step-10 `BenchmarkRunner` with the current settings and shows avg / 1% low / worst on screen and in `benchmark.txt`.
+- Before/after pairs are in `docs/screenshots/enhanced/` and `docs/screenshots/enhanced/lighting/` (gitignored, game art).
+
+**Verified**
+- **Original is pixel-identical** to the pre-10b baseline on 6000.6.10f1: spawn and cockpit both PSNR ∞, re-measured by main after both lanes landed.
+- 0 C# and 0 shader errors in Unity. 603 Formats tests pass.
+- Settings round-trip for every field.
+- The menu benchmark completes in Enhanced, at 4.9 ms average and 7.6 ms 1% low in a small batch window.
+
+**Frame time at 2560×1440, 4× MSAA, RTX 4060, KCITY spawn (ms)**
+
+| Case | ms |
+|---|---:|
+| Original | 1.25–1.33 |
+| Enhanced: all post off / all night lighting | 2.67 / 3.23 |
+| SSAO | +1.2 |
+| Rain | +~3 |
+| Bloom, grades, vignette, grain, emissive, fog, headlights, street lights | under 0.5 each (noise level) |
+| Original + CRT / VGA | 1.72 / 1.82 |
+
+Every case stays well under 16.7 ms.
+
+**Needs a human (taste)**
+- Night is quite dark.
+- Lamp sprites blow out to near-white.
+- ACES and Smog strength (Smog turns the sky brown).
+- SSAO is subtle.
+- CRT strength at 1440p.
+- Whether to keep the normal maps and roughness.
+- The emissive set (two false positives: yellow road arrows and all-yellow signs).
+- Motion blur, which needs Play mode.
+
+**Not verified / skipped**
+- The Boot-scene runtime path and Play mode with Enhanced.
+- The cab's headlight pool doesn't show in the cockpit batch render (it does in the spawn render).
+- No volumetrics or screen-space reflections.
+- No emissive on vehicles or pedestrians.
+- Rain's particle shader must be added to Always Included Shaders for player builds (marked as a `shortcut:` in the code).
+- **On this machine, opening Unity empties `UniversalRenderPipelineGlobalSettings.asset`'s list and re-saves three project-settings files.** Those changes were restored, not committed.
+
 ## Step 10: audio, runtime import, build — DONE (2026-11-25)
 **Done**
 - **Unity moved to 6000.6.10f1** (URP 17.6.0, Input System 1.20.1), because the Hub no longer offers 6000.0.45f1. The only code change needed was replacing the deprecated `FindObjectsSortMode` calls.

@@ -4,7 +4,7 @@ Current step: 10b
 Updated: 2026-11-25
 
 ## Next action
-10b lanes resumed on Unity 6000.6.10f1 (Hub default folder on this machine). Original baseline re-captured at the merge commit: docs/screenshots/enhanced/baseline_6000.6 (gitignored). subagent:post also owns S10b-T05 (Settings > Run benchmark button reusing BenchmarkRunner). Do NOT commit UniversalRenderPipelineGlobalSettings.asset changes: Unity on this machine empties its m_List; restore it with git restore. When both lanes report: verify, docs, commit.
+All non-optional steps are DONE. Push to origin (user OK: "after 10b"). Then: user taste review of the 10b before/after pairs; optional step 11 only if the user opts in; S10-T06 texture upscaling pending the client.
 
 ## Open question
 (none blocking) S10-T06 texture upscaling skipped pending the client: optional in the prompt, needs a Real-ESRGAN download.
@@ -23,20 +23,15 @@ Updated: 2026-11-25
 | 08 | 08_traffic.md | DONE | include docs/BACKLOG.md Q4 aggression, Q5 density, Q7 blimps |
 | 09 | 09_pedestrians.md | DONE | include docs/BACKLOG.md Q6 ped types |
 | 10 | 10_polish_and_build.md | DONE | Unity 6000.6.10f1; T06 upscaling skipped pending client; user to listen to audio + click folder screen; player benchmark = -benchmark flag only (in-game button -> S10b-T05) |
-| 10b | 10b_enhanced_visuals.md | IN_PROGRESS | user chose 10b; lanes paused for the merge, WIP in git stash |
+| 10b | 10b_enhanced_visuals.md | DONE | Original pixel-identical; taste review pending (docs/PROGRESS.md) |
 | 11 | 11_OPTIONAL_reverse_engineer_ai.md | SKIPPED (optional — user must opt in) | |
 
 ## Board (current step)
 | ID | Task | Owns | Deps | Owner | Status | Acceptance |
 |----|------|------|------|-------|--------|------------|
-| S10b-T01 | Settings contract (EnhancedSettings, DisplayFilter, GameSettings.Applied event) + Original baseline renders | Runtime/Player/GameSettings.cs | - | main | DONE | compiles; baseline captured |
-| S10b-T02 | Lit path in District/Vehicle shaders (keyword-gated), emissive palette masks + Explorer palette picker + committed index config, normal/roughness maps, time of day, street lights (fixture config), headlights, shadows, enhanced fog, rain, (volumetrics optional) | Shaders/*, Editor/DistrictImporter*, Runtime/Enhanced/Lighting*, src/Quarantine.Explorer/*, Settings/EmissivePalette | T01 | subagent:lighting | IN_PROGRESS | effects work; Original unchanged |
-| S10b-T03 | URP Volume profiles (tonemap/grades/bloom/SSAO/vignette/grain/motion blur/CA), STP upscaler, CRT + VGA renderer features, Visual Mode + per-effect UI in PlayerUI, before/after screenshot + perf harness | Runtime/Enhanced/Post*, Runtime/Enhanced/Retro*, Shaders/Retro*, Runtime/Player/PlayerUI.cs, Editor/EnhancedTest.cs, Settings/Volume* | T01 | subagent:post | DONE | harness produces all pairs + perf |
-| S10b-T05 | Settings > Run benchmark button (reuse BenchmarkRunner; results on screen + file) | Runtime/Player/PlayerUI.cs, Runtime/BenchmarkRunner.cs | T03 | subagent:post | DONE | button runs benchmark, results shown |
-| S10b-T04 | Verify, docs, commit | docs/* | T02,T03 | main | TODO | acceptance |
 
 ## Lanes / active workers
-- subagent:lighting S10b-T02, subagent:post S10b-T03 (disjoint files; shared contract = GameSettings.cs, main-owned)
+none
 
 ## Log
 - 2026-11-23 17:15 main: runner initialized (git init, STATE.md, session-start block in CLAUDE.md)
@@ -79,3 +74,4 @@ Updated: 2026-11-25
 - 2026-11-25 main: pulled origin/main (step 10 from the other machine) and merged with no rebase. Conflict only in STATE.md. 10b WIP stashed. In-game benchmark request: step 10 already has a -benchmark flag (BenchmarkRunner); the remaining ask is a Settings button (S10b-T05)
 - 2026-11-25 main: synced the stale Formats DLL (missing CueSheet), re-captured the Original baseline on 6000.6.10f1, restored a URP global settings file Unity emptied on open, restored 10b WIP (no conflicts), resumed lanes
 - 2026-11-25 subagent:post: S10b-T03 + T05 done on 6000.6.10f1. Post (runtime Volume, grades, bloom, SSAO, STP), CRT/VGA filters, Settings > Run benchmark. Original bit-identical (inf PSNR). Perf at 1440p: Original 1.25 ms, CRT 1.72, VGA 1.82, SSAO +1.2 ms. Lighting lane still running
+- 2026-11-25 main: **Step 10b DONE**. Lighting lane landed; main re-verified Original PSNR inf (spawn + cockpit), 0 C#/shader errors, menu benchmark runs in Enhanced, 603 tests

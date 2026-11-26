@@ -1,4 +1,4 @@
-// Directional billboard sprites (traffic, later pedestrians). Unlit, alpha-clipped, point-sampled from a Texture2DArray
+// Directional billboard sprites (traffic, pedestrians). Unlit in Original; lit in Enhanced (step 10b, EnhancedLighting.hlsl); alpha-clipped, point-sampled from a Texture2DArray
 // built at runtime (no game data in this file). Per renderer (MaterialPropertyBlock, see DirectionalBillboard):
 //   _MainArr = the bank, _Layer = array layer, _Flip = 1 mirrors U, _Size = quad size in metres (x, y).
 // The mesh is a bottom-centred unit quad; it turns to the camera around the vertical axis like the District billboards.
@@ -26,7 +26,14 @@ Shader "Quarantine/Vehicle"
             #pragma fragment frag
             #pragma require 2darray
             #pragma multi_compile _ QUARANTINE_FOG
+            #pragma multi_compile _ QUARANTINE_ENHANCED
+            // Lighting keywords: only read by the QUARANTINE_ENHANCED code (step 10b; sprites take no shadows, just light).
+            #pragma multi_compile _ _ADDITIONAL_LIGHTS
+            #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #if QUARANTINE_ENHANCED
+            #include "EnhancedLighting.hlsl"
+            #endif
 
             TEXTURE2D_ARRAY(_MainArr);
             SAMPLER(sampler_MainArr);
@@ -40,7 +47,13 @@ Shader "Quarantine/Vehicle"
             float4 _QuarantineFogParams;
 
             struct Attributes { float3 positionOS : POSITION; float2 uv : TEXCOORD0; };
-            struct Varyings { float4 positionCS : SV_POSITION; float2 uv : TEXCOORD0; float viewDepth : TEXCOORD1; };
+            struct Varyings
+            {
+                float4 positionCS : SV_POSITION; float2 uv : TEXCOORD0; float viewDepth : TEXCOORD1;
+            #if QUARANTINE_ENHANCED
+                float3 positionWS : TEXCOORD2;
+            #endif
+            };
 
             Varyings vert(Attributes i)
             {
@@ -52,6 +65,9 @@ Shader "Quarantine/Vehicle"
                 o.positionCS = TransformWorldToHClip(ws);
                 o.viewDepth = -TransformWorldToView(ws).z;
                 o.uv = float2(_Flip > 0.5 ? 1 - i.uv.x : i.uv.x, i.uv.y);
+            #if QUARANTINE_ENHANCED
+                o.positionWS = ws;
+            #endif
                 return o;
             }
 
@@ -60,6 +76,11 @@ Shader "Quarantine/Vehicle"
                 half4 c = SAMPLE_TEXTURE2D_ARRAY(_MainArr, sampler_MainArr, i.uv, _Layer);
                 clip(c.a - 0.5);
                 half3 rgb = c.rgb;
+            #if QUARANTINE_ENHANCED
+                // Painted sprites: half-Lambert towards the camera, a little self-light so cars don't vanish at night.
+                rgb = QuarantineLit(rgb, i.positionWS, QuarantineSpriteNormal(i.positionWS), i.positionCS, 0, true) + rgb * 0.08;
+                rgb = QuarantineEnhancedFog(rgb, i.positionWS, i.viewDepth);
+            #endif
             #if QUARANTINE_FOG
                 rgb = lerp(rgb, _QuarantineFogColor.rgb, saturate((i.viewDepth - _QuarantineFogParams.x) / max(1e-3, _QuarantineFogParams.y - _QuarantineFogParams.x)));
             #endif
