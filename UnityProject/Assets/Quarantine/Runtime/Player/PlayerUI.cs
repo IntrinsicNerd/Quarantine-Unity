@@ -29,7 +29,7 @@ namespace Quarantine
             debug.style.paddingLeft = debug.style.paddingRight = 6; debug.style.paddingTop = debug.style.paddingBottom = 4;
             debug.style.fontSize = 13;
             root.Add(debug);
-            hint = new Label("Esc settings · F1 fly · F2 cab↔fly · F3 debug · F4 lanes · H HUD");
+            hint = new Label("Esc settings · F1 fly · F2 cab↔fly · F3 debug · F4 lanes · H HUD · C next track");
             hint.style.position = Position.Absolute; hint.style.right = 8; hint.style.bottom = 6;
             hint.style.color = new Color(1, 1, 1, 0.5f); hint.style.fontSize = 11;
             root.Add(hint);
@@ -110,6 +110,14 @@ namespace Quarantine
             panel.Add(Slider("Pedestrian radius (m, 0 = whole district)", s.pedRadius, 0, 1000, v => { s.pedRadius = v; Changed(); }));
             panel.Add(SliderI("Pedestrian max", s.pedMax, 0, 1000, v => { s.pedMax = v; Changed(); }));
 
+            Section("Audio");
+            panel.Add(Slider("Master volume", s.masterVolume, 0, 1, v => { s.masterVolume = v; Changed(); }));
+            panel.Add(Slider("Effects volume", s.effectsVolume, 0, 1, v => { s.effectsVolume = v; Changed(); }));
+            panel.Add(Slider("Music volume", s.musicVolume, 0, 1, v => { s.musicVolume = v; Changed(); }));
+            panel.Add(Enum("Music (C = next track)", s.musicSource, v => { s.musicSource = v; Changed(); }));
+            panel.Add(Text("CD image (.cue or its folder; empty = QUARANTINE_CD_DIR)", s.cdPath, v => { s.cdPath = v; Changed(); }));
+            panel.Add(Text("Own music folder (.ogg/.wav/.mp3)", s.musicFolder, v => { s.musicFolder = v; Changed(); }));
+
             var close = new Button(() => { rig.MenuOpen = false; Refresh(); }) { text = "Resume (Esc)" };
             close.style.marginTop = 12;
             panel.Add(close);
@@ -121,6 +129,13 @@ namespace Quarantine
         {
             var t = new Toggle(label) { value = value };
             t.RegisterValueChangedCallback(e => set(e.newValue));
+            return t;
+        }
+
+        static TextField Text(string label, string value, System.Action<string> set)
+        {
+            var t = new TextField(label) { value = value, isDelayed = true }; // apply on Enter / focus loss, not per keystroke
+            t.RegisterValueChangedCallback(e => set(e.newValue.Trim().Trim('"')));
             return t;
         }
 
@@ -183,6 +198,10 @@ namespace Quarantine
                 var ped = traffic.peds;
                 sb.Append($"\npeds {(rig.Settings.pedestrians ? "on" : "off")}: {ped.LivePeds}/{ped.TargetPeds}, fleeing {ped.Fleeing} (events {ped.FleeEvents}), hailing {ped.Hailing}, waiting to cross {ped.Waiting}   {ped.Status}");
             }
+            var sfx = rig.GetComponent<QuarantineAudio>();
+            var music = rig.GetComponent<MusicPlayer>();
+            if (sfx != null) sb.Append($"\naudio: {sfx.Status}");
+            if (music != null) sb.Append($"\nmusic: {music.Status}   {music.NowPlaying}");
             return sb.ToString();
         }
     }

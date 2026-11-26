@@ -45,6 +45,13 @@ namespace Quarantine
         [Tooltip("Peds live within this many metres of the camera (they are too small to see much further).")]
         public float pedRadius = 250f;
         public int pedMax = 150;
+        // Audio
+        public float masterVolume = 1f, effectsVolume = 0.8f, musicVolume = 0.6f;
+        public MusicSource musicSource = MusicSource.CD;
+        [Tooltip("CD image: a .cue file or the folder holding it (BIN/CUE with audio tracks). Empty = %QUARANTINE_CD_DIR%.")]
+        public string cdPath = "";
+        [Tooltip("Folder of your own .ogg/.wav/.mp3 files.")]
+        public string musicFolder = "";
 
         [NonSerialized] public string prefix = DefaultPrefix;
 
