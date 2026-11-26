@@ -14,7 +14,7 @@ namespace Quarantine
         public PlayerRig rig;
 
         VisualElement menu;
-        Label debug, hint;
+        Label debug, hint, bench;
         DistrictRoot district;
         TrafficSystem traffic;
         float fpsTimer; int fpsFrames; float fps;
@@ -33,6 +33,12 @@ namespace Quarantine
             hint.style.position = Position.Absolute; hint.style.right = 8; hint.style.bottom = 6;
             hint.style.color = new Color(1, 1, 1, 0.5f); hint.style.fontSize = 11;
             root.Add(hint);
+            bench = new Label { name = "benchmark-result" };
+            bench.style.position = Position.Absolute; bench.style.left = 8; bench.style.bottom = 6;
+            bench.style.color = Color.white; bench.style.backgroundColor = new Color(0, 0, 0, 0.6f);
+            bench.style.paddingLeft = bench.style.paddingRight = 6; bench.style.paddingTop = bench.style.paddingBottom = 4;
+            bench.style.fontSize = 14; bench.style.display = DisplayStyle.None;
+            root.Add(bench);
             traffic = rig.GetComponent<TrafficSystem>();
             menu = BuildMenu();
             root.Add(menu);
@@ -88,7 +94,40 @@ namespace Quarantine
             panel.Add(Slider("Fog distance (m)", s.fogDistance, 50, 5000, v => { s.fogDistance = v; Changed(); }));
             panel.Add(Toggle("Mipmaps", s.mipmaps, v => { s.mipmaps = v; Changed(); }));
             panel.Add(Slider("Render scale", s.renderScale, 0.25f, 2f, v => { s.renderScale = v; Changed(); }));
-            panel.Add(Enum("Lighting", s.lighting, v => { s.lighting = v; Changed(); }));
+            panel.Add(Enum("Display filter", s.display, v => { s.display = v; Changed(); }));
+
+            // Step 10b: Visual Mode + every EnhancedSettings toggle, greyed out in Original (where they are all ignored).
+            var e = s.enhanced;
+            var enhancedBox = new VisualElement();
+            panel.Add(Enum("Visual mode", s.lighting, v => { s.lighting = v; enhancedBox.SetEnabled(s.IsEnhanced); Changed(); }));
+            Section("Enhanced");
+            panel.Add(enhancedBox);
+            enhancedBox.SetEnabled(s.IsEnhanced);
+            void Sub(string text) { var l = new Label(text); l.style.marginTop = 4; l.style.color = new Color(0.75f, 0.75f, 0.85f); enhancedBox.Add(l); }
+            Sub("Post");
+            enhancedBox.Add(Enum("Tonemapping", e.tonemap, v => { e.tonemap = v; Changed(); }));
+            enhancedBox.Add(Enum("Colour grade", e.grade, v => { e.grade = v; Changed(); }));
+            enhancedBox.Add(Toggle("Bloom", e.bloom, v => { e.bloom = v; Changed(); }));
+            enhancedBox.Add(Toggle("Ambient occlusion (SSAO)", e.ssao, v => { e.ssao = v; Changed(); }));
+            enhancedBox.Add(Toggle("Vignette", e.vignette, v => { e.vignette = v; Changed(); }));
+            enhancedBox.Add(Toggle("Film grain", e.filmGrain, v => { e.filmGrain = v; Changed(); }));
+            enhancedBox.Add(Toggle("Motion blur", e.motionBlur, v => { e.motionBlur = v; Changed(); }));
+            enhancedBox.Add(Toggle("Chromatic aberration", e.chromaticAberration, v => { e.chromaticAberration = v; Changed(); }));
+            enhancedBox.Add(Toggle("STP upscaler (render scale < 1)", e.upscaler, v => { e.upscaler = v; Changed(); }));
+            Sub("Materials");
+            enhancedBox.Add(Toggle("Emissive windows / signs", e.emissive, v => { e.emissive = v; Changed(); }));
+            enhancedBox.Add(Slider("Normal map strength (0 = off)", e.normalStrength, 0, 2, v => { e.normalStrength = v; Changed(); }));
+            enhancedBox.Add(Toggle("Roughness", e.roughness, v => { e.roughness = v; Changed(); }));
+            Sub("Lighting");
+            enhancedBox.Add(Enum("Time of day", e.timeOfDay, v => { e.timeOfDay = v; Changed(); }));
+            enhancedBox.Add(Toggle("Street lights", e.streetLights, v => { e.streetLights = v; Changed(); }));
+            enhancedBox.Add(Toggle("Headlights", e.headlights, v => { e.headlights = v; Changed(); }));
+            enhancedBox.Add(Toggle("Shadows", e.shadows, v => { e.shadows = v; Changed(); }));
+            Sub("Atmosphere");
+            enhancedBox.Add(Toggle("Fog", e.fog, v => { e.fog = v; Changed(); }));
+            enhancedBox.Add(Slider("Fog density", e.fogDensity, 0, 0.03f, v => { e.fogDensity = v; Changed(); }));
+            enhancedBox.Add(Toggle("Volumetric light", e.volumetrics, v => { e.volumetrics = v; Changed(); }));
+            enhancedBox.Add(Toggle("Rain", e.rain, v => { e.rain = v; Changed(); }));
 
             Section("World");
             var boot = QuarantineBoot.Instance;
@@ -118,11 +157,26 @@ namespace Quarantine
             panel.Add(Text("CD image (.cue or its folder; empty = QUARANTINE_CD_DIR)", s.cdPath, v => { s.cdPath = v; Changed(); }));
             panel.Add(Text("Own music folder (.ogg/.wav/.mp3)", s.musicFolder, v => { s.musicFolder = v; Changed(); }));
 
+            Section("Benchmark");
+            panel.Add(new Button(() => RunBenchmark()) { text = "Run benchmark (20 s spin with the current settings)" });
+
             var close = new Button(() => { rig.MenuOpen = false; Refresh(); }) { text = "Resume (Esc)" };
             close.style.marginTop = 12;
             panel.Add(close);
             if (!Application.isEditor) panel.Add(new Button(Application.Quit) { text = "Quit" });
             return panel;
+        }
+
+        /// <summary>Settings ▸ Run benchmark: closes the menu and runs <see cref="BenchmarkRunner"/> with the current settings;
+        /// the result stays on screen (bottom left) and is appended to the runner's usual output file.</summary>
+        public BenchmarkRunner RunBenchmark(float seconds = 20f, float warmup = 3f)
+        {
+            rig.MenuOpen = false; Refresh();
+            var b = BenchmarkRunner.StartFromMenu(rig, seconds, warmup);
+            bench.text = $"Benchmark running ({warmup + seconds:0} s)…";
+            bench.style.display = DisplayStyle.Flex;
+            b.Finished += r => bench.text = "Benchmark: " + r.Summary + "\n→ " + r.outPath;
+            return b;
         }
 
         static Toggle Toggle(string label, bool value, System.Action<bool> set)

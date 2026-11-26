@@ -18,6 +18,24 @@ namespace Quarantine
         public PlayerRig rig;
         public float seconds = 30f, warmup = 5f;
         public string outPath;
+        /// <summary>Settings ▸ Run benchmark (<see cref="StartFromMenu"/>): keep the player's current settings (Visual Mode,
+        /// Enhanced toggles, render scale, resolution), don't quit, and leave <see cref="Summary"/> for the menu.</summary>
+        public bool fromMenu;
+        /// <summary>One-line result once finished (null while running).</summary>
+        public string Summary { get; private set; }
+        public bool Running => enabled && Summary == null;
+        public event Action<BenchmarkRunner> Finished;
+
+        /// <summary>Starts (or restarts) a benchmark with the current settings; the report goes to the usual output file.</summary>
+        public static BenchmarkRunner StartFromMenu(PlayerRig rig, float seconds = 20f, float warmup = 3f)
+        {
+            var old = rig.GetComponent<BenchmarkRunner>();
+            if (old != null) Destroy(old);
+            Requested(out _, out string path);
+            var b = rig.gameObject.AddComponent<BenchmarkRunner>();
+            b.rig = rig; b.seconds = seconds; b.warmup = warmup; b.outPath = path; b.fromMenu = true;
+            return b;
+        }
 
         readonly List<float> frames = new List<float>();
         float t, yaw = float.NaN;
@@ -35,6 +53,7 @@ namespace Quarantine
 
         IEnumerator Start()
         {
+            if (fromMenu) { yield return null; yield return null; ready = true; yield break; } // skip the menu-close frames
             Screen.SetResolution(Display.main.systemWidth, Display.main.systemHeight, FullScreenMode.FullScreenWindow);
             yield return null;
             var s = new GameSettings
@@ -65,17 +84,23 @@ namespace Quarantine
 
             var sorted = frames.OrderBy(x => x).ToList();
             float avg = frames.Average(), p99 = sorted[(int)(sorted.Count * 0.99f)], worst = sorted[sorted.Count - 1];
+            float low1 = sorted.Skip((int)(sorted.Count * 0.99f)).Average(); // "1% low": mean of the slowest 1% of frames
+            var st = rig.Settings;
             var traffic = rig.GetComponent<TrafficSystem>();
             int w = Mathf.RoundToInt(Screen.width * rig.Settings.renderScale), h = Mathf.RoundToInt(Screen.height * rig.Settings.renderScale);
-            string report = $"Quarantine player benchmark {DateTime.Now:yyyy-MM-dd HH:mm}: {QuarantineBoot.Instance?.Stem}, {SystemInfo.graphicsDeviceName}, " +
+            string report = $"Quarantine player benchmark {DateTime.Now:yyyy-MM-dd HH:mm}: {QuarantineBoot.Instance?.Stem ?? FindAnyObjectByType<DistrictRoot>()?.stem}, {SystemInfo.graphicsDeviceName}, " +
                 $"{SystemInfo.processorType}\n" +
-                $"screen {Screen.width}x{Screen.height} x render scale {rig.Settings.renderScale:0.00} = {w}x{h} internal, VSync off, {seconds:0} s spin after {warmup:0} s warm-up\n" +
+                $"screen {Screen.width}x{Screen.height} x render scale {rig.Settings.renderScale:0.00} = {w}x{h} internal, VSync {(rig.Settings.vSync ? "on" : "off")}, {seconds:0} s spin after {warmup:0} s warm-up\n" +
                 $"cars {traffic?.LiveCars}/{traffic?.TargetCars}, peds {traffic?.peds?.LivePeds}/{traffic?.peds?.TargetPeds}\n" +
-                $"frames {frames.Count}: avg {avg:0.00} ms ({1000 / avg:0} fps), 99th pct {p99:0.00} ms ({1000 / p99:0} fps), worst {worst:0.00} ms\n";
-            File.AppendAllText(outPath, report);
+                $"visual mode {st.lighting}, display {st.display}{(fromMenu ? ", menu run with the current settings" : "")}, enhanced {JsonUtility.ToJson(st.enhanced)}\n" +
+                $"frames {frames.Count}: avg {avg:0.00} ms ({1000 / avg:0} fps), 99th pct {p99:0.00} ms ({1000 / p99:0} fps), 1% low {low1:0.00} ms, worst {worst:0.00} ms\n";
+            Summary = $"{1000 / avg:0} fps avg · {avg:0.00} ms avg · {low1:0.00} ms 1% low · {worst:0.00} ms worst  ({frames.Count} frames, {w}x{h}, {st.lighting}, {st.display})";
+            try { File.AppendAllText(outPath, report); }
+            catch (Exception e) { Debug.LogWarning("Quarantine benchmark: could not write " + outPath + ": " + e.Message); }
             Debug.Log(report);
-            Application.Quit();
             enabled = false;
+            Finished?.Invoke(this);
+            if (!fromMenu) Application.Quit();
         }
     }
 }

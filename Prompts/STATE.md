@@ -31,8 +31,8 @@ Updated: 2026-11-25
 |----|------|------|------|-------|--------|------------|
 | S10b-T01 | Settings contract (EnhancedSettings, DisplayFilter, GameSettings.Applied event) + Original baseline renders | Runtime/Player/GameSettings.cs | - | main | DONE | compiles; baseline captured |
 | S10b-T02 | Lit path in District/Vehicle shaders (keyword-gated), emissive palette masks + Explorer palette picker + committed index config, normal/roughness maps, time of day, street lights (fixture config), headlights, shadows, enhanced fog, rain, (volumetrics optional) | Shaders/*, Editor/DistrictImporter*, Runtime/Enhanced/Lighting*, src/Quarantine.Explorer/*, Settings/EmissivePalette | T01 | subagent:lighting | IN_PROGRESS | effects work; Original unchanged |
-| S10b-T03 | URP Volume profiles (tonemap/grades/bloom/SSAO/vignette/grain/motion blur/CA), STP upscaler, CRT + VGA renderer features, Visual Mode + per-effect UI in PlayerUI, before/after screenshot + perf harness | Runtime/Enhanced/Post*, Runtime/Enhanced/Retro*, Shaders/Retro*, Runtime/Player/PlayerUI.cs, Editor/EnhancedTest.cs, Settings/Volume* | T01 | subagent:post | IN_PROGRESS | harness produces all pairs + perf |
-| S10b-T05 | Settings > Run benchmark button (reuse BenchmarkRunner; results on screen + file) | Runtime/Player/PlayerUI.cs, Runtime/BenchmarkRunner.cs | T03 | subagent:post | IN_PROGRESS | button runs benchmark, results shown |
+| S10b-T03 | URP Volume profiles (tonemap/grades/bloom/SSAO/vignette/grain/motion blur/CA), STP upscaler, CRT + VGA renderer features, Visual Mode + per-effect UI in PlayerUI, before/after screenshot + perf harness | Runtime/Enhanced/Post*, Runtime/Enhanced/Retro*, Shaders/Retro*, Runtime/Player/PlayerUI.cs, Editor/EnhancedTest.cs, Settings/Volume* | T01 | subagent:post | DONE | harness produces all pairs + perf |
+| S10b-T05 | Settings > Run benchmark button (reuse BenchmarkRunner; results on screen + file) | Runtime/Player/PlayerUI.cs, Runtime/BenchmarkRunner.cs | T03 | subagent:post | DONE | button runs benchmark, results shown |
 | S10b-T04 | Verify, docs, commit | docs/* | T02,T03 | main | TODO | acceptance |
 
 ## Lanes / active workers
@@ -78,3 +78,4 @@ Updated: 2026-11-25
 - 2026-11-25 10:30 user: add an in-game benchmark (Settings button + -benchmark flag) -> added as section 4b of Prompts/10_polish_and_build.md
 - 2026-11-25 main: pulled origin/main (step 10 from the other machine) and merged with no rebase. Conflict only in STATE.md. 10b WIP stashed. In-game benchmark request: step 10 already has a -benchmark flag (BenchmarkRunner); the remaining ask is a Settings button (S10b-T05)
 - 2026-11-25 main: synced the stale Formats DLL (missing CueSheet), re-captured the Original baseline on 6000.6.10f1, restored a URP global settings file Unity emptied on open, restored 10b WIP (no conflicts), resumed lanes
+- 2026-11-25 subagent:post: S10b-T03 + T05 done on 6000.6.10f1. Post (runtime Volume, grades, bloom, SSAO, STP), CRT/VGA filters, Settings > Run benchmark. Original bit-identical (inf PSNR). Perf at 1440p: Original 1.25 ms, CRT 1.72, VGA 1.82, SSAO +1.2 ms. Lighting lane still running
