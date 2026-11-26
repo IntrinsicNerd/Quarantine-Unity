@@ -27,8 +27,7 @@ namespace Quarantine
             set { menuOpen = value; Time.timeScale = value ? 0f : 1f; }
         }
         bool menuOpen;
-        Vector3 spawnPosition;
-        float spawnYaw;
+        public CabDamage damage;
         public bool DebugHud { get; set; }
         public float FlySpeed { get; private set; }
         public event Action Changed; // mode / HUD toggles, so the UI can refresh
@@ -44,6 +43,8 @@ namespace Quarantine
         {
             Settings = GameSettings.Load();
             FlySpeed = cab.tuning.flySpeed;
+            if (damage == null && !cab.TryGetComponent(out damage)) damage = cab.gameObject.AddComponent<CabDamage>(); // not in the prefab
+            damage.rig = this;
             var map = controls.FindActionMap("Player", true);
             InputAction A(string n) => map.FindAction(n, true);
             throttle = A("Throttle"); steer = A("Steer"); move = A("Move"); look = A("Look"); upDown = A("UpDown");
@@ -55,8 +56,8 @@ namespace Quarantine
         void Start()
         {
             cab.EnsureProbe();
-            spawnPosition = transform.position; spawnYaw = transform.eulerAngles.y; // both paths spawn the Player at the district's Spawn
-            cab.Teleport(spawnPosition, spawnYaw);
+            // Both paths spawn the Player at the district's Spawn and the root never moves (the cab and camera are children).
+            cab.Teleport(transform.position, transform.eulerAngles.y);
             try { cockpit.Load(QuarantinePaths.Open()); }
             catch (Exception e) { Debug.LogWarning("Quarantine: no game data for the cockpit overlay (" + e.Message + "). Set the data folder via Quarantine > Import."); }
             ApplySettings();
@@ -68,7 +69,7 @@ namespace Quarantine
         public void Respawn()
         {
             SetMode(Mode.Cab, false);
-            cab.Teleport(spawnPosition, spawnYaw);
+            cab.Teleport(transform.position, transform.eulerAngles.y);
         }
 
         public void ApplySettings()
@@ -96,7 +97,7 @@ namespace Quarantine
             Cursor.visible = MenuOpen;
 
             var input = new HovercabInput();
-            if (mode == Mode.Cab && !MenuOpen)
+            if (mode == Mode.Cab && !MenuOpen && (damage == null || !damage.IsWrecked))
             {
                 input.throttle = throttle.ReadValue<float>();
                 input.steer = steer.ReadValue<float>();
@@ -142,6 +143,14 @@ namespace Quarantine
         public void PlaceCamera()
         {
             if (mode == Mode.Cab) cam.transform.SetPositionAndRotation(cab.transform.position, cab.transform.rotation); // eye = cab origin (driving.js:485-488)
+            if (mode == Mode.Cab && damage != null && damage.Shake > 0 && Settings.screenShake)
+            {
+                // Impact shake, our design: smooth noise, up to 0.2 m and 3° at a full-strength hit.
+                float k = damage.Shake * damage.Shake, t = Time.time * 25f;
+                float nx = Mathf.PerlinNoise(t, 0.3f) - 0.5f, ny = Mathf.PerlinNoise(0.7f, t) - 0.5f, nr = Mathf.PerlinNoise(t, 5.1f) - 0.5f;
+                cam.transform.SetPositionAndRotation(cam.transform.position + cam.transform.rotation * new Vector3(nx, ny, 0) * (0.4f * k),
+                    cam.transform.rotation * Quaternion.Euler(ny * 6f * k, nx * 6f * k, nr * 6f * k));
+            }
             bool dash = mode == Mode.Cab && Settings.hud == HudMode.Original && cockpit.Loaded;
             cockpit.stretch = Settings.hudStretch;
             cockpit.SetVisible(dash);

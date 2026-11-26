@@ -150,6 +150,16 @@ namespace Quarantine
             enhancedBox.Add(Toggle("Volumetric light", e.volumetrics, v => { e.volumetrics = v; Changed(); }));
             enhancedBox.Add(Toggle("Rain", e.rain, v => { e.rain = v; Changed(); }));
 
+            Section("Gameplay");
+            var dmgNames = new System.Collections.Generic.List<string> { "Invulnerable", "0.5×", "1×", "2×" };
+            float[] dmgValues = { 0, 0.5f, 1, 2 };
+            int dmgIndex = System.Array.IndexOf(dmgValues, s.damageMultiplier);
+            var dmg = new DropdownField("Damage", dmgNames, dmgIndex >= 0 ? dmgIndex : 2);
+            dmg.RegisterValueChangedCallback(ev => { s.damageMultiplier = dmgValues[dmgNames.IndexOf(ev.newValue)]; Changed(); });
+            panel.Add(dmg);
+            panel.Add(Toggle("Screen shake on impacts", s.screenShake, v => { s.screenShake = v; Changed(); }));
+            panel.Add(Toggle("Dash flashes (low integrity)", s.flashes, v => { s.flashes = v; Changed(); }));
+
             Section("World");
             panel.Add(Toggle("Traffic", s.traffic, v => { s.traffic = v; Changed(); }));
             panel.Add(Slider("Traffic density (cars per road cell)", s.trafficDensity, 0, 0.5f, v => { s.trafficDensity = v; Changed(); }));

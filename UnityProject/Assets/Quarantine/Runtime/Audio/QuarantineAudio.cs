@@ -7,7 +7,7 @@ namespace Quarantine
 {
     /// <summary>
     /// Sound effects from the original VOCs (read from the player's data folder at runtime, never shipped):
-    /// the cab's ENG7.VOC loop pitched like SKIPIT does, quiet 3D engine loops on the nearest AI cars, IMPACT.VOC on wall hits,
+    /// the cab's ENG7.VOC loop pitched like SKIPIT does, quiet 3D engine loops on the nearest AI cars, IMPACT.VOC on impacts and EXPLO1/2.VOC on wrecks (CabDamage),
     /// HORN.VOC from cars the player is blocking, and AARGH*.VOC when pedestrians flee the cab. On the Player prefab.
     /// </summary>
     public sealed class QuarantineAudio : MonoBehaviour
@@ -32,7 +32,8 @@ namespace Quarantine
         AudioSource cabEngine, oneShot2D;
         readonly List<AudioSource> voices = new List<AudioSource>();
         readonly List<TrafficSystem.Car> nearest = new List<TrafficSystem.Car>();
-        int lastWallHits, lastFlees;
+        int lastFlees;
+        AudioClip[] explosions = new AudioClip[2];
         float hornCooldown, impactCooldown;
         public string Status { get; private set; } = "off";
 
@@ -64,7 +65,13 @@ namespace Quarantine
                     voices.Add(s);
                 }
             }
-            lastWallHits = rig.cab.WallHits;
+            // Step 13: impacts (walls and cars, both ways) and wrecks come from CabDamage; the strength scales the volume.
+            explosions = new[] { Clip(g, "EXPLO1.VOC"), Clip(g, "EXPLO2.VOC") };
+            if (rig.damage != null)
+            {
+                rig.damage.Hit += s => { if (impact != null && impactCooldown <= 0) { oneShot2D.PlayOneShot(impact, 0.4f + 0.6f * s); impactCooldown = 0.25f; } };
+                rig.damage.Wrecked += () => { var c = explosions[UnityEngine.Random.Range(0, 2)] ?? explosions[0] ?? explosions[1]; if (c != null) oneShot2D.PlayOneShot(c, 1f); };
+            }
             Status = $"engine {(engine != null ? "ok" : "missing")}, {voices.Count} car voices, {screams.Count} screams";
         }
 
@@ -74,6 +81,7 @@ namespace Quarantine
             if (engine != null) Destroy(engine);
             if (impact != null) Destroy(impact);
             if (horn != null) Destroy(horn);
+            foreach (var c in explosions) if (c != null) Destroy(c);
         }
 
         static AudioClip Clip(GameData g, string file)
@@ -103,12 +111,6 @@ namespace Quarantine
                 cabEngine.mute = !driving || rig.MenuOpen;
                 cabEngine.pitch = EnginePitch(rig.cab.speed, engine.frequency);
                 cabEngine.volume = 0.3f * sfx;
-            }
-
-            if (rig.cab.WallHits != lastWallHits)
-            {
-                lastWallHits = rig.cab.WallHits;
-                if (impact != null && impactCooldown <= 0 && Mathf.Abs(rig.cab.speed) > 3f) { oneShot2D.PlayOneShot(impact, 0.8f); impactCooldown = 0.4f; }
             }
 
             var listener = rig.cam.transform.position;

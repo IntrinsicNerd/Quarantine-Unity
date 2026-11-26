@@ -145,14 +145,29 @@ namespace Quarantine.Editor
                 rig.UseSettings(new GameSettings());
                 if (!rig.cockpit.Load(g)) throw new InvalidOperationException("cockpit did not load");
                 rig.cab.ApplyTransform(1);
+                if (!rig.cockpit.ReadoutsLoaded) throw new InvalidOperationException($"{CockpitOverlay.FontFile} did not load");
+                rig.cockpit.SetReadouts(0, 100, 0, 0, rig.cab.yaw, false); // what the dash shows at spawn
 
                 rig.Settings.hud = HudMode.Original;
                 Render(rig, Path.Combine(outDir, "cockpit_spawn_original_1600x1200.png"), 1600, 1200, log);
                 Render(rig, Path.Combine(outDir, "cockpit_spawn_original_1920x1080.png"), 1920, 1080, log);
                 rig.Settings.hud = HudMode.Clean;
                 Render(rig, Path.Combine(outDir, "cockpit_spawn_clean_1920x1080.png"), 1920, 1080, log);
+
+                // Step 13 readouts, filled with test values; the 320x200 dumps compare 1:1 with docs/screenshots/reference/image0001-raw.png.
+                rig.Settings.hud = HudMode.Original;
+                File.WriteAllBytes(Path.Combine(outDir, "dash_readouts_spawn_320x200.png"), rig.cockpit.Texture.EncodeToPNG());
+                rig.cockpit.SetReadouts(20, 87, 0, 3725, rig.cab.yaw, false);
+                File.WriteAllBytes(Path.Combine(outDir, "dash_readouts_87_320x200.png"), rig.cockpit.Texture.EncodeToPNG());
+                Render(rig, Path.Combine(outDir, "cockpit_readouts_87_1920x1080.png"), 1920, 1080, log);
+                rig.cockpit.SetReadouts(9.5f, 18.2f, 0, 3725, 135, false);
+                File.WriteAllBytes(Path.Combine(outDir, "dash_readouts_19_320x200.png"), rig.cockpit.Texture.EncodeToPNG());
+                rig.cockpit.SetReadouts(9.5f, 18.2f, 0, 3725, 135, true);
+                File.WriteAllBytes(Path.Combine(outDir, "dash_readouts_19_blinkoff_320x200.png"), rig.cockpit.Texture.EncodeToPNG());
+                rig.cockpit.SetReadouts(0, 100, 0, 0, rig.cab.yaw, false);
                 for (int i = 0; i < 35 * 3; i++) rig.cab.Tick(new HovercabInput { throttle = 1, steer = i > 70 ? 0.4f : 0 });
                 rig.cab.ApplyTransform(1);
+                rig.cockpit.SetReadouts(rig.cab.speed, 100, 0, 0, rig.cab.yaw, false);
                 rig.Settings.hud = HudMode.Original;
                 Render(rig, Path.Combine(outDir, "cockpit_middrive_original_1920x1080.png"), 1920, 1080, log);
                 log.AppendLine($"mid-drive: speed {rig.cab.speed:0.0} m/s at {rig.cab.position}");

@@ -33,10 +33,99 @@ namespace Quarantine
         public bool Load(GameData g)
         {
             if (!g.Has(DashFile)) { Debug.LogWarning($"Quarantine: {DashFile} not found in {g.Root}; cockpit overlay disabled."); return false; }
-            Texture = BuildTexture(g.GetImg(DashFile), WindowIndex);
+            var img = g.GetImg(DashFile);
+            Texture = BuildTexture(img, WindowIndex);
             EnsureQuad();
             material.mainTexture = Texture;
+            if (g.Has(FontFile))
+            {
+                glyphs = g.GetSprite(FontFile).Frames.ConvertAll(f => (f.Width, f.Height, f.Deplanarize())).ToArray();
+                palette = img.Palette.ToRgba32(index0Transparent: false);
+                basePx = Texture.GetPixels32();
+                lastReadouts = null;
+            }
+            else Debug.LogWarning($"Quarantine: {FontFile} not found in {g.Root}; dash readouts disabled.");
             return true;
+        }
+
+        // ---------- Readouts ----------
+        /// <summary>The dash digits. 4-plane VGA frames, CAB.IMG palette, index 0 transparent. Verified: every readout in the
+        /// user's 8 reference shots (image000N-raw.png) matches a deplanarized frame index-for-index at the positions below.</summary>
+        public const string FontFile = "CABFONT.SPR";
+        const int Cyan = 0, Colon = 10, Dollar = 11, GreenSmall = 13, RedSmall = 23, Beige = 34, GreenBig = 54, YellowBig = 64, RedBig = 74, Compass = 128;
+
+        (int w, int h, byte[] px)[] glyphs;
+        byte[] palette;
+        Color32[] basePx;
+        string lastReadouts;
+        PlayerRig rig;
+
+        public bool ReadoutsLoaded => glyphs != null;
+
+        /// <summary>Redraws the dash digits into <see cref="Texture"/> (its own 320×200 grid, so they scale with the dash).
+        /// Only uploads when a shown value changed.</summary>
+        /// <param name="blinkOff">Low-integrity flash phase: true hides the integrity digits.</param>
+        public void SetReadouts(float speedMs, float integrity, int money, float clockSeconds, float yawDeg, bool blinkOff)
+        {
+            if (!ReadoutsLoaded || Texture == null) return;
+            int hp = Mathf.CeilToInt(Mathf.Clamp(integrity, 0, 100)); // a scratch left must not read 0 % while the cab still drives
+            int kmh = Mathf.Min(999, Mathf.RoundToInt(Mathf.Abs(speedMs) * 3.6f));
+            money = Mathf.Clamp(money, 0, 99999);
+            int minutes = Mathf.Min(99 * 60 + 59, (int)(Mathf.Max(0, clockSeconds) / 60f));
+            int heading = Mathf.RoundToInt(Mathf.Repeat(yawDeg, 360f) / 360f * 32f) & 31;
+            blinkOff &= hp < 25;
+            string key = $"{hp} {kmh} {money} {minutes} {heading} {blinkOff}";
+            if (key == lastReadouts) return;
+            lastReadouts = key;
+
+            var px = (Color32[])basePx.Clone();
+            void Put(int frame, int x, int y)
+            {
+                var (w, h, src) = glyphs[frame];
+                for (int gy = 0; gy < h; gy++)
+                    for (int gx = 0; gx < w; gx++)
+                    {
+                        int i = src[gy * w + gx];
+                        if (i == 0) continue;
+                        px[(Texture.height - 1 - (y + gy)) * Texture.width + x + gx] = new Color32(palette[i * 4], palette[i * 4 + 1], palette[i * 4 + 2], 255);
+                    }
+            }
+            void Digits(int first, int value, int count, int x, int y, int pitch)
+            {
+                for (int k = count - 1; k >= 0; k--, value /= 10) Put(first + value % 10, x + k * pitch, y);
+            }
+
+            // Integrity, top right, beside the dash's own "%": "100" puts its 1 at 265, two digits at 273/282, no leading zero (shots 1-8).
+            // Colours are our design: green >= 50, yellow >= 25, red below, blinking when GameSettings.flashes.
+            if (!blinkOff)
+            {
+                int big = hp >= 50 ? GreenBig : hp >= 25 ? YellowBig : RedBig;
+                if (hp == 100) Put(big + 1, 265, 6);
+                if (hp >= 10) Put(big + hp / 10 % 10, 273, 6);
+                Put(big + hp % 10, 282, 6);
+            }
+            Put(Dollar, 10, 160); Digits(Cyan, money, 5, 17, 161, 6);                       // "$00010" in the shots
+            Digits(Cyan, minutes / 60, 2, 16, 169, 6); Put(Colon, 28, 169); Digits(Cyan, minutes % 60, 2, 34, 169, 6); // "00:00"
+            Put(Compass + heading, 138, 11);                                               // 128 = N, clockwise; spawn (east) = 136 as in shot 1
+            Digits(Beige, kmh, 3, 178, 144, 8);                                             // our design: speed in km/h (the shots all read 250, meaning unknown)
+            // Constant in all 8 shots, meaning unknown: drawn as seen.
+            Digits(RedSmall, 30, 2, 126, 142, 8);
+            Digits(GreenSmall, 0, 3, 104, 11, 4);
+            Digits(Cyan, 0, 3, 272, 28, 4);
+            Put(Cyan, 34, 180);                                                            // "TRK 0"
+            Texture.SetPixels32(px);
+            Texture.Apply(false, false);
+        }
+
+        /// <summary>Live values: speed and heading from the rig's cab, integrity from the rig's CabDamage, money from <see cref="DashReadouts"/>.
+        /// Clock = play time as HH:MM (our design; it read 00:00 in every shot).</summary>
+        public void RefreshReadouts()
+        {
+            if (rig == null) rig = GetComponentInParent<PlayerRig>();
+            var cab = rig != null ? rig.cab : null;
+            bool flash = rig != null && rig.Settings != null && rig.Settings.flashes && Mathf.Repeat(Time.unscaledTime * 2f, 1f) >= 0.5f; // 2 Hz
+            float integrity = rig != null && rig.damage != null ? rig.damage.Integrity : 100f;
+            SetReadouts(cab != null ? cab.speed : 0, integrity, DashReadouts.Money, Time.time, cab != null ? cab.yaw : 0, flash);
         }
 
         public static Texture2D BuildTexture(ImgFile img, int windowIndex)
@@ -81,7 +170,11 @@ namespace Quarantine
 
         public void SetVisible(bool on) { if (quad != null) quad.SetActive(on && Loaded); }
 
-        void LateUpdate() => UpdateBox(GetComponent<Camera>().aspect);
+        void LateUpdate()
+        {
+            UpdateBox(GetComponent<Camera>().aspect);
+            if (quad != null && quad.activeSelf) RefreshReadouts();
+        }
 
         public void UpdateBox(float aspect)
         {

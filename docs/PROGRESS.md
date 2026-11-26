@@ -1,5 +1,24 @@
 # Progress
 
+## Step 13: collisions, damage, dash readouts — DONE (2026-11-26)
+**Done**
+- **Cab ↔ car impacts** (`TrafficSystem.OnCabImpact`, one path for both directions): half the closing speed goes into the car; the sideways part knocks it off its lane, friction stops it, and it returns to the lane at 1.5 m/s. Knocks are ray-clamped against walls (half a car width clear) and horizontal only. A car rear-ending the cab (`RearEndCheck`, for step 15) reports through the same `HovercabController.Impact` event and shoves the cab.
+- **Damage (our design, `CabDamage`):** closing speed = speed × cos(angle to the contact normal); loss = 100·((closing−5)/70)^1.5 × damage multiplier, with a 5 m/s scrape deadzone. At 0 % the cab stops, an `EXPLO.SPR` billboard plays with `EXPLO1/2.VOC`, and after 2 s it respawns at the district Spawn with 100 %.
+- **Feedback:** `IMPACT.VOC` scaled by hit strength (now also for car hits, `QuarantineAudio`), Perlin camera shake up to 0.4 m / 6°.
+- **Settings → Gameplay:** Damage (Invulnerable / 0.5× / 1× / 2×), Screen shake, Dash flashes.
+- **Dash readouts** from `CABFONT.SPR`, which is **planar** (the linear exports in `extracted/SPR/CABFONT_*` are scrambled; Formats `KnownLayout()` should list it). Glyphs are stamped into the 320×200 dash texture, so they stay crisp in every HUD mode and filter. Integrity (big green/yellow/red digits, blinks at 2 Hz below 25 % when flashes are on), money ($, 0 in Free Roam), clock (play time HH:MM, our design), compass heading (32 frames, verified "E" at spawn), speed on the beige 3-digit counter (km/h, our design). Frame map and positions are in `CockpitOverlay.cs`.
+
+**Verified**
+- `CrashTest.RunBatch` (KCITY): loss 1.12 / 20.71 / 84.87 % at 10 / 30 / 68 m/s into a wall, 1.18 / 20.71 / 84.87 % into a car; monotonic, never below 0, wreck at 2× then respawn at the Spawn with 100 %, 0 % at 0×. No cab or car in a wall or under the floor; knocked cars recover to offset 0. CRASH TEST PASS.
+- Traffic soak (10 min, 5 districts) PASS; street-view spawn render PSNR inf vs the baseline.
+- Dash digits match the reference shots (`image0001`/`image0008`) pixel for pixel in position and glyph. Cockpit renders are identical to the pre-13 baselines outside the readout rects. **The 1920×1080 cockpit baseline was updated on purpose** (old copy: `cockpit_spawn_original_1920x1080_pre13.png`).
+
+**Not verified / needs a human**
+- Nothing tried in Play mode yet: the shake, the impact and explosion sounds, the explosion sprite's look and frame order, the live dash (speed counter, clock, blink).
+- What the red "30", the beige counter (reads 250 in every shot), the two "000"s and TRK mean in the original; they're drawn as they appear in the shots. The original's speed is probably the analog needle.
+- The 1600×1200 and mid-drive cockpit baselines weren't re-baselined (they differ only inside the readouts).
+- A knocked car on a raised road could drift over the edge (knocks only respect walls).
+
 ## Step 12: Free Roam foundation — DONE (2026-11-26)
 **Done**
 - `GameMode { FreeRoam }` in `GameSettings` (room left for Campaign).

@@ -28,6 +28,7 @@ namespace Quarantine
         public int LiveCars { get; private set; }
         public int TargetCars { get; private set; }
         public int StuckRespawns { get; private set; }
+        public int KnockClamps { get; private set; }
         public float AverageSpeed { get; private set; }
         /// <summary>Stuck respawns by cause: none/turn, junction wait, car ahead, player, pedestrian.</summary>
         public readonly int[] StuckBy = new int[5];
@@ -51,7 +52,15 @@ namespace Quarantine
             public float holdRelease;  // s on the current edge at which holdCur is released (when it is the previous edge)
             public int holdPrev = -1;
             public Vector3 pos, fwd, prevPos, prevFwd;
+            /// <summary>Sideways knock off the lane (m) and its velocity (m/s); recovers to 0 (step 13, our design).</summary>
+            public Vector3 knock, knockVel;
+            public float bumpCooldown;
         }
+
+        // Step 13 impacts, OUR DESIGN: equal masses, half the closing speed goes into each body; the along-lane part changes the
+        // car's lane speed, the rest knocks it sideways, which friction stops and the car then steers back to its lane.
+        const float KnockTransfer = 0.5f, KnockFriction = 4f, KnockRecover = 1.5f, BumpCooldown = 0.5f;
+        public Material VehicleMaterial => material;
 
         public readonly List<Car> cars = new List<Car>();
 
@@ -99,6 +108,7 @@ namespace Quarantine
 
         void OnDestroy()
         {
+            if (rig != null && rig.cab != null) rig.cab.Impact -= OnCabImpact;
             if (banks != null) foreach (var b in banks) if (b != null) Destroy(b.Texture);
             if (blimpBank != null) Destroy(blimpBank.Texture);
             if (material != null) Destroy(material);
@@ -125,6 +135,7 @@ namespace Quarantine
             districtMin = Vector3.Min(QuarantineWorld.Position(new NVec3(0, 0, 0)), QuarantineWorld.Position(new NVec3(map.Width * 512, map.Height * 512, 0)));
             districtMax = Vector3.Max(QuarantineWorld.Position(new NVec3(0, 0, 0)), QuarantineWorld.Position(new NVec3(map.Width * 512, map.Height * 512, 0)));
             Populate();
+            if (rig != null && rig.cab != null) { rig.cab.Impact -= OnCabImpact; rig.cab.Impact += OnCabImpact; }
             if (showLanes) SetLanesVisible(true);
             Status = $"{d.Stem}: {nodePos.Length} nodes, {edgeFrom.Length} edges, {eligible.Length} spawn edges in {eligibleCells} cells";
         }
@@ -343,6 +354,7 @@ namespace Quarantine
             if (car == null) return false;
             car.edge = e; car.s = s; car.next = ChooseNext(e); car.next2 = car.next >= 0 ? ChooseNext(car.next) : -1;
             car.holdNext = car.rerouted = false; car.holdCur = car.holdPrev = -1; car.stuck = 0;
+            car.knock = car.knockVel = Vector3.zero; car.bumpCooldown = 0;
             bool slow = rng.NextDouble() < tuning.slowShare;
             var range = slow ? tuning.slowCruise : tuning.cruise;
             car.cruise = Mathf.Lerp(range.x, range.y, (float)rng.NextDouble());
@@ -555,10 +567,72 @@ namespace Quarantine
 
             c.prevPos = c.pos; c.prevFwd = c.fwd;
             c.pos = Eval(c.edge, c.s, out c.fwd);
+            if (c.knock != Vector3.zero || c.knockVel != Vector3.zero) Knock(c, dt);
+            c.bumpCooldown -= dt;
+            if (c.bumpCooldown <= 0) RearEndCheck(c);
 
             c.stuck = c.speed < t.stuckSpeed ? c.stuck + dt : 0;
             if (c.stuck == 0) c.rerouted = false;
             if (c.stuck > t.stuckSeconds) { StuckBy[c.block]++; Release(c); StuckRespawns++; }
+        }
+
+        // ---------- Impacts with the cab (step 13, our design) ----------
+        readonly RaycastHit[] knockHits = new RaycastHit[16];
+        bool rearEnding;
+
+        /// <summary>The one impact path for cab ↔ car, both ways: the cab's sweep hitting a car and a car running into the cab
+        /// (<see cref="RearEndCheck"/>) both arrive here through <see cref="HovercabController.Impact"/>.</summary>
+        void OnCabImpact(Collider other, Vector3 normal, Vector3 relativeVelocity)
+        {
+            if (other == null) return;
+            Car c = null;
+            for (int i = 0; i < cars.Count; i++) if (cars[i].active && cars[i].go == other.gameObject) { c = cars[i]; break; }
+            if (c == null || c.bumpCooldown > 0) return;
+            float closing = -Vector3.Dot(relativeVelocity, normal);
+            if (closing <= 0) return;
+            c.bumpCooldown = BumpCooldown;
+            var push = new Vector3(relativeVelocity.x, 0, relativeVelocity.z).normalized * (closing * KnockTransfer);
+            float along = Vector3.Dot(push, c.fwd);
+            c.speed = Mathf.Max(0, c.speed + along);
+            c.knockVel += push - c.fwd * along;
+            // A cab that drove into the car already bounced off it (HovercabController.Move); one that was hit gets shoved.
+            if (rearEnding) rig.cab.shove -= push;
+        }
+
+        /// <summary>Knocked off the lane: slide, stop, then steer back. Never into a wall (ray from the lane point, which is
+        /// on the road, keeping half a car width clear) and never below the lane's floor (the knock is horizontal).</summary>
+        void Knock(Car c, float dt)
+        {
+            c.knockVel *= Mathf.Exp(-KnockFriction * dt);
+            if (c.knockVel.sqrMagnitude < 0.25f) { c.knockVel = Vector3.zero; c.knock = Vector3.MoveTowards(c.knock, Vector3.zero, KnockRecover * dt); }
+            var want = c.knock + c.knockVel * dt;
+            float len = want.magnitude, half = tuning.colliderSize.x / 2;
+            if (len > 1e-4f)
+            {
+                var from = c.pos + Vector3.up * (tuning.hover + tuning.colliderSize.y / 2);
+                int n = Physics.RaycastNonAlloc(from, want / len, knockHits, len + half, ~(1 << HovercabController.QueryOnlyLayer), QueryTriggerInteraction.Ignore);
+                float best = len + half;
+                for (int i = 0; i < n; i++) if (knockHits[i].collider.attachedRigidbody == null) best = Mathf.Min(best, knockHits[i].distance); // cars have bodies, walls don't
+                if (best < len + half) { want *= Mathf.Max(0, best - half) / len; c.knockVel = Vector3.zero; KnockClamps++; }
+            }
+            c.knock = want;
+            c.pos += want;
+        }
+
+        /// <summary>This car's front touching the cab (an AI car running into it; step 15's hostile drivers).</summary>
+        void RearEndCheck(Car c)
+        {
+            var cab = rig != null ? rig.cab : null;
+            if (cab == null || cab.tuning == null) return;
+            var rel = cab.position - c.pos;
+            if (Mathf.Abs(rel.y - cab.tuning.rideHeight) > 2f) return;
+            float along = rel.x * c.fwd.x + rel.z * c.fwd.z, lateral = Mathf.Abs(rel.x * c.fwd.z - rel.z * c.fwd.x);
+            var b = cab.tuning.bodySize;
+            float ca = Mathf.Abs(Vector3.Dot(cab.Forward, c.fwd)), sa = Mathf.Sqrt(Mathf.Max(0, 1 - ca * ca)); // cab box projected on the car's axes
+            if (along <= 0 || along > (carLength + ca * b.z + sa * b.x) / 2 || lateral > (tuning.colliderSize.x + sa * b.z + ca * b.x) / 2) return;
+            rearEnding = true;
+            cab.ReportImpact(c.go.GetComponent<Collider>(), c.fwd, cab.Forward * cab.speed + cab.shove - c.fwd * c.speed);
+            rearEnding = false;
         }
 
         float Corridor(Car c, Vector3 p, float halfWidth)

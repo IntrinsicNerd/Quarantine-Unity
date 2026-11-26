@@ -1,10 +1,10 @@
 # Quarantine Port — Run State
 STATUS: RUNNING            <!-- RUNNING | NEEDS_USER | DONE -->
-Current step: 13
+Current step: 14
 Updated: 2026-11-26
 
 ## Next action
-Wait for subagents crash (S13-T01) and dash (S13-T02); then integrate, run CrashTest + cockpit render + PSNR street view, update PROGRESS, commit 'Step 13: collisions, damage, dash readouts'.
+Plan step 14 (Prompts/14_pedestrian_hits.md). Play-mode batches run WITHOUT -quit.
 
 ## Open question
 (none blocking) S10-T06 texture upscaling skipped pending the client: optional in the prompt, needs a Real-ESRGAN download.
@@ -26,7 +26,7 @@ Wait for subagents crash (S13-T01) and dash (S13-T02); then integrate, run Crash
 | 10b | 10b_enhanced_visuals.md | DONE | Original pixel-identical; taste review pending (docs/PROGRESS.md) |
 | 11 | 11_OPTIONAL_reverse_engineer_ai.md | SKIPPED (optional — user must opt in) | |
 | 12 | 12_free_roam_foundation.md | DONE | |
-| 13 | 13_collisions_and_damage.md | IN_PROGRESS | |
+| 13 | 13_collisions_and_damage.md | DONE | cockpit baseline updated on purpose; play-mode feel unchecked |
 | 14 | 14_pedestrian_hits.md | TODO | |
 | 15 | 15_hostile_traffic_and_hazards.md | TODO | |
 | 16 | 16_map_and_radar.md | TODO | |
@@ -38,12 +38,9 @@ Wait for subagents crash (S13-T01) and dash (S13-T02); then integrate, run Crash
 ## Board (current step)
 | ID | Task | Owns | Deps | Owner | Status | Acceptance |
 |----|------|------|------|-------|--------|------------|
-| S13-T00 | Settings contract: damageMultiplier, screenShake, flashes in GameSettings | GameSettings.cs | - | main | DONE | compiles |
-| S13-T01 | Cab<->car impacts, damage model, wreck+respawn, impact sound/shake, Settings UI rows, CrashTest batch | HovercabController, HovercabTuning, PlayerRig, PlayerUI, Traffic/TrafficSystem, new Player/CabDamage.cs, Editor/CrashTest.cs | T00 | subagent:crash | IN_PROGRESS | CrashTest PASS (monotonic, >=0, respawn, nothing in walls); TrafficSoak + PSNR street view unchanged |
-| S13-T02 | Dash readouts (speed, integrity, money, clock) in dash pixel grid + flash <25% | CockpitOverlay.cs, new Player/DashReadouts.cs, Editor/DriveTest cockpit render | T00 (reads CabDamage.Integrity) | subagent:dash | IN_PROGRESS | cockpit render vs reference image0001 by eye; new cockpit baseline |
 
 ## Lanes / active workers
-subagent:crash (S13-T01), subagent:dash (S13-T02); Unity lock = scratchpad/unity.lock
+none
 
 ## Log
 - 2026-11-23 17:15 main: runner initialized (git init, STATE.md, session-start block in CLAUDE.md)
@@ -91,3 +88,4 @@ subagent:crash (S13-T01), subagent:dash (S13-T02); Unity lock = scratchpad/unity
 - 2026-11-25 main: pushed roadmap; step 12 started (one lane). User editor open at start
 - 2026-11-26 main: **Step 12 DONE**. Title/pause/district select/switching; switch test 6x2 both paths no leaks (re-run by main), Original PSNR inf; fixed unreadable menu labels (TSS)
 - 2026-11-26 main: step 12 pushed. Step 13 planned (T00 done, T01 crash + T02 dash dispatched)
+- 2026-11-26 main: **Step 13 DONE**. CrashTest PASS (monotonic loss, wreck+respawn, nothing in walls), traffic soak PASS, street PSNR inf; dash readouts from planar CABFONT.SPR match reference shots; cockpit baseline updated on purpose

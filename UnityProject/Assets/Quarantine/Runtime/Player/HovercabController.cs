@@ -38,12 +38,21 @@ namespace Quarantine
         public bool Airborne { get; private set; }
         public float SupportY { get; private set; }
         public int WallHits { get; private set; }
+        /// <summary>Horizontal push (m/s) from a car impact, swept like a move and decaying (our design, step 13).</summary>
+        public Vector3 shove;
+        /// <summary>Every impact: the other collider, the contact normal (horizontal, pointing at the cab) and the cab's
+        /// velocity relative to the other (m/s). Closing speed = -dot(relativeVelocity, normal). Walls and cars (both ways)
+        /// all come through here: CabDamage takes damage from it, TrafficSystem knocks the car.</summary>
+        public event System.Action<Collider, Vector3, Vector3> Impact;
+        public void ReportImpact(Collider other, Vector3 normal, Vector3 relativeVelocity) => Impact?.Invoke(other, normal, relativeVelocity);
 
         float accumulator;
         Vector3 previousPosition;
         float previousYaw;
         readonly RaycastHit[] hits = new RaycastHit[32];
         readonly Collider[] overlaps = new Collider[32];
+
+        const float ShoveDecay = 20f; // m/s² (our design)
 
         public float TickDt => 1f / Mathf.Max(1f, tuning.tickRate);
         public Vector3 Forward => Quaternion.Euler(0, yaw, 0) * Vector3.forward;
@@ -56,6 +65,7 @@ namespace Quarantine
             position = previousPosition = pos;
             yaw = previousYaw = yawDeg;
             speed = steering = verticalSpeed = 0;
+            shove = Vector3.zero;
             hopState = 0;
             accumulator = 0;
             SupportY = pos.y;
@@ -118,6 +128,14 @@ namespace Quarantine
             if (BodyBlocked(position, newYaw)) newYaw = yaw; // turning would swing the body into a wall
             yaw = Mathf.Repeat(newYaw, 360f);
             Move(Forward * step);
+            if (shove.sqrMagnitude > 1e-4f)
+            {
+                // Car impact push (our design): swept so it never pushes the body through a wall; a wall stops it.
+                var d = shove * dt;
+                if (Sweep(d, out var sh)) { position += d.normalized * Mathf.Max(0, sh.distance - tuning.skin); shove = Vector3.zero; }
+                else position += d;
+                shove = Vector3.MoveTowards(shove, Vector3.zero, ShoveDecay * dt);
+            }
 
             FollowFloor(input.hop, dt);
             Depenetrate();
@@ -169,6 +187,7 @@ namespace Quarantine
             position += dir * advance;
             var n = new Vector3(hit.normal.x, 0, hit.normal.z).normalized;
             float into = Vector3.Dot(dir, n);
+            ReportImpact(hit.collider, n, dir * Mathf.Abs(speed)); // before the bounce changes speed
             // Head-on: travel within headOnAngle of the wall normal (driving.js:457-469) → bounce back.
             if (-into > Mathf.Cos(tuning.headOnAngle * Mathf.Deg2Rad))
             {
