@@ -1,5 +1,45 @@
 # Progress
 
+## Step 11: reverse engineering (decompilation) — PARTLY DONE (2026-11-26, branch ClC/step11-decomp-b79025)
+**Done** (details and addresses in `docs/DECOMP_LOG.md`, porting summaries in `docs/TRAFFIC.md`)
+- Ghidra 12.1.4 + LX loader project with Seabrook's names. About 110 more functions named over the Ghidra MCP; none of the project files are committed.
+- **Actor system:** 50 slots with per-frame handler pointers (record at `DS:FC20`), the 5-phase scanner, retirement at 6 cells, the slot ranges.
+- **Traffic AI:**
+  - ambient spawn (10 cars, 5 road cells out);
+  - the lane rule (80 units right of the centre line);
+  - junction rules;
+  - per-kind speeds from ENEMY.ENC.
+- **Pedestrian AI:**
+  - spawn mix (standing / walker / armed);
+  - sidewalk lines;
+  - per-district PED series;
+  - waiting fares (markers 60–63).
+- **Map markers:** all 31 marker callbacks mapped to what they spawn.
+- **Data files:** TRIGDAT = the per-block spawn class. ENEMY.ENC layout (vehicle kinds, stats, weapons, damage). District index order.
+- **Units:** speed value v = 12·v units/s; timers in 1/12 s (`0x10844`).
+- **Vehicle weapons and attack modes:**
+  - front and rear weapon per kind;
+  - projectile speeds;
+  - the 6.7 s cooldown;
+  - per-district damage;
+  - opportunist / ram-and-mine / rival-cab / tail-and-shoot attitudes;
+  - car-car and car-cab contact.
+- **Corrections:** BODA sprites are the passenger portrait, not traffic. TRAFFIC.md's marker callback addresses are +0x10000.
+- Started step 22 on the same branch: Car AI / Pedestrian AI settings with Calm and **Original** built from the decode (`Formats/OriginalAi.cs`, `Runtime/Traffic/AiProfiles.cs`); step 15's aggression setting migrates to Car AI.
+
+**Verified**
+- Everything above is read from the code and the real data files. Confidence per item is in DECOMP_LOG.
+- Formats tests 609 pass (incl. OriginalAiTests against ENEMY.ENC).
+- `AiProfileTest.OriginalSoakBatch` 3 min × 5 districts PASS: ≤ 10 cars / 10 peds, none at 6+ cells, no off-road, live switch.
+- `HostileTest` (1 min, Calm and Original) and `HazardTest` PASS.
+
+**Not verified / Unknown**
+- Nothing confirmed at run time or by eye: which side cars drive on, pop-in, crossroads stops, how many pedestrians the original shows in PCITY/JCITY/WCITY.
+- The original's frame rate (`TrafficTuning.originalFrameRate` guesses 20).
+- Some vehicle sub-states, who sets attack mode 1, the volley/bomb pattern tables, types 11–15, markers 39/51/54/55.
+- Calm was not re-compared number-for-number after the step 22 changes (it is unchanged by construction).
+- How to close each unknown: DECOMP_LOG "How to close the unknowns".
+
 ## Step 15: hostile traffic and hazards — DONE (2026-11-26)
 **Done**
 - **Traffic aggression** (BACKLOG Q4): Calm (default, exactly the step 08 AI, verified by identical soak numbers) / Original. In Original a share of drivers (default 30%, setting 10/30/50/100%) is hostile, our design: within 120 m they speed up behind you and slide into your line (rear-ends), lunge sideways alongside (side rams), cut in ahead and slow down, and drop mines while you follow (every 4–12 s). They stay on their road cell (max 3.5 m off the lane, clipped at walls), back off 1.5–4 s after a hit, and damage goes through the step 13 path.

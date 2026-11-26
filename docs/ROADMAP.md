@@ -38,17 +38,35 @@ Order: **12 → 13 → 14 → 16** gives a playable free roam fastest. 15, 17, 1
 - **22 AI profiles:** after **15** (it generalises Calm/Original) and after 23, so the Smart AI can be judged with the minimap. It's the best late Phase A step. If step 11 runs, re-tune its "Original" profile from the decoded rules.
 - Recommended full order: **15 → 16 (+21 in parallel) → 17 → 19 → 23 → 22 → 20**, with 18 optional anywhere after 13. Each step only adds features behind toggles; Original visuals stay pixel-identical.
 
-## Phase B: Reverse engineering (step 11, optional; the campaign depends on it)
-Step 11 as written covers traffic and pedestrian AI. The campaign also needs:
-- damage and weapon formulas (`BSTOCK.ENC`, `ENEMY.ENC`)
-- the 64 map-marker callbacks
-- `TRIGDAT`
-- fare pay and timer rules
-- the traffic/ped AI rules, to re-tune step 22's "Original" profile
-- mission scripting
-- `GAME.ENC`, `JUNK.SET`, `MISSIL*.IMG`
+## Phase B: Reverse engineering (step 11; the campaign depends on it)
+Started 2026-11-26 on branch `ClC/step11-decomp-b79025` (Ghidra MCP working). Status per item; details in `docs/DECOMP_LOG.md`:
+- **Done:** the traffic/ped AI rules, used by step 22's "Original" profile.
+- **Done:** the map-marker callbacks (31 distinct; 4 handlers still Unknown).
+- **Done:** `TRIGDAT` = per-block spawn class.
+- **Done:** enemy-vehicle weapons and damage (`ENEMY.ENC`).
+- To do: the cab's own weapons and damage formulas (`BSTOCK.ENC`).
+- In progress: fare pay and timer rules.
+- To do: mission scripting.
+- To do: `GAME.ENC`, `JUNK.SET`, `MISSIL*.IMG`.
 
-That's the least predictable part of the project. It can run alongside Phase A. The Ghidra MCP server was not connecting on 2026-11-25; fix it before starting.
+**Porting the decoded rules (Free Roam)**
+- **B1: Original enemy weapons** (after step 22's Original profile; size M). In the Original car profile, replace step 15's hostile share with the decoded rules:
+  - per-kind front/rear weapons from ENEMY.ENC (variant rolled at spawn);
+  - the attack attitudes by vehicle type (opportunist, ram and mine, rival cab);
+  - the fire zones and the 6.7 s cooldown;
+  - projectile speeds and lifetimes;
+  - per-district damage (bullet / explosion / missile);
+  - car-car bounces.
+  
+  Reuse step 15's mine, tracer and explosion objects, and step 18's projectiles if it exists. Calm stays unarmed. Settings stay as they are, plus an "Enemy weapons" toggle. Spec: `docs/TRAFFIC.md` ▸ "Original weapons".
+- **B2: Marker actors** (size M):
+  - parked/stopped cars (markers 34/35), wrecks (31–33);
+  - marker pedestrians (36, 42–45) and droppers (37/40);
+  - pop-up turrets (41), flyers (38/48).
+  
+  Spec: `docs/DECOMP_LOG.md` marker table.
+
+It can keep running alongside Phase A.
 
 ## Phase C: Campaign (prompts not written yet; size depends on Phase B)
 - **Fares** with timers and pay, plus the "two more fares on failure" rule (keep it as a toggle; see BACKLOG G4).
