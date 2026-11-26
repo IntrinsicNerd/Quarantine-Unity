@@ -4,7 +4,7 @@ Current step: 10
 Updated: 2026-11-25
 
 ## Next action
-Waiting on user: install Unity Hub + 6000.0.45f1 and sign in (winget Hub install failed silently). Then: open UnityProject once (compile), run Quarantine > Import > All Districts and compare reports, Quarantine > Build > Create Boot Scene, Play Boot Scene. Then S10-T04 audio. CD image: C:/Games/Quarantine_work/cdimage.
+Waiting on user: install Unity Hub + 6000.0.45f1 and sign in (winget Hub install failed silently). Then: open UnityProject once (compile), run Quarantine > Import > All Districts and compare reports, Quarantine > Build > Create Boot Scene, Play Boot Scene. Then rebuild Player prefab (Quarantine > Debug > Rebuild Player Prefab, adds audio), fix compile errors in T01-T04 code, verify, S10-T05 perf, tools/build.ps1. CD image: C:/Games/Quarantine_work/cdimage.
 
 ## Open question
 Unity isn't installed on this machine (winget Unity Hub install failed silently). User: install Unity Hub + editor 6000.0.45f1, sign in, then say continue. Also undecided: S10-T06 texture upscaling is optional in the prompt; recommend skipping it unless the client wants it.
