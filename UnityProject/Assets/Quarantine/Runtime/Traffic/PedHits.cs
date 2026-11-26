@@ -14,10 +14,10 @@ namespace Quarantine
     public sealed partial class PedestrianSystem
     {
         // Our design (prompt 14): speeds in m/s of the cab's motion.
-        public const float ShoveSpeed = 3f, GibSpeed = 20f, CrowdFleeRadius = 20f;
+        public const float ShoveSpeed = 8f, GibSpeed = 20f, CrowdFleeRadius = 20f; // 8 m/s ~ 29 km/h: raised from 3 after playtest (slow bumps were nearly impossible)
         const float MaxHitSpeed = 120f;    // the cab tops out near 68 m/s; more is a teleport
         const float MinShoveSpeed = 0.5f;  // a parked cab doesn't shove peds walking into it
-        const float PedRadius = 0.35f, PedHeight = 1.7f, ShoveDistance = 0.6f, StumbleSeconds = 1.2f;
+        const float PedRadius = 0.35f, PedHeight = 1.7f, ShoveDistance = 0.6f, StumbleSeconds = 0.6f;
         const float FallFps = 8f, GibFps = 12f, FadeSeconds = 1f;
         public const int CorpseCap = 30;
 

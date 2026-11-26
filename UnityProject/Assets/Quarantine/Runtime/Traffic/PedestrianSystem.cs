@@ -297,9 +297,12 @@ namespace Quarantine
             {
                 case State.Idle:
                 case State.Hail:
-                case State.Stumble:
                     p.timer -= dt;
                     if (p.timer <= 0) p.state = State.Walk;
+                    return;
+                case State.Stumble: // shoved: startled for a moment, then runs from the cab instead of walking back into it
+                    p.timer -= dt;
+                    if (p.timer <= 0) { p.state = State.Walk; StartFlee(p, cab); }
                     return;
                 case State.Wait: // standing at the end of p.edge (node p.to) until the crosswalk p.pending is clear
                     p.waited += dt; p.timer -= dt;

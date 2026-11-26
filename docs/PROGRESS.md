@@ -2,14 +2,14 @@
 
 ## Step 14: pedestrian hits — DONE (2026-11-26)
 **Done**
-- **Hits** (`Runtime/Traffic/PedHits.cs`, no colliders): each ped tick tests live peds against the cab body as a capsule swept since the last tick. Under 3 m/s: shoved 0.6 m along the walkway with the cower frame for 1.2 s, then walks on. 3–20 m/s: death frames 18–21 at 8 fps, then frame 21 stays as the corpse. Over 20 m/s: gibs 77–82 or the `PEDH4` body explosion (50/50), leaving only the splat. Cab moves over 120 m/s count as teleports (no hits, no flee).
+- **Hits** (`Runtime/Traffic/PedHits.cs`, no colliders): each ped tick tests live peds against the cab body as a capsule swept since the last tick. Under 8 m/s (~29 km/h, raised from 3 after the user playtest): shoved 0.6 m along the walkway with the startled frame 23 for 0.6 s, then flees the cab (the cower frame read as a corpse, and re-shoves kept it down while the cab touched it). 8–20 m/s: death frames 18–21 at 8 fps, then frame 21 stays as the corpse. Over 20 m/s: gibs 77–82 or the `PEDH4` body explosion (50/50), leaving only the splat. Cab moves over 120 m/s count as teleports (no hits, no flee).
 - **Splat** (our design): a flat blob in two dark reds from the district palette, 5 cm above the floor. Corpses and splats are pooled (cap 30, oldest reused) and shrink away after the fade time.
 - Positional `AARGH1–3.VOC` per death; every ped within 20 m flees. Walker B uses walker A's action frames in its own colours.
 - **Settings → Gameplay:** Pedestrian hits (On/Off), Gore (Full / Reduced = corpse frame only, no gibs or splat), Corpses fade after (15/30/60/120 s). F3 HUD line: killed / shoved / corpses n/30.
 - Also: Cab durability setting (Fragile ½× … Tank 10×, Invulnerable; BACKLOG G1), and QuarantineAudio no longer throws every frame without game data.
 
 **Verified**
-- `PedHitTest.RunBatch` (KCITY, 10 peds per pass): 2 m/s cower, 5 and 15 m/s fall frames 18–21, 40 m/s explosion/gibs, Gore Reduced corpse only, Hits Off passes through; corpses 0.00 m from the floor; the same frame from 16 camera angles; pool cap 30 holds (35 kills); 5-minute soak (78 kills) leaves GameObject/Material/Texture/Mesh counts unchanged; 0 corpses after 60 s. PASS (re-run by main).
+- `PedHitTest.RunBatch` (KCITY, 10 peds per pass): 2 and 5 m/s shove, 15 m/s fall frames 18–21, 40 m/s explosion/gibs, Gore Reduced corpse only, Hits Off passes through; corpses 0.00 m from the floor; the same frame from 16 camera angles; pool cap 30 holds (35 kills); 5-minute soak (78 kills) leaves GameObject/Material/Texture/Mesh counts unchanged; 0 corpses after 60 s. PASS (re-run by main).
 - Crash test, ped soak and traffic soak (3 min) PASS; spawn PSNR inf. Stills checked by eye (death mid-frame, corpse + splat, gibs, explosion).
 
 **Not verified / known limits**

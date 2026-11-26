@@ -22,7 +22,7 @@ namespace Quarantine
             68, 69,                                                       // 32-33 A waving, front (PEDx3 3-4)
             66, 67,                                                       // 34-35 B waving, front (PEDx3 1-2)
             18, 19, 20, 21,                                               // 36-39 A shot/blown down to a corpse, front (step 14)
-            24,                                                           // 40    A cowering, front (step 14)
+            23,                                                           // 40    A startled, arms out, front (step 14 shove; cower 24 read as a corpse)
             77, 78, 79, 80, 81, 82,                                       // 41-46 gib burst and debris (PEDx3 12-17, step 14)
         };
 

@@ -190,6 +190,7 @@ namespace Quarantine.Editor
             s.pedHits = true;
 
             // ---------- Cap ----------
+            for (int i = 0; i < 20 && p.Killed <= PedestrianSystem.CorpseCap; i++) Through(15, out _); // overfill the pool
             bool capOk = p.Killed > PedestrianSystem.CorpseCap && p.corpses.Count <= PedestrianSystem.CorpseCap && p.Corpses <= PedestrianSystem.CorpseCap;
             log.AppendLine($"  cap: {p.Killed} killed, {p.Corpses} corpses shown, pool {p.corpses.Count} (cap {PedestrianSystem.CorpseCap}) → {(capOk ? "PASS" : "FAIL")}");
             ok &= capOk;
