@@ -22,7 +22,7 @@ Two lanes run (S10b-T02 lighting/materials, S10b-T03 post/retro/settings UI). Wh
 | 07 | 07_camera_and_hovercab.md | DONE | |
 | 08 | 08_traffic.md | DONE | include docs/BACKLOG.md Q4 aggression, Q5 density, Q7 blimps |
 | 09 | 09_pedestrians.md | DONE | include docs/BACKLOG.md Q6 ped types |
-| 10 | 10_polish_and_build.md | TODO | BACKLOG Q8 own music; CD has 11 Red Book music tracks (cue/bin in QUARANTINE_CD_DIR) |
+| 10 | 10_polish_and_build.md | TODO | + in-game benchmark (section 4b, user request); BACKLOG Q8 own music; CD has 11 Red Book music tracks (cue/bin in QUARANTINE_CD_DIR) |
 | 10b | 10b_enhanced_visuals.md | IN_PROGRESS | user chose 10b before 10; |
 | 11 | 11_OPTIONAL_reverse_engineer_ai.md | SKIPPED (optional — user must opt in) | |
 
@@ -69,3 +69,4 @@ Two lanes run (S10b-T02 lighting/materials, S10b-T03 post/retro/settings UI). Wh
 - 2026-11-24 02:30 subagent:peds: S09-T01 code done, Unity batches NOT run (user editor open). 601 Formats tests pass. PED: 8 views x 2 walk phases, linear; walkways at +/-160 (no raised kerb, pavement = separate floor polys); no SCITY peds. Checkpoint commit (unverified in Unity)
 - 2026-11-24 03:10 main: editor closed; ran Unity batches. **Step 09 DONE**: ped soak 10 min x 6 districts PASS (0 off-floor/in-wall/overlaps), angle grid + street renders checked
 - 2026-11-25 10:00 main: user asked for 10b (before 10). S10b-T01: EnhancedSettings contract in GameSettings + Original baseline renders (spawn, cockpit). GPU noise between identical renders = 102 dB PSNR
+- 2026-11-25 10:30 user: add an in-game benchmark (Settings button + -benchmark flag) -> added as section 4b of Prompts/10_polish_and_build.md
