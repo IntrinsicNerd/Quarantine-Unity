@@ -6,7 +6,35 @@ using UnityEngine.Rendering.Universal;
 namespace Quarantine
 {
     public enum HudMode { Original, Clean }
+    /// <summary>The Visual Mode (step 10b). Original must render exactly as before 10b; every EnhancedSettings effect is ignored in it.</summary>
     public enum LightingPreset { Original, Enhanced }
+    public enum Tonemap { Neutral, ACES }
+    public enum ColorGrade { OriginalIsh, NeonNoir, Smog }
+    public enum DisplayFilter { None, CRT, VGA }
+    public enum TimeOfDay { Day, Dusk, Night }
+
+    /// <summary>Step 10b per-effect toggles. Contract shared by the post/retro lane and the lighting/materials lane:
+    /// read <see cref="GameSettings.enhanced"/> in a <see cref="GameSettings.Applied"/> handler; never write here from effect code.</summary>
+    [Serializable]
+    public sealed class EnhancedSettings
+    {
+        // Post-processing (URP Volume)
+        public Tonemap tonemap = Tonemap.Neutral;
+        public ColorGrade grade = ColorGrade.OriginalIsh;
+        public bool bloom = true, ssao = true, vignette = true, filmGrain, motionBlur, chromaticAberration;
+        public bool upscaler = true;            // STP when render scale < 1
+        // Materials (import-time derived maps)
+        public bool emissive = true;
+        [Range(0, 2)] public float normalStrength = 0.5f;   // 0 = off
+        public bool roughness = true;
+        // Lighting
+        public TimeOfDay timeOfDay = TimeOfDay.Night;
+        public bool streetLights = true, headlights = true, shadows = true;
+        // Atmosphere
+        public bool fog = true;
+        public float fogDensity = 0.004f;
+        public bool volumetrics, rain;
+    }
 
     /// <summary>Player-facing settings. One JSON blob in PlayerPrefs under <c>prefix + "Settings"</c>; everything applies live.</summary>
     [Serializable]
@@ -32,7 +60,9 @@ namespace Quarantine
         public float fogDistance = 400f;
         public bool mipmaps = true;
         public float renderScale = 1f;
-        public LightingPreset lighting = LightingPreset.Original;
+        public LightingPreset lighting = LightingPreset.Original;   // the Visual Mode
+        public EnhancedSettings enhanced = new EnhancedSettings();
+        public DisplayFilter display = DisplayFilter.None;          // retro filter, works in either Visual Mode
         // World (pedestrians: step 09)
         public bool traffic = true, pedestrians = true;
         [Tooltip("Cars per road cell (TRAFFIC.md: Calm ≈ 1/8, Original ≈ 1/3).")]
@@ -47,6 +77,11 @@ namespace Quarantine
         public int pedMax = 150;
 
         [NonSerialized] public string prefix = DefaultPrefix;
+
+        /// <summary>Raised at the end of every <see cref="Apply"/>; step-10b effects subscribe and read the settings.</summary>
+        public static event Action<GameSettings, Camera> Applied;
+
+        public bool IsEnhanced => lighting == LightingPreset.Enhanced;
 
         public static GameSettings Load(string prefix = DefaultPrefix)
         {
@@ -104,6 +139,7 @@ namespace Quarantine
                 }
                 runtimeUrp.renderScale = Mathf.Clamp(renderScale, 0.25f, 2f);
             }
+            Applied?.Invoke(this, cam);
         }
     }
 }

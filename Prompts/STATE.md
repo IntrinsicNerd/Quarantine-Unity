@@ -1,10 +1,10 @@
 # Quarantine Port — Run State
 STATUS: RUNNING            <!-- RUNNING | NEEDS_USER | DONE -->
-Current step: 10
-Updated: 2026-11-24 03:10
+Current step: 10b
+Updated: 2026-11-25 10:00
 
 ## Next action
-Plan step 10 (Prompts/10_polish_and_build.md). Carry-overs: BACKLOG Q8 own music + the 11 CD tracks (cue/bin in QUARANTINE_CD_DIR), first-run data picker (QuarantinePaths build path file), district scenes live in _Imported (build must import or ship a runtime importer - decide). 10b can run alongside.
+Two lanes run (S10b-T02 lighting/materials, S10b-T03 post/retro/settings UI). When both report: Unity compile, re-render baseline (docs/screenshots/enhanced/baseline, gitignored) in Original mode and compare with ffmpeg psnr (>90 dB = identical; GPU noise between identical runs is ~102 dB), review before/after shots, perf table, then docs + commit "Step 10b: optional enhanced visual mode".
 
 ## Open question
 
@@ -23,15 +23,19 @@ Plan step 10 (Prompts/10_polish_and_build.md). Carry-overs: BACKLOG Q8 own music
 | 08 | 08_traffic.md | DONE | include docs/BACKLOG.md Q4 aggression, Q5 density, Q7 blimps |
 | 09 | 09_pedestrians.md | DONE | include docs/BACKLOG.md Q6 ped types |
 | 10 | 10_polish_and_build.md | TODO | BACKLOG Q8 own music; CD has 11 Red Book music tracks (cue/bin in QUARANTINE_CD_DIR) |
-| 10b | 10b_enhanced_visuals.md | TODO | |
+| 10b | 10b_enhanced_visuals.md | IN_PROGRESS | user chose 10b before 10; |
 | 11 | 11_OPTIONAL_reverse_engineer_ai.md | SKIPPED (optional — user must opt in) | |
 
 ## Board (current step)
 | ID | Task | Owns | Deps | Owner | Status | Acceptance |
 |----|------|------|------|-------|--------|------------|
+| S10b-T01 | Settings contract (EnhancedSettings, DisplayFilter, GameSettings.Applied event) + Original baseline renders | Runtime/Player/GameSettings.cs | - | main | DONE | compiles; baseline captured |
+| S10b-T02 | Lit path in District/Vehicle shaders (keyword-gated), emissive palette masks + Explorer palette picker + committed index config, normal/roughness maps, time of day, street lights (fixture config), headlights, shadows, enhanced fog, rain, (volumetrics optional) | Shaders/*, Editor/DistrictImporter*, Runtime/Enhanced/Lighting*, src/Quarantine.Explorer/*, Settings/EmissivePalette | T01 | subagent:lighting | IN_PROGRESS | effects work; Original unchanged |
+| S10b-T03 | URP Volume profiles (tonemap/grades/bloom/SSAO/vignette/grain/motion blur/CA), STP upscaler, CRT + VGA renderer features, Visual Mode + per-effect UI in PlayerUI, before/after screenshot + perf harness | Runtime/Enhanced/Post*, Runtime/Enhanced/Retro*, Shaders/Retro*, Runtime/Player/PlayerUI.cs, Editor/EnhancedTest.cs, Settings/Volume* | T01 | subagent:post | IN_PROGRESS | harness produces all pairs + perf |
+| S10b-T04 | Verify, docs, commit | docs/* | T02,T03 | main | TODO | acceptance |
 
 ## Lanes / active workers
-none
+- subagent:lighting S10b-T02, subagent:post S10b-T03 (disjoint files; shared contract = GameSettings.cs, main-owned)
 
 ## Log
 - 2026-11-23 17:15 main: runner initialized (git init, STATE.md, session-start block in CLAUDE.md)
@@ -64,3 +68,4 @@ none
 - 2026-11-24 02:00 main: step 09 planned (one lane). No Sidewalk tag exists in the data: walkways = road-cell edge strips, floor/wall-checked
 - 2026-11-24 02:30 subagent:peds: S09-T01 code done, Unity batches NOT run (user editor open). 601 Formats tests pass. PED: 8 views x 2 walk phases, linear; walkways at +/-160 (no raised kerb, pavement = separate floor polys); no SCITY peds. Checkpoint commit (unverified in Unity)
 - 2026-11-24 03:10 main: editor closed; ran Unity batches. **Step 09 DONE**: ped soak 10 min x 6 districts PASS (0 off-floor/in-wall/overlaps), angle grid + street renders checked
+- 2026-11-25 10:00 main: user asked for 10b (before 10). S10b-T01: EnhancedSettings contract in GameSettings + Original baseline renders (spawn, cockpit). GPU noise between identical renders = 102 dB PSNR
