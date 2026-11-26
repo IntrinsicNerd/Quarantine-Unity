@@ -120,6 +120,69 @@ Other sub-states: 3 wreck (`0x3DBDC`), 5 turning arc, 6 stopped, 8 `0x19A48`, 9 
 
 Weapons/aggression for vehicles live in `0x4690C` (dispatch on `+0x64`, 8 cases) and `0x18154`/`0x18CAC`. **Not decoded (Unknown).**
 
+### Vehicle weapons and attack modes (2026-11-26, Verified unless noted)
+Distances below are in the cab-relative units of `actor_relation_to_player`: the car's position in the cab's frame, divided by 32 (1 step = 2 m). "Ahead" means the car is in front of the cab, within 10 steps laterally and 0–63 steps (126 m) deep; "behind" is the same zone behind the cab. "Same way" and "oncoming" compare the car's and the cab's headings, snapped to 90°.
+
+**Weapons per kind (ENEMY.ENC).** Words 4 and 5 of each kind record (index kind·4 + variant) are the front gun (`+0x5C`) and the rear weapon (`+0x5E`).
+
+`vehicle_fire_front_weapon` (`0x227D8`), front gun types:
+
+| Front gun | What | Numbers |
+|---|---|---|
+| 1 | **Volley** (attack mode 4, `0x22894`) | A scripted burst of bullets from per-sprite muzzle offsets (`DS:5B60`, `DS:5B74/5B78`); after it, a 10–15 s rest. |
+| 2 | **Rocket** (`spawn_enemy_rocket` `0x21968`, handler `0x2161C`) | Starts at speed 48 (36 m/s) and loses 1 per frame. It explodes at speed 0 or on a wall. A hit costs damage word 3 and bounces the cab up. |
+| 3 | **Missile** (`spawn_enemy_missile` `0x22258`, handler `0x21FF0`) | Speed 96 (72 m/s), 100-frame life. A hit costs damage word 4. |
+| 6 | **Homing missile** (same, homing flag) | Starts at speed 32 and turns toward the cab. |
+
+`vehicle_fire_rear_weapon` (`0x2265C`), rear weapon types:
+
+| Rear weapon | What | Numbers |
+|---|---|---|
+| 1 | **Bomb trail** (attack mode 5, `0x229CC`) | Bullets dropped behind on a pattern (`DS:5C34`); then a 1–3 s rest. |
+| 2 | **Spin and fire** (sub-state 16, `vehicle_spin_attack` `0x22440`) | Only on straights: the car spins 22° per frame for 15 frames and fires backward on frame 8 (`0x21D8C`, speed 48–55, ±4°). Then a 10–15 s rest. |
+| 3 | **Rocket backward** | As front type 2. |
+| 4 | **Missile backward** | As front type 3, with a 5/12 s rest only. |
+| 5 | **Dropped mine** (`drop_enemy_mine` `0x22FBC`, handler `0x22D3C`) | Tossed out behind, falls to the floor, lives 8.3 s. Contact bounces the cab up for damage word 9 (0 in every district). |
+
+- After a front or rear shot the car waits **6.7 s** (`DS:F830` = 80 twelfths) before firing again.
+- Enemy bullets (`spawn_enemy_bullet` `0x22B2C`, handler `0x4E370`): speed 64 (48 m/s), 1.5 s life (about 72 m). A hit costs damage word 0.
+- Damage words are per district: ENEMY.ENC words `195 + 10·district` (`0xA9160`). The map mine (`detonate_map_mine_on_contact`) also uses word 3, so word 3 is the explosion damage.
+
+  | | Word 0 bullet | 3 explosion | 4 missile | 5 | 7 | 8 |
+  |---|---|---|---|---|---|---|
+  | CITY | 9 | 40 | 80 | 30 | 40 | 30 |
+  | KCITY | 7 | 30 | 70 | 15 | 40 | 30 |
+  | PCITY | 8 | 40 | 75 | 25 | 35 | 30 |
+  | JCITY | 10 | 50 | 85 | 40 | 50 | 50 |
+  | WCITY | 15 | 60 | 45 | 45 | 60 | 50 |
+
+  Words 5, 7 and 8 are used elsewhere (Unknown: probably wall guns and turrets).
+- **Who carries what.** Variant 0 is always unarmed except where noted, and higher variants carry more. For example, CAB1SPR in CITY: only variant 2 has a rear rocket; CUBVSPR in WCITY: volley + mine on every variant; MAKOCAM in JCITY: homing missiles on variants 2–3. The full table is in `docs/TRAFFIC.md` ▸ "Original weapons".
+
+**Attack modes** (`+0x64`). `vehicle_attack_mode_dispatch` (`0x4690C`) runs every frame except in sub-states 3 and 13. In mode 0, `vehicle_pick_attack_mode_by_type` (`0x467E0`) picks a mode for a car that is driving or parked (sub-state 2/14) on road classes 1/2/12/14/17:
+- **mode 2** for types 2, 4, 14, 15, 18 (CYCTSPR, CYCTWIN, CHOPSPR1, RMBKSPR, YZBKSPR);
+- **mode 7** for type 8 (CAB1SPR);
+- **BOSSGUY** (type 1) uses `attack_boss_bombs` (`0x22C20`): a bomb trail when the cab is close;
+- persistent actors (`+0x70` = 2) get **mode 6**;
+- every other type gets **mode 3**.
+
+| Mode | Behaviour |
+|---|---|
+| 3 opportunist (`0x2259C`) | When its cooldown is over: head-on (ahead, oncoming) or tailing the cab (behind, same way) at 6–24 steps (12–48 m) and within 2 laterally → **front gun**. Driving ahead of the cab the same way at 3–18 steps (6–36 m), within 4 laterally → **rear weapon**. Otherwise it just drives. |
+| 2 ram and mine (`0x1A8EC`) | Behind the cab, same way → **flat out** (target speed = cruise cap: rams from behind). Behind, oncoming, more than 12 steps → U-turn when it can. Ahead, oncoming, 10–50 steps → U-turn (to get in front). Ahead, same way → flat out; within 65 steps and 3 laterally → **rear weapon**; beyond 65 steps → U-turn. |
+| 7 rival cab (`0x46F28`) | Behind, oncoming, more than 2 steps → U-turn. Behind, same way → flat out (overtakes the cab). Ahead, same way, more than 32 steps → U-turn. Never fires. |
+| 1 tail and shoot (`0x1A7DC`) | Lines up 100 units behind the cab (`0x1AA84`). Holds 15–40 steps back (cab speed −6 when too close, +12 when too far). Fires the front gun within 8 laterally. U-turns to get behind. **Who sets mode 1 is Unknown** (not `0x467E0`). |
+| 6 scripted area (`0x46E48`) | Wanders inside a box (`DS:38F4..3902`) toward goals (`0x46AE0`), firing when aimed and its goal kind is 2. Mission actors (Likely). |
+| 4 / 5 | The volley and bomb-trail sequences above, which then return to mode 0. |
+
+- U-turns (`vehicle_start_u_turn` `0x16314`) happen only where the car is on a lane line where turning fits (`0x194EC`). They use the turning arc (sub-state 5).
+- **Contact.** Car vs car (`vehicle_vehicle_collision` `0x15C34`): a mass-weighted bounce (mass = `+0x66` word, from the 25-type table); both lose 1 hit point and spin out (sub-state 8).
+- Car vs cab (`vehicle_hits_cab` `0x14A6C`): also a mass-weighted bounce. The car loses min(cab speed / 64, 5) hit points.
+  - A head-on or rear hit sets the car to sub-state 19.
+  - A side hit costs the cab (mass / 10) × (impact speed / 4) through `0x31F88` (Likely: the cab's damage routine).
+  - Hard hits play sound 16.
+- Not weapons: `0x18154` draws the car (8 or 16 views, with firing frames in mode 4/5), and `0x18CAC` draws smoke below 8 hit points.
+
 ### Pedestrian and small-actor AI: handler `0x1B3EC` (Verified unless noted)
 `init_vehicle_actor` (`0x1EEA8`, name kept from the first guess; it is the generic small-actor init) sets:
 - the handler `0x1B3EC`;
@@ -224,7 +287,7 @@ If the floor is more than 30 above the actor, it becomes type 14.
 
 ### Unknown / not done
 - The game's frame rate (it is measured at run time; only raw frame counts depend on it).
-- The vehicle weapon/aggression code (`0x4690C`, `0x18154`, `0x18CAC`); sub-states 8, 9, 16, 17, 19, 22, 23.
+- Vehicle sub-states 8 (spun out, Likely), 9, 17, 19 (hit by the cab, Likely), 22 (flyer), 23. Who sets attack mode 1. The volley and bomb-trail pattern tables (`DS:5B60`, `DS:5C34`). ENEMY.ENC damage words 5, 7, 8.
 - Types 11–15.
 - `0x16314` (Likely: turn around).
 - Marker 39, 51/55 and 54 handlers.
@@ -233,7 +296,7 @@ If the floor is more than 30 above the actor, it becomes type 14.
 ## How to close the unknowns
 | Unknown | Method | Who | Cost |
 |---|---|---|---|
-| Vehicle weapons/aggression (`0x4690C` and its 8 cases, `0x18154`, `0x18CAC`) and sub-states 8, 9, 16, 17, 19, 22, 23 | More static RE: the same headless dump plus Ghidra MCP method. Then check which ENEMY.ENC fields (`+0x5C/+0x5E`, the 25-type table) they read. | Claude | 1 session |
+| ~~Vehicle weapons/aggression~~ (done 2026-11-26); the remaining sub-states, the volley/bomb pattern tables, damage words 5/7/8 | Static RE, as before. | Claude | half a session |
 | Types 11–15; marker 39, 51/55, 54 handlers; `0x16314`; `0x46AE0` goals | Static RE, as above. | Claude | 1 session |
 | What the 21 vehicle types and the type-4/5/9 pedestrians look like | Render each `DS:6858` bank and the frames the handlers draw (`DS:5638` slot tables) in the Explorer, then compare with the original. | Claude, then the user checks by eye | small |
 | The original's frame rate (it only affects raw frame counts: the spawn cadence, the crossroads cooldown, acceleration, the 1/128 crossing chance) | Record 10–20 s of the original in DOSBox (OBS or DOSBox-X's video capture) at the user's usual cycles, then count distinct frames with ffmpeg `mpdecimate`. Set `TrafficTuning.originalFrameRate` from that. | the user records, Claude counts | small |

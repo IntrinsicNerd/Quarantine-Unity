@@ -323,7 +323,7 @@ Read from `SKIPIT.EXE` in Ghidra. The addresses, field layout and evidence are i
 
   The spawner cycles through the kinds in order. Some kinds are limited to road or off-road cells.
 - **Parked cars:** MAP marker 34 places a stationary vehicle aligned with the road (the parked cab in shots 3–4), and 35 a stopped one at a random angle. **L**
-- **Aggression:** vehicle weapons are in an undecoded routine (`0x4690C`). **Unknown.** The review's "rams you, drops mines" is not confirmed in code yet.
+- **Aggression:** decoded; see "Original weapons" below. The review's "rams you, drops mines" is confirmed: CYCTSPR-type cars ram from behind and drop rear weapons when ahead, and most armed cars fire when they're head-on or right behind you. **V**
 
 **Pedestrians**
 - **Walkers (type 7):**
@@ -382,7 +382,7 @@ Settings **Car AI** and **Pedestrian AI** (`GameSettings.carAi`/`pedAi`), each C
 | Spawning | Density × radius around the camera, out of view | At most **10 cars / 10 peds**. Cars spawn 5 road cells from the cab, every other try along its heading, the rest N/E/S/W in turn, on TRIGDAT car blocks, heading toward the cab. Peds spawn 4–5 road cells ahead on TRIGDAT ped blocks. One try each per 5 original frames. Actors are retired at **6 cells**. Pop-in at about 160 m is the original's behaviour. |
 | Vehicle mix and speeds | Uniform over our banks, 30% cabs; cruise 18–25 m/s | ENEMY.ENC kinds per district, in round-robin order. Cruise (+ rand 0–7) × 12 units/s; per-kind accel and decel. Kinds with no bank in our list (BOSSGUY, CYCTWIN, MAKOCAM, COMPSPR, OFF2) are skipped. |
 | Junctions | Straight ×2, turns ×1 | Left/right/straight equal; U-turns only at dead ends; **half the cars brake to a stop at a crossroads, then go** (at the stop line, not inside the junction: our reservations keep the box clear) |
-| Hostile drivers | none | step 15's (our design, from the review), unchanged |
+| Hostile drivers | none | step 15's (our design, from the review), unchanged; to be replaced by the decoded attack modes below |
 | Peds | wander, idle, hail, flee, wait at crosswalks | a third each standing / walking (2.25 m/s, the series' 2nd file) / armed (3 m/s, 1st file; no attacks yet). One PED series per district. No fleeing, idling, hailing or waiting to cross. |
 
 Shortcuts in Original (in code comments):
@@ -419,3 +419,54 @@ Shortcuts in Original (in code comments):
 Tests (step 22 prompt):
 - `Editor/AiProfileTest.OriginalSoakBatch` checks the Original window: the 10/10 caps, nothing live at 6+ cells, cars on the road, spawns happen, and a live Original → Calm → Original switch.
 - Still to do: the shared-invariant soak per profile, Smart < Original on stuck respawns and queues, Gentle = zero hostile events, Calm equals today's numbers, and the four-way live switch.
+
+
+## Original weapons (step 11 decode, details in docs/DECOMP_LOG.md "Vehicle weapons and attack modes")
+Every armed car fires only when the cab is in a narrow zone, and waits **6.7 s** between shots. Distances are from the cab.
+
+**Who carries what.** ENEMY.ENC lists front gun / rear weapon for variants 0–3 of each kind (one variant is rolled per spawn). A dash means none.
+
+| District | Kind (bank): variants 0 / 1 / 2 / 3 |
+|---|---|
+| CITY | CAB1SPR: – / – / –,rocket back / –. BTANKER: – / – / –,mine / –,bombs. CYCTSPR and CYCTWIN: – / –,spin / volley,spin / volley,spin. MAKOCAM: – / –,rocket back / volley,rocket back ×2. YZBKSPR: – / volley,spin ×3. |
+| KCITY | CAB1SPR: unarmed. PUMTFR1: – / – / volley / volley. CYCTSPR and CYCTWIN: – / – / volley,spin ×2. COMPSPR: – / volley / volley,rocket back ×2. FALCSPR: – / –,rocket back / volley,rocket back ×2. |
+| PCITY | MONSTSPR: – / – / volley,mine ×2. RMBKSPR and YZBKSPR: – / –,spin / volley,spin ×2. (4X4SPR1 and OFF2 are off-road kinds.) |
+| JCITY | CAB1SPR: unarmed. NOMTSPR: volley,rocket back ×4. CHOPSPR1 and BOSSGUY: volley,spin ×4. MAKOCAM: volley,spin ×2 / homing,spin ×2. |
+| WCITY | TARGSPR1: unarmed. CUBVSPR: volley,mine ×4. JITNSPR: – / –,rocket back / volley,rocket back / missile,rocket back. RMBKSPR and CHOPSPR1: volley,spin ×4. |
+
+**Weapons:**
+- **Volley:** a burst of bullets. Bullets fly at 48 m/s for 1.5 s.
+- **Rocket:** 36 m/s, slowing down; it bounces the cab.
+- **Missile:** 72 m/s.
+- **Homing missile:** slower, and steers at the cab.
+- **Spin:** the car spins once in about a second and fires backward; straights only.
+- **Bombs:** a trail of shots dropped behind.
+- **Mine:** dropped behind and lies there 8.3 s. It bounces the cab up; it does no damage.
+
+**Damage per hit:**
+
+| | Bullet | Rocket / map mine | Missile |
+|---|---|---|---|
+| CITY | 9 | 40 | 80 |
+| KCITY | 7 | 30 | 70 |
+| PCITY | 8 | 40 | 75 |
+| JCITY | 10 | 50 | 85 |
+| WCITY | 15 | 60 | 45 |
+
+On Seabrook's 400-point cab scale, a missile in CITY takes 20 % of the cab's integrity.
+
+**Driving attitude** (attack mode, by vehicle type):
+- **Opportunist** (most types): fires the front gun when head-on or tailing the cab at 12–48 m and lined up, and the rear weapon when driving ahead of the cab at 6–36 m.
+- **Ram and mine** (CYCTSPR, CYCTWIN, CHOPSPR1, RMBKSPR, YZBKSPR):
+  - Behind the cab, it goes flat out (rams).
+  - Oncoming or far ahead, it U-turns to get in front.
+  - In front within about 130 m, it uses the rear weapon.
+- **Rival cab** (CAB1SPR): overtakes the cab flat out, and U-turns to come back when it is far ahead or passing the other way. It never fires.
+- **Tail and shoot** (set by something not yet found): sits 30–80 m behind the cab and fires when lined up.
+
+**Contact:**
+- Cars bounce off each other by mass, lose a hit point and spin out.
+- A car rammed by the cab loses up to 5 hit points.
+- A side hit damages the cab by mass × speed.
+
+**Port plan:** the Original car profile should replace step 15's hostile share with these rules: per-kind weapons from ENEMY.ENC, the three attitudes, the fire zones and cooldown, and the per-district damage. Step 15's mine, tracer and explosion objects can be reused.
