@@ -6,6 +6,7 @@ QuarantinePrompts_*.zip
 # Third-party clones and binaries (fetch scripts in tools/ stay tracked)
 reference/
 tools/*/
+!tools/ghidra_scripts/
 
 # Export output / imported game data (copyrighted, never commit)
 extracted/

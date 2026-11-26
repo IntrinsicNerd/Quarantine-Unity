@@ -32,3 +32,28 @@ Run `tools\fetch_tools.ps1` once per machine. It installs everything below throu
   - `QUARANTINE_DOS_DIR=C:\Games\Quarantine\Q`
   - `QUARANTINE_CD_DIR=C:\Games\Quarantine_work\cdimage` (cue sheet, used by `tools\run_original.bat` for the CD and its music)
 - To rebuild from scratch on a new machine: extract the CD, make the cue/bin set, run `tools\install_original.bat` (complete install to `C:\Q`), copy the patch files over, then copy `install\Q` to `C:\Games\Quarantine\Q`.
+
+## Ghidra (reverse engineering SKIPIT.EXE, step 11)
+Everything lives in the main checkout's `tools\` (gitignored), so git worktrees share one copy.
+- `tools\fetch_ghidra.ps1` installs, skipping what's there: JDK 21 (Temurin via winget, only if no JDK 21+), **Ghidra 12.1.4** into `tools\ghidra\`, the **LE/LX loader** (yetmorecode/ghidra-lx-loader, Apache-2.0, built from source for 12.1.4 with Ghidra's own Gradle wrapper; upstream only ships a 12.0.1 build), the **GhidraMCP 2.0** plugin (LaurieWired, Apache-2.0) and its Python bridge in a venv at `tools\ghidra\mcp-venv\`.
+  - Versions are pinned together: Ghidra loads an extension only if it was built for its exact version.
+  - If GhidraMCP is already in `%APPDATA%\ghidra\ghidra_12.1.4_PUBLIC\Extensions` (true on this machine), the script doesn't install a second copy: two copies stop Ghidra from starting ("Multiple modules collided").
+- `tools\ghidra_project.ps1` imports `SKIPIT.EXE` from `QUARANTINE_DOS_DIR` into `tools\ghidra_projects\Quarantine`, runs auto-analysis (about 30 s) and `tools\ghidra_scripts\ApplyQuarantineLabels.java` (Seabrook's function names + our DS tables + spawn-marker callbacks). Re-run any time to re-apply labels; `-Reimport` starts over. Close the Ghidra GUI first (project lock).
+- `tools\run_ghidra.ps1` opens the Ghidra GUI on the project. Double-click `SKIPIT.EXE` to open the CodeBrowser.
+- Address map (LX loader): code object `0x10000–0x613DD`, 16-bit object `0x70000`, data object `0x80000–0xAC747`. A doc's `DS:xxxx` is `0x80000 + xxxx`; Seabrook's addresses are used as-is.
+- Compiler spec: Ghidra has no Watcom spec, so the loader picks `borlandcpp`. Watcom's register convention (eax, edx, ebx, ecx) isn't modelled, so decompiled parameter lists can be wrong.
+
+### Ghidra MCP (lets Claude query Ghidra)
+The `ghidra` MCP server in `~/.claude.json` (user scope) runs `uvx --from git+https://github.com/LaurieWired/GhidraMCP ghidra-mcp --ghidra-server http://127.0.0.1:8080/`. Two things stop it:
+1. `uvx` fails on this machine before the bridge starts: installing `pywin32` hits "The process cannot access the file because it is being used by another process" in uv's cache (another running Python holds pywin32 files there). Claude reports that as `CONNECTION_CLOSED`. Fix: point the server at the venv bridge `fetch_ghidra.ps1` installs (step 3 below).
+2. The bridge only talks to the GhidraMCP plugin, which runs inside an open CodeBrowser window on port 8080. The plugin is installed but not enabled in the CodeBrowser tool (steps 1–2 below).
+
+One-time steps for you:
+1. Run `tools\run_ghidra.ps1`, then double-click `SKIPIT.EXE` in the project window. If Ghidra asks "New extension plugins detected. Configure?", click **Yes** and tick **GhidraMCPPlugin**.
+2. Otherwise, in the CodeBrowser: **File ▸ Configure**, click **Configure** under **Developer**, tick **GhidraMCPPlugin**, OK. Then **File ▸ Save Tool**. This applies to every project in this Ghidra version.
+3. Point the MCP server at the venv bridge. In a terminal (removes and re-adds the user-scope entry):
+   ```
+   claude mcp remove ghidra -s user
+   claude mcp add -s user ghidra -- "C:\Users\Nick\Documents\GitHub\Quarantine Unity\tools\ghidra\mcp-venv\Scripts\ghidra-mcp.exe" --ghidra-server http://127.0.0.1:8080/
+   ```
+4. Restart the Claude session. Ghidra must be open on a program whenever Claude should use the `ghidra` tools.
