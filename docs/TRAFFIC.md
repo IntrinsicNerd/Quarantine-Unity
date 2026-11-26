@@ -23,7 +23,7 @@ Labels: **Documented** (Seabrook disassembly/README), **Verified** (we checked a
 | Actor pool | Actor records are 124 bytes (31 dwords at `DS:FC28`). A save holds 50. The contact dispatcher scans 20 active indices. | Documented |
 | Activation | A 5-phase scanner (`0x25240`) samples one MAP cell on phases 0, 1 and 4. The cell is always **5 cells ahead** of the cab, in a 5-cell-wide strip across the heading. There are 4 headings, and the column comes from a 21-entry cycle that favours the centre. We read the offsets from the EXE: heading 0 gives `(-2..2, +5)`. | Documented + Verified (table values) |
 | Retirement | An actor is dropped when it is more than ±5 cells from the cab on either axis. So everything lives in an 11×11-cell window. A cell is 512 units, which is 32 m at our 16 units/m, so the window is ±160 m. | Documented |
-| What spawns | A MAP cell's marker (bits 10–15, values 1–63) indexes a 64-entry, 12-byte table at `DS:5D64`: an `u32` init callback, a lane selector `i16`, and two radii. Markers 1–3 are mines (callback `0x3C758`, selectors 0/1/2). Families share one callback and differ only by selector: 4–6, 7–9, 10–12, 13–18 (selectors 0, 1, 2, −1, −2, −3), 21–22, 25–26, 27–28, 29–30, 31–32. **Markers 60–63 share one callback**, and 46, 47, 49, 52, 56–59 have none. Only the mines' callback is named. | Verified (table dump); meanings Unknown |
+| What spawns | A MAP cell's marker (bits 10–15, values 1–63) indexes a 64-entry, 12-byte table at `DS:5D64`: an `u32` init callback, a lane selector `i16`, and two radii. Markers 1–3 are mines (callback `0x4C758`, selectors 0/1/2; every raw callback in the file is 0x10000 lower than the run-time address, see `docs/DECOMP_LOG.md`). Families share one callback and differ only by selector: 4–6, 7–9, 10–12, 13–18 (selectors 0, 1, 2, −1, −2, −3), 21–22, 25–26, 27–28, 29–30, 31–32. **Markers 60–63 share one callback**, and 46, 47, 49, 52, 56–59 have none. Only the mines' callback is named. | Verified (table dump); meanings Unknown |
 | Wall guns | A second scan matches the block ID against the per-district list at `DS:60E8` (for example CITY `29,30,31,32`). It places a gun at a fixed edge offset. | Documented |
 | Lane placement | Selector 0 centres the actor in its cell (256, 256). Selectors 1 and 2 use the COLLDAT class (1 or 2; any other value picks 1 or 2 at random) and the table at `DS:614C`. We read the table: class 1 → x = **156 or 356**, y = 256. Class 2 → y = **156 or 356**, x = 256. So every road cell has **two lanes, ±100 units (±6.25 m) either side of the centre line**. | Documented + Verified (values) |
 | Traffic AI | Steering, path choice, speeds and spawn timing are **not recovered** by Seabrook (README:523). Seabrook says the original reacts when attacked. | Unknown |
@@ -252,3 +252,90 @@ PCITY's walkways split like its roads (the street networks only meet across park
 - **Hits (step 14, `PedHits.cs`, our design unless noted):** no colliders; each tick every live ped is tested against the cab's swept footprint (its body as a capsule from last tick's position to this one, within the body's height band), speed from the cab's motion. Under **8 m/s** (~29 km/h; 3 m/s before the user playtest, which made slow bumps nearly impossible) the ped is pushed 0.6 m along its walkway away from the cab, shows the startled frame (23; the cower frame 24 read as a corpse) for 0.6 s, then flees from the cab. **8–20 m/s:** death frames **18–21** at 8 fps, then 21 stays on the floor. **Over 20 m/s:** the gib burst **77–82** or the **PEDH4** explosion (50/50, 12 fps), then only the splat. Walker B has no action frames, so it borrows A's (in its own wardrobe colours). All of these are front-only and shown from every angle (no view selection, never mirrored). Each death plays a random `AARGH1–3.VOC` at the body and makes every ped within **20 m** flee (the flee code above). Splat: a vertex-coloured irregular blob (1.1–1.7 m) in two of the district palette's dark reds, 5 cm above the floor; no new art. Corpses and splats are pooled, **cap 30** (the oldest is recycled), and shrink away over the last second after `corpseSeconds` (default 60 s; the sprite shaders are alpha-cut, so no translucent fade). Settings: Pedestrian hits on/off (off = pass through), Gore Full/Reduced (Reduced = frame 21 only, no fall, gibs or splat). Cars don't sense corpses and still never hit live peds. F3 HUD: killed/shoved/corpses. Moves faster than 120 m/s are teleports (respawn, district switch): no hits and no flee.
 - **Not done (out of scope or no data):** psychos/combat, roof jumpers, the climbing-out figure, jaywalking mid-block, the 34–49 character poses, burning peds (91–95).
 - **Spawning:** like traffic: target = density (default 0.05 per walkway node) × spawnable nodes within the radius (default 250 m), capped (150); spawned out of view and ≥ 30 m from the camera, pooled; live toggle, density/radius/max in the settings menu; F3 HUD line.
+
+## Original AI (step 11 RE, for the "Original" profile)
+
+Read from `SKIPIT.EXE` in Ghidra. The addresses, field layout and evidence are in `docs/DECOMP_LOG.md` (2026-11-26). Units: 512 per MAP cell; headings in degrees with **0 = +y, 90 = +x** (Likely). Timers are in game frames; the frame rate is not decoded (Qwebgpu uses 35 Hz). Confidence: **V** = Verified in code, **L** = Likely.
+
+**Spawning and despawning**
+- One spawn attempt per 5 frames for cars and one for pedestrians. **V**
+- **Cars:**
+  - The cap is **10** (actor slots 0–9). **V**
+  - A car spawns **5 road cells** from the player, found by walking the road graph from the player's cell. Successive attempts rotate through N/E/S/W. **V**
+  - The target cell needs **TRIGDAT = 1 or 3** and no actor within 384 units. **V**
+  - It spawns heading toward the player, in its lane (below). **L**
+- **Pedestrians:**
+  - The cap is 10 (slots 10–19), shared with MAP-marker actors. **V**
+  - A ped spawns **4–5 road cells** ahead along the player's heading, on a cell with **TRIGDAT = 2 or 3**. **V**
+  - Mix: ⅓ standing figure, ⅓ walker, ⅓ armed thug. PCITY has no walkers (thugs instead). **V**
+- **Despawn:** an actor is removed when it is ≥ **6 cells** from the player on either axis (wrecks: ≥ 4). **V** Its marker cell can spawn again afterwards. **V**
+- TRIGDAT.DAT, per district row of 128 block IDs, is the spawn class: **0 none, 1 cars, 2 pedestrians, 3 both**. **V**
+
+**Car driving**
+- **Lanes:** one lane per direction, **80 units (5 m) right of the centre line** when y points south on the city map:
+
+  | Heading | Lane line |
+  |---|---|
+  | +y | x = 176 |
+  | −y | x = 336 |
+  | +x | y = 336 |
+  | −x | y = 176 |
+
+  - The side is fixed relative to travel. **V** for the numbers. **L** for "right": it depends on the y axis pointing south, which isn't checked by eye. If the original shows cars on the left, flip the sign.
+  - On some KCITY blocks, cars change lanes at random. **V**
+- **Route choice** by COLLDAT road class, per cell: **V**
+  - **Straights:** keep going.
+  - **Corners:** take the only exit.
+  - **T-junctions:** a random exit.
+  - **Crossroads:** **50% stop for 60 frames**; otherwise a random exit (left, right or straight). The turn starts 164 units into the cell, as an arc.
+  - **Open areas:** wander, turning around when blocked.
+  - **Non-road:** the car crashes.
+- **Speed:**
+  - Each kind has a cruise speed, acceleration and deceleration in **ENEMY.ENC**, per district. **V**
+  - Typical cruise values are 10–40 (CAB1SPR in CITY: 18–22) plus rand(0–7); accel 1–8 and decel 8 per frame. **V**
+  - Units per frame are **Unknown**. Calibrate so a cruise value of 20 is about a third of the cab's top speed (our earlier estimate); this is a guess to check side by side.
+- **Following:** a car looks 48–512 units ahead within ±32 laterally:
+  - if the car ahead is slower, it **overtakes** (changes lane);
+  - if the car ahead is stopped or wrecked, a 1-in-4 chance per frame to turn off (L).
+  - There is no braking queue as such. **V/L**
+- **Probe:** a car checks 224 units ahead; if the next block is not road, it turns. **V**
+- **Horn:** when the player is right in front or behind and either is fast. **V**
+- **Vehicle kinds per district** (ENEMY.ENC, sprite bank by type; **L**):
+
+  | District | Vehicle banks |
+  |---|---|
+  | CITY | CAB1SPR, BTANKER, CYCTSPR, CYCTWIN, MAKOCAM, YZBKSPR, BLIMSPR |
+  | KCITY | CAB1SPR, PUMTFR1, CYCTSPR, CYCTWIN, COMPSPR, FALCSPR, BLIMSPR |
+  | PCITY | MONSTSPR, RMBKSPR, YZBKSPR, 4X4SPR1, OFF2, SPINSPR |
+  | JCITY | CAB1SPR, OMTSPR, CHOPSPR1, BOSSGUY, SPINSPR, MAKOCAM |
+  | WCITY | BLIMSPR, TARGSPR, CUBVSPR, JITNSPR, RMBKSPR, CHOPSPR1 |
+
+  The spawner cycles through the kinds in order. Some kinds are limited to road or off-road cells.
+- **Parked cars:** MAP marker 34 places a stationary vehicle aligned with the road (the parked cab in shots 3–4), and 35 a stopped one at a random angle. **L**
+- **Aggression:** vehicle weapons are in an undecoded routine (`0x4690C`). **Unknown.** The review's "rams you, drops mines" is not confirmed in code yet.
+
+**Pedestrians**
+- **Walkers (type 7):**
+  - Speed 3; they walk the road graph like cars, but on the **sidewalk lines ±160 from the centre** (±112 on narrow blocks). **V**
+  - At corners and junctions they turn as the road does. **V**
+  - Random turns of ±30–89° on a timer. **V**
+  - On straights, a **1/128 chance per frame to cross to the other sidewalk**, then carry on. **L**
+  - They die in one hit. **V**
+- **Standing figures (type 4):** stand still and animate. **L**
+- **Armed thugs (type 8):**
+  - Speed 4. **V**
+  - When the player is 64–480 units in front and within 192 laterally, they throw a grenade (1 in 8) or shoot, then wait a cooldown. **L**
+  - Some are **dropped from above** by spawner markers 37 and 40, then turn to face the player. **L**
+- **Waiting fares** (markers 60–63): hail animation; the fare starts when the cab enters that cell. **V**
+- **Sprite banks:**
+  - CITY, KCITY, SCITY: PEDH1–4.
+  - PCITY, WCITY: PEDK1–3 + PEDH4 + HOVRSET.
+  - JCITY: PEDL1–3 + PEDH4 + SLUMLORD.
+  - Walkers use the 2nd bank, thugs the 1st. **V**
+
+**MAP markers:** the full list of what each marker spawns is in `docs/DECOMP_LOG.md`. In short:
+- 1–30: mines and road hazards, with combinations from 19 up;
+- 31–35: wrecks and parked or stopped vehicles;
+- 36–45: gunners, spawners, turrets, thugs, standing figures, flyers;
+- 48–55: flyers and turrets;
+- 60–63: fares.

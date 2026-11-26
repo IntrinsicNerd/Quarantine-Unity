@@ -15,5 +15,221 @@ Setup: `docs/SETUP.md` ▸ Ghidra. Function names partly come from Seabrook's di
 - Check: `0x4C758` starts with `53 52 55 89 E5` (push ebx/edx/ebp; mov ebp,esp), a Watcom prologue. `0x3C758` is mid-instruction. **Verified.**
 - So every code pointer read raw from the data object is 0x10000 low. Raw callbacks elsewhere in TRAFFIC.md (the table dump) need the same +0x10000. Seabrook addresses (`0x44D40` etc.) are already run-time addresses.
 
+## 2026-11-26: step 11, actor system, traffic and pedestrian AI
+
+Method: Ghidra MCP (renames go into the main project) plus a throwaway headless copy of the project in the session scratchpad to dump code at addresses Ghidra never made into functions (`0x17AA0`, `0x1B3EC`, `0x1E1A8` are reached only through pointers). Watcom passes args in EAX/EDX/EBX/ECX, so every claim below was checked against the disassembly where the decompiler's parameter lists looked wrong. Addresses are run-time (code `0x1xxxx–0x5xxxx`, data `0x8xxxx–0x9xxxx`). Numbers are in game units: a MAP cell is 512 units, Z is negative up, headings are degrees.
+
+### The actor system (Verified)
+- **50 slots** of 124 bytes. The record really starts at `0x8FC20` (= `DS:FC20`), not `DS:FC28`: `+0x00` is a **handler pointer**, `+0x08/+0x0C` are x/y (Seabrook's `actor_pool` = `DS:FC28` is the x field). Field offsets below are from `0x8FC20`.
+- `run_actor_handlers` (`0x32B78`) calls `handler(slot)` for every slot whose handler is non-zero, once per game frame, storing the slot in `DS:394E`. A handler changes state by replacing itself (`set_current_actor_handler` `0x32B38`, `set_actor_handler` `0x32B5C`). `free_current_actor_slot` (`0x32BC0`) clears it.
+- Slot ranges (`DS:8C40` table, `alloc_actor_slot_from_top/bottom` `0x32A60/0x32ACC`): class 0 = slots 0–9, 1 = 10–29, 2 = 30–49, 3 = 0–19. The scanner uses an index list at `DS:30F8`: **slots 0–9 are vehicles, 10–19 pedestrians and marker actors** (`alloc_free_scan_slot` `0x254E0`).
+- **Marker callbacks are one-shot initialisers.** `allocate_map_marker_actor` (`0x253E8`) stores the `DS:5D64` callback as the slot's handler, sets x/y to the cell corner, `+0x34` = the table's selector word, `+0x48` = 1, and sets bit `0x80` of the MAP word (`mark_map_cell_marker_used` `0x44B4C`) so the cell won't spawn again while the actor lives. On its first frame the callback initialises the record and installs the real per-frame handler.
+- Shared fields: `+0x04` z (word), `+0x24` collision class (0 pushable, 3 vehicle, 4 pedestrian, 5 mine, 6/10 explosive, 8 tough hazard), `+0x28` actor type, `+0x46` hit points, `+0x48` sub-state, `+0x4C` speed, `+0x4E` target speed, `+0x52/+0x54` heading / wanted heading (degrees), `+0x6C` the MAP cell pointer, `+0x70` "persistent/counted" flag.
+- Random numbers: `next_actor_random_byte` (`0x41460`) steps through a fixed **256-byte table** at `DS:AA7E` (counter `0xA1664`); it preserves EDX.
+- **Retirement:** `actor_out_of_range_6cells` (`0x1C9DC`) and `vehicle_retire_if_far` (`0x197A4`): an actor dies when it is **≥ 6 cells** from the player on either axis (wrecked vehicles: ≥ 4). Type 11 and actors with `+0x70` set are exempt. `retire_current_actor` (`0x19E58`) clears the MAP cell's `0x80` bit, so the marker can spawn again.
+- Angles: `atan2_deg` (`0x30980`) is a standard atan2 in degrees (counter-clockwise from +x). Aiming code uses `heading = atan2(dx, −dy) + 90`, so **heading 0 = +y, 90 = +x, 180 = −y, 270 = −x** (Likely; derived from code that turns actors to face the player).
+
+### Data files read by the AI (Verified)
+- `load_district_collision_and_trigger_tables` (`0x2C5F8`): **COLLDAT.DAT** row `district×128` → the per-block **road class** (`DS:31C0`); **TRIGDAT.DAT** row → the per-block **spawn class** (`DS:E8B0`). Ambient cars need TRIGDAT 1 or 3; ambient pedestrians need TRIGDAT 2 or 3. So TRIGDAT = 0 none, 1 cars, 2 peds, 3 both.
+- `load_enemy_enc` (`0x45748`) reads **ENEMY.ENC** as plain little-endian words (2,730 bytes, no encryption):
+  - words 0–34: `DS:3660`, the vehicle type for each (district, kind), 5 districts × 7 kinds, 99 = none.
+  - words 35–69: `0xA9188`, where each kind may spawn (3 anywhere, 1 on road classes 1–11, 2 off-road).
+  - words 70–194: `DS:36A6`, 25 types × 5 words (size `+0x3E`, height offset where a value over 100 means negative, `+0x68`, `+0x16`, `+0x42`; meanings partly Unknown).
+  - words 195–244: `0xA9160`, 10 per-district words (Unknown).
+  - words `245 + district×224`: `DS:EE40`, **28 records × 8 words per district** (index = kind×4 + variant): hit points, **cruise speed**, **acceleration**, **deceleration**, two words copied to `+0x5C/+0x5E` (Unknown), two unused.
+- District index (`DS:66B0` MAP name table): **0 CITY, 1 KCITY, 2 PCITY, 3 JCITY, 4 WCITY, 5 SCITY**. Verified; this answers RESEARCH §21 Q7. ENEMY.ENC covers 0–4, and the scanner is off in SCITY.
+- `load_game_enc` (`0x455FC`) reads GAME.ENC (366 bytes) into fare/score tables; not AI.
+- The small timer tables at `DS:F780–F8FF` (`DS:F792`, `F796`, `F79A`, `F7A0`, `F808`, `F858`, `F880`) are zero in the file and are filled at run time, writer not found. They are frame counts; values **Unknown**.
+
+### The scanner and spawners (Verified)
+`actor_scanner_5phase` (`0x25240`) runs once per frame while playing, outside SCITY, and cycles phases 0–4:
+- 0: `select_actor_scan_cell` + `scan_district_block_actor` (wall guns).
+- 1 and 4: `select_actor_scan_cell` + `allocate_map_marker_actor` (MAP markers, 5 cells ahead).
+- **2: `spawn_ambient_vehicle_if_slot_free` (`0x259AC`)**: if any of slots 0–9 is free, `0x16F20` → `pick_vehicle_spawn_direction` (`0x16F38`) + `try_spawn_vehicle_5_cells_out` (`0x170D8`).
+- **3: `spawn_ambient_pedestrian` (`0x25828`)**.
+- Every 40 scanner frames in PCITY/JCITY: `spawn_ambient_flyer` (`0x48A40`).
+
+**Ambient vehicle spawn**
+1. The direction rotates 0/90/180/270 on successive calls; the first call uses the player's heading. KCITY bridge blocks and CITY blocks 0x27–0x2C use a fixed-axis variant (`0x1A374`, `0x1A3F8`, `0x1A44C`).
+2. `walk_road_cells_from_player` (`0x25A3C`) walks **5 cells** from the player's cell along the road graph:
+   - straights keep their axis;
+   - corners take the exit from the table at `DS:8CD6`;
+   - T-junctions and crossings pick an exit at random;
+   - it fails on class 16, or on a non-road cell after 3 steps.
+3. The cell must have TRIGDAT 1 or 3, and no actor may be within ±384 units (`0x26B58`).
+4. `place_vehicle_lane_heading_toward_player` (`0x171F8`) sets the heading **toward the player** along the road axis. When the spawn direction equals the player's heading, it is 50/50 oncoming or same-way (Likely; garbled register in the decompile).
+5. The lane position from the cell corner: heading 0 → x+176, y+256; 180 → x+336; 270 → y+176; 90 → y+336.
+6. `pick_vehicle_kind_round_robin` (`0x17A18`) steps through the district's 7 kinds, skipping 99 and kinds not allowed on this road class. It then calls `init_enemy_vehicle_from_enemy_enc` (`0x1759C`): sub-state 2 (drive), random variant 0–3, hit points from the record, target speed = cruise + rand%8.
+7. The handler is `0x17AA0`. **Max 10 ambient vehicles** (slots 0–9), at most one spawn attempt every 5 frames.
+
+**Ambient pedestrian spawn** (`0x25828`)
+- It walks **4 or 5** road cells along the player's heading, then needs a free slot in 10–19 and TRIGDAT ≥ 2. The position is the cell corner.
+- The type is chosen by rand%3: 0 → type 4 (`marker_init_m43`, standing), 1 → type 7 walker (`0x1E1A8`; in PCITY a 1 becomes 2, so PCITY gets no type-7 walkers), 2 → type 8 armed (`marker_init_m42_m45`).
+
+**Flyers** (`0x48A40`)
+- The kind comes from `DS:B4EC[district]`, sub-state 22, altitude −140 − rand(64).
+- Heading: toward the player + 90.
+- These are probably the blimps and helicopters (Likely).
+
+### Vehicle AI: handler `0x17AA0` (Verified unless noted)
+Each frame the handler:
+1. copies the record into globals;
+2. reads the cell's road class (`read_actor_cell_road_class` `0x266E0`) and the floor height (`find_floor_below_point` `0x41594`);
+3. calls `actor_relation_to_player` (`0x214C4`): the player-relative position `/32` into `DS:3878` (lateral) and `DS:387A` (depth), plus facing flags;
+4. dispatches on the sub-state;
+5. does collisions (`vehicle_collide_with_actors` `0x15658`) and movement;
+6. eases speed (`vehicle_approach_target_speed` `0x19010`: +accel or −decel per frame toward `+0x4E`, per-kind ENEMY.ENC values);
+7. checks range.
+
+If the floor is more than 20 above the vehicle (it drove under or into a building), the sub-state becomes 13 (crash). Road class 16 → sub-state 23.
+
+Sub-state 2 = driving, `vehicle_drive_by_road_class` (`0x18DFC`), by COLLDAT class:
+- **1/2 (straight N–S / E–W):**
+  - On the wrong axis it picks one of the two road directions at random.
+  - `vehicle_look_ahead_for_cars` (`0x15908`) looks for another vehicle within ±32 laterally and 48–512 ahead:
+    - if that car is stopped or wrecked (sub-state 8/14/17): a 1-in-4 chance per frame of `0x16314` (Likely: turn or reverse);
+    - if it is driving and slower: overtake (`0x19658` lane change).
+  - A probe **224 units ahead** (`0x26854`) that hits a non-road block also triggers `0x16314`.
+  - Honk (`vehicle_honk_at_player` `0x1A750`, sound 15) when the player is just ahead or behind (depth 1–4, lateral < 2) and either is fast; there is a cooldown.
+  - KCITY bridge blocks let the car change lane at random (1 in 10 / 1 in 24 per frame; lanes x = 144/256/368).
+- **Lane keeping (`vehicle_keep_lane` `0x190CC`):** the lane line depends on the heading:
+
+  | Heading | Lane line (within the cell) |
+  |---|---|
+  | 0 (+y) | x = **176** |
+  | 180 (−y) | x = **336** |
+  | 90 (+x) | y = **336** |
+  | 270 (−x) | y = **176** |
+
+  So the lane is **±80 from the centre line, always on the same side relative to travel**. The car is nudged toward the line by a step (`DS:F9AA`) outside a dead band (`DS:F9AE`); both values Unknown (runtime).
+- **3 (crossroads), `vehicle_at_crossroads` (`0x16770`):** once per junction (`+0x4C` = 0):
+  - 50%: **stop** (sub-state 6, target speed 0) and wait **60 frames**, after which sub-state 6 resumes at the cruise speed once stopped;
+  - otherwise pick an exit: rand%3 is 0 or 1 → the exit from `DS:8CD6`, 2 → straight on.
+  - The turn starts when the car is 164 units into the cell (`0x164F0`) and is an arc (sub-state 5, `0x16450`).
+- **4–7 (corners):** the forced exit from `DS:8CD6`; the turn starts at 164 units.
+- **8–11 (T-junctions):** a random one of the two exits (−1 = none).
+- **12/14/17 (open areas), `vehicle_wander_open_area` (`0x1AB08`):**
+  - if the probe 224 ahead is blocked, turn 180°;
+  - otherwise, per frame: 1/32 chance of a goal from `0x46AE0` (Unknown), or about 50% chance of a random heading.
+- **13/15:** turn to face the player.
+- **Anything else:** `0x48694`, the crash/destroy path (sub-state 3).
+
+Other sub-states: 3 wreck (`0x3DBDC`), 5 turning arc, 6 stopped, 8 `0x19A48`, 9 `0x4879C`, 13 crash (`0x1ABC4`), 16 `0x22440`, 17 `0x19AC8`, 19 `0x1A1C0`, 22 flyer (`0x48E8C`), 23 `0x1AC80`. Not decoded: Unknown.
+
+Weapons/aggression for vehicles live in `0x4690C` (dispatch on `+0x64`, 8 cases) and `0x18154`/`0x18CAC`. **Not decoded (Unknown).**
+
+### Pedestrian and small-actor AI: handler `0x1B3EC` (Verified unless noted)
+`init_vehicle_actor` (`0x1EEA8`, name kept from the first guess; it is the generic small-actor init) sets:
+- the handler `0x1B3EC`;
+- type = arg;
+- collision class 4;
+- hit points 1;
+- turn timer 0;
+- `+0x16` = 0x180.
+
+Each frame the handler:
+1. retires the actor at ≥ 6 cells;
+2. reads the road class;
+3. calls `actor_relation_to_player`;
+4. `ped_check_killed` (`0x1F670`): at hit points ≤ 0 the actor becomes type 2 (death animation), with the sub-state set by the hit kind;
+5. applies any pending turn (`ped_apply_pending_turn` `0x200C4`: heading −= the pending turn, then the next timer = 60 + rand%20 frames);
+6. dispatches on the type;
+7. moves by speed × heading (`0x2D67C`).
+
+If the floor is more than 30 above the actor, it becomes type 14.
+
+| Type | Spawned by | Behaviour | Confidence |
+|---|---|---|---|
+| 1 | m31/32, and after death | Wreck/body on the ground. A timer counts down, then it sinks (z+1 per frame) and is retired at +14. | Likely |
+| 2 | death of any type | Death animations: sub-states 4/6/7/8 by hit kind; 5/7 are knocked into the air and fall back. | Verified |
+| 3 | m41 | Pop-up turret. It waits until the player is within 14 (×32 units) on both axes, plays a 5-stage animation, and on frame 7 fires `0x22B2C` toward the player (sound 11). Then a random rest from `DS:F7CC`. | Likely |
+| 4 | m43, ambient | Standing figure; animation only. | Likely |
+| 5 | m36 (×1), `0x1E540` (×3 in lanes 0/1/2) | Gunner: waits, then a shooting animation with a projectile toward the player. | Likely |
+| 6 | spawners `0x1D1BC` (m40), `0x1D316` (m37), `0x20DD4`, `0x2106C`, `0x212B0` | Dropped from above: falls until 20 above the floor, plays a landing animation, then becomes **type 8** facing the player. | Likely |
+| 7 | ambient, `0x1E1A8`; `0x20AC8` (fixed spawn points, ≤ 50) | **Ordinary walker.** Speed 3. Follows the road graph by COLLDAT class like the cars, but on the **sidewalk lines** (`set_lane_offsets_for_block` `0x201E8`: ±160 from centre, or ±112 on blocks 0x43–44/0x49–4D/0x52–55). On straights it has a 1/128 chance per frame to cross to the other sidewalk (`0x1F2BC`, speed 4), then resumes. 8 directions × 4 walk frames from the district's second ped bank. | Verified (motion), Likely (crossing) |
+| 8 | m42/45, ambient, type 6 landing | **Armed thug**, speed 4. Walks the roads (`ped_walk_by_road_class` `0x1BDB0`): a blocked probe at 32 units → turn 150–213°; random turns at junctions (`0x1FDB8`: ±45–89°, timer 16–31 frames). When the player is 2–15 (×32) ahead and within 6 laterally, it rolls rand&7: 0 → throw a grenade (sub-state 3, `0x1F040`: spawns `0x4D2A0` aimed at the player on frame 4); otherwise it may shoot (sub-state 2 → the type-5 routine). Cooldowns from `DS:F808`/`DS:F880`. PCITY uses a goal-seeking variant (`0x469B8`/`0x46AE0`, Unknown). Draws from the district's first ped bank. | Verified (structure), Likely (meaning) |
+| 9 | m44 | Waits until the player is within 8 laterally and 32 in depth, then the grenade routine. | Likely |
+| 10 | m60–63 | **Waiting fare.** Alternates two hail frames every 10 frames. When the cab is in its marker cell, it starts a fare (`select_district_fare_record`, timer 30 + rand%10), then sub-state 3 = `update_waiting_fare_pickup`. Only spawns when `DS:38DC` ≠ 0 (Likely: no passenger aboard). | Verified |
+| 11 | ? | Exempt from range checks; large routine `0x13614`. | Unknown |
+| 12–15 | various | `0x203B8`, `0x206B8`, `0x20830` (14 = fell inside geometry), `0x2096C`. | Unknown |
+
+- Ped sprite banks (`DS:689C/68C4/68F4`, chosen per district by `DS:6980`), loaded into slots `0x933AC…0x933BC`:
+  - CITY, KCITY, SCITY: PEDH1–4;
+  - PCITY, WCITY: PEDK1–3 + PEDH4 + HOVRSET;
+  - JCITY: PEDL1–3 + PEDH4 + SLUMLORD.
+  - Verified from the tables. The district list there is `[CITY, KCITY, PCITY, JCITY, WCITY, SCITY] = [H, H, K, L, K, H]`.
+
+### Vehicle sprite banks per type (Likely)
+- The list at `DS:6858` holds 21 groups of {SPR name, slot} for vehicle types 0–20.
+- Types:
+
+  | Type | Bank | Type | Bank | Type | Bank |
+  |---|---|---|---|---|---|
+  | 0 | PUMTFR1 | 7 | CUBVSPR1/2 | 14 | CHOPSPR1 |
+  | 1 | BOSSGUY1/2 | 8 | CAB1SPR | 15 | RMBKSPR |
+  | 2 | CYCTSPR | 9 | COMPSPR | 16 | OMTSPR |
+  | 3 | 4X4SPR1 | 10 | OFF2 | 17 | TARGSPR1/2 |
+  | 4 | CYCTWIN | 11 | SPINSPR1/2 | 18 | YZBKSPR |
+  | 5 | MAKOCAM | 12 | BLIMSPR1/2 | 19 | MONSTSPR |
+  | 6 | BTANKER1/2 | 13 | FALCSPR | 20 | JITNSPR |
+
+- ENEMY.ENC kinds per district (type numbers):
+
+  | District | Kinds 0–6 |
+  |---|---|
+  | CITY | 8, 6, 2, 4, 5, 18, 12 |
+  | KCITY | 8, 0, 2, 4, 9, 13, 12 |
+  | PCITY | 19, 15, 18, 3, 10, 11, – |
+  | JCITY | 8, 16, 14, 1, 11, 5, – |
+  | WCITY | 12, 17, 7, 20, 15, 14, – |
+
+  So the yellow cab (type 8) is kind 0 in CITY, KCITY and JCITY.
+- The group index = type mapping is Likely (21 groups for 21 types); not checked by rendering.
+
+### Marker callbacks (DS:5D64): what each spawns
+| Markers | Callback | Spawns | Confidence |
+|---|---|---|---|
+| 1–3 | `0x4C758` `marker_init_mine` | Mine (class 5, z 14), lane by selector 0/1/2 | Verified |
+| 4–6 | `0x4CEEC` | Pushable obstacle (`init_hazard_pushable_cls0` `0x4CF18`: 2 hp, pushed along by cars) in lane | Likely |
+| 7–9 | `0x4C9F4` | Explosive hazard, class 6 (`0x4CA38`, z −24), cell centre | Likely |
+| 10–12 | `0x4CB54` | Explosive hazard, class 10 (`0x4CB7C`, z −12) | Likely |
+| 13–18 | `0x4E780` | Tough hazard, class 8 (`0x4E7F4`, 1000 hp, z 16); a negative selector sets a flag | Likely |
+| 19–30 | `0x4E944` / `0x4E918` / `0x4E870` / `0x4E970` / `0x4E99C` / `0x4EA2C` / `0x4E8BC` / `0x4E9C8` | Combinations: a second actor from `0x4EAA4`/`0x4EB1C`/`0x4EB8C`/`0x4EBFC`/`0x4EC6C` plus a mine or hazard | Likely |
+| 31–32 | `0x1DF04` | Type-1 wreck at a random spot in the cell | Likely |
+| 33 | `0x1788C` | ENEMY.ENC vehicle, kind 0, sub-state 3 (pre-wrecked) | Likely |
+| 34 | `0x177AC` | **Parked vehicle**: kind `DS:42C6[district]`, sub-state 14 (target speed 0), heading along the road from `DS:42B2` | Likely |
+| 35 | `0x17920` | Stopped vehicle, kind `DS:42D0[district][rand&1]`, random heading, sub-state 11 | Likely |
+| 36 | `0x1E4C0` | Type-5 gunner | Likely |
+| 37 | `0x1D474` | Spawner (`0x1D318`): drops a type 6 every 15–30 frames while the player is within 17 | Likely |
+| 38 | `0x49894` | Flyer, kind `DS:B4EC[district]`, sub-state 22 | Likely |
+| 39 | `0x4D0E8` | Road-only (class 1/2) actor, handler `0x4CF98`, class 2 | Unknown |
+| 40 | `0x1D2B0` | Spawner (`0x1D1BC`): drops a type 6 every 30 frames from z −100 | Likely |
+| 41 | `0x1DF98` | Type-3 pop-up turret | Likely |
+| 42, 45 | `0x1E020` | Type-8 armed thug | Verified |
+| 43 | `0x1E430` | Type-4 standing figure | Verified |
+| 44 | `0x1E6A4` | Type-9 grenadier | Likely |
+| 48 | `0x48CD4` | Flyer, kind 5; selector 1 = patrol along the road (Likely) | Likely |
+| 50, 53 | `0x4EDF0` | Turret facing the road/player (handler `0x4ECDC`) | Likely |
+| 51, 55 | `0x4DF6C` | Handler `0x4DD90` | Unknown |
+| 54 | `0x4E574` | PCITY only, handler `0x4E430` | Unknown |
+| 60–63 | `0x1E62C` | **Waiting fare** (type 10) | Verified |
+| 46, 47, 49, 52, 56–59 | none | – | Verified |
+
+### Corrections to earlier docs
+- `select_traffic_vehicle_sprite_parts` (`0x44D40`) is called **only from `show_city_map`** (`0x50D80`, `0x50DEA`). It builds the passenger (BODA) portrait, not traffic. RESEARCH §19 "traffic vehicles are layered BODA sprites" is wrong. Verified by xrefs.
+- `DS:FC28` is the x field of a record that starts at `DS:FC20`.
+- Marker callback addresses in TRAFFIC.md are +0x10000 (fixed there).
+
+### Unknown / not done
+- The run-time timer tables `DS:F780–F8FF`, the lane-steer step and dead band (`DS:F9AA/F9AE`).
+- How speed maps to units per frame (`0x2D67C`/`0x30AE4` use a run-time sine table at `DS:F99E`).
+- The game's frame rate.
+- The vehicle weapon/aggression code (`0x4690C`, `0x18154`, `0x18CAC`); sub-states 8, 9, 16, 17, 19, 22, 23.
+- Types 11–15.
+- `0x16314` (Likely: turn around).
+- Marker 39, 51/55 and 54 handlers.
+- Nothing was confirmed at run time (no DOSBox debugger session).
+
 ## Next
-- Step 11 proper: traffic AI and pedestrian AI routines, then the marker callbacks (`marker_init_*`), per `Prompts/11_OPTIONAL_reverse_engineer_ai.md`.
+- Port: TRAFFIC.md ▸ "Original AI (step 11 RE)" has the porting summary.
+- Optional: decode `0x4690C`/`0x18154` (vehicle weapons), and dump the run-time timer tables from a DOSBox-X memory snapshot.
