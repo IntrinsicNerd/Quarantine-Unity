@@ -588,3 +588,8 @@ The Original marker scan now also spawns:
 **Still not ported:** the wrecks (31–33: sprites not mapped) and the PCITY lump (54, a job object).
 
 Test: `AiProfileTest.MarkerHazardsBatch` (now also checks the post, trap and flyers).
+
+## Wrecks in Unity (2026-11-27)
+- **Markers 31/32:** a wreck at a random spot in the cell. 31 burns (PEDx3 26/27, flickering every frame), 32 lies still (PEDx3 28). After 8.3 s it sinks out of sight. It is scenery only; it does no damage.
+- **Marker 33:** a stationary, unarmed kind-0 car. shortcut: drawn as an ordinary car (the vehicle wreck frames are not mapped), and placed on its cell's lane, not at the original's random spot.
+- With this, every map marker the original spawns from is ported except the PCITY job object (54).

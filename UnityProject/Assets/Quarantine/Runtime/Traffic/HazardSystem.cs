@@ -423,6 +423,7 @@ namespace Quarantine
             foreach (var p in shots) if (p.active) p.bb.Face(cam);
             foreach (var t in popups) if (t.active) t.bb.Face(cam);
             foreach (var b in bombers) if (b.active) b.bb.Face(cam);
+            foreach (var w in wrecks) if (w.active) w.bb.Face(cam);
         }
     }
 }

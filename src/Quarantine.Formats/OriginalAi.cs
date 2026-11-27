@@ -134,13 +134,14 @@ namespace Quarantine.Formats
         public static readonly int[] FlyerKind = { 6, 6, 5, 4, 0 };
 
         /// <summary>What a marker spawns, for the markers ported so far (B2 first slice).</summary>
-        public enum MarkerActor { None, Mine, ParkedCar, StoppedCar, ArmedThug, StandingFigure, Gunner, Grenadier, Dropper, PopupTurret, Bomber, GrenadeTrap, MissilePost, Flyer, Other }
+        public enum MarkerActor { None, Mine, ParkedCar, StoppedCar, ArmedThug, StandingFigure, Gunner, Grenadier, Dropper, PopupTurret, Bomber, GrenadeTrap, MissilePost, Flyer, Wreck, WreckedCar, Other }
         public static MarkerActor MarkerKind(int marker) =>
             marker >= 1 && marker <= 3 ? MarkerActor.Mine :
             marker == 34 ? MarkerActor.ParkedCar : marker == 35 ? MarkerActor.StoppedCar :
             marker == 42 || marker == 45 ? MarkerActor.ArmedThug : marker == 43 ? MarkerActor.StandingFigure :
             marker == 36 ? MarkerActor.Gunner : marker == 44 ? MarkerActor.Grenadier : marker == 37 || marker == 40 ? MarkerActor.Dropper :
             marker == 41 ? MarkerActor.PopupTurret : marker == 50 || marker == 53 ? MarkerActor.Bomber :
+            marker == 31 || marker == 32 ? MarkerActor.Wreck : marker == 33 ? MarkerActor.WreckedCar :
             marker == 39 ? MarkerActor.GrenadeTrap : marker == 51 || marker == 55 ? MarkerActor.MissilePost : marker == 38 || marker == 48 ? MarkerActor.Flyer :
             marker == 0 || marker == 46 || marker == 47 || marker == 49 || marker == 52 || marker >= 56 && marker <= 59 || marker > 63 ? MarkerActor.None :
             MarkerActor.Other;
@@ -217,6 +218,14 @@ namespace Quarantine.Formats
         public const int BombFallCapSpeed = 16, BombDamage = 8;
         /// <summary>Marker table selector (DS:5D68 + 12·marker) of 50 and 53.</summary>
         public static bool BomberDropsBombs(int marker) => marker == 53;
+
+        // ---------- Wrecks (31–33) ----------
+        /// <summary>Markers 31/32 (0x1DF04): a type-1 wreck at the cell corner + 128–383 units on each axis. Selector 0 (marker
+        /// 31): sub-state 3, burning, flickering PEDx3 frames 26/27 every frame (DS:56B0); selector 1 (32): sub-state 2, PEDx3
+        /// frame 28 (DS:56AC). After DS:F858 (100 units, 8.3 s) it sinks 1 unit per frame and is gone past 14 (0x1F548).
+        /// Marker 33 (0x1788C): ENEMY.ENC kind 0 at a random spot, vehicle sub-state 3 (wrecked).</summary>
+        public const int WreckBurningFrameA = 26, WreckBurningFrameB = 27, WreckStillFrame = 28, WreckLifeUnits = 100, WreckSinkUnits = 14;
+        public static bool WreckBurns(int marker) => marker == 31;
 
         // ---------- Grenade trap (39), missile posts (51/55), flyers (38/48) ----------
 

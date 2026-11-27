@@ -197,5 +197,10 @@ public class OriginalAiTests
         Assert.True(OriginalAi.TrapTriggered(512, 512, 1600, 100, true));    // 4-cell block when fast
         Assert.Equal(OriginalAi.MarkerActor.MissilePost, OriginalAi.MarkerKind(55));
         Assert.Equal(OriginalAi.MarkerActor.Flyer, OriginalAi.MarkerKind(48));
+        // Marker table selectors (DS:5D64 + 12·marker, word at +4): 31 burns (0), 32 does not (1).
+        Assert.Equal(0, Word(0x5D68 + 12 * 31));
+        Assert.Equal(1, Word(0x5D68 + 12 * 32));
+        Assert.True(OriginalAi.WreckBurns(31) && !OriginalAi.WreckBurns(32));
+        Assert.Equal(OriginalAi.MarkerActor.WreckedCar, OriginalAi.MarkerKind(33));
     }
 }

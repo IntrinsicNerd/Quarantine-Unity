@@ -304,6 +304,20 @@ namespace Quarantine.Editor
             for (float time = 0; time < 4; time += dt) h.Tick(dt);
             bool trapOk = trapSpawned && h.TrapGrenades >= 2;
             h.ReleaseMarkerHazards();
+            // Wrecks: 31 burns (frames 0/1 flicker), 32 stays on frame 2; both sink after 8.3 s and are gone within 1 s more.
+            bool wreckOk = h.SpawnWreck(cx, cy, cx + cy * map.Width, true) & h.SpawnWreck(cx, cy + 1, cx + (cy + 1) * map.Width, false);
+            var seen = new System.Collections.Generic.HashSet<int>(); float goneAt = -1; bool earlyGone = false;
+            for (float time = 0; time < 10; time += dt)
+            {
+                h.Tick(dt);
+                if (h.wrecks[0].active) seen.Add(h.wrecks[0].bb.fixedFrame);
+                if (h.wrecks[1].active && h.wrecks[1].bb.fixedFrame != 2) wreckOk = false;
+                bool any = h.wrecks[0].active || h.wrecks[1].active;
+                if (!any && goneAt < 0) goneAt = time;
+                if (!any && time < OriginalAi.WreckLifeUnits / 12f) earlyGone = true;
+            }
+            wreckOk &= seen.Contains(0) && seen.Contains(1) && !earlyGone && goneAt > 0 && goneAt < OriginalAi.WreckLifeUnits / 12f + 1f;
+            h.ReleaseMarkerHazards();
             // Flyer (marker 38) over the cab's cell: PCITY/JCITY spinners and WCITY blimps drop on the cab; CITY/KCITY blimps don't.
             s.traffic = true; s.carAi = AiProfile.Original; s.pedAi = AiProfile.Original; s.markerActors = false;
             t.Tick(dt, rig.cam);
@@ -312,11 +326,11 @@ namespace Quarantine.Editor
             int district = Textures.Districts[Array.FindIndex(Textures.Districts, d => d.Stem == stem)].Index;
             bool attacks = district == 2 || district == 3 || district == 4;
             bool flyerOk = flyerSpawned && (attacks ? t.FlyerDrops > 0 : t.FlyerDrops == 0);
-            bool ok = popOk && bombOk && offOk && postOk && trapOk && flyerOk;
+            bool ok = popOk && bombOk && offOk && postOk && trapOk && flyerOk && wreckOk;
             log.AppendLine($"{stem}: marker cells 41/50/53 = {counts[41]}/{counts[50]}/{counts[53]}; turret first shot {firstShot:0.00} s, shots {h.PopupShots}; " +
                            $"bomber mines {h.BomberMines}, bombs {h.BomberBombs}, cab hits {h.EnemyHits}; weapons off {(offOk ? "quiet" : "FIRED")}; " +
                            $"cells 38/39/48/51/55 = {counts[38]}/{counts[39]}/{counts[48]}/{counts[51]}/{counts[55]}; post missiles {h.PostMissiles}, trap grenades {h.TrapGrenades}, " +
-                           $"flyer {(flyerSpawned ? "spawned" : "NOT spawned")} drops {t.FlyerDrops} → {(ok ? "PASS" : "FAIL")}");
+                           $"flyer {(flyerSpawned ? "spawned" : "NOT spawned")} drops {t.FlyerDrops}; wrecks {(wreckOk ? "ok" : "BAD")} (cells 31/32/33 = {counts[31]}/{counts[32]}/{counts[33]}) → {(ok ? "PASS" : "FAIL")}");
             return ok;
         }
 

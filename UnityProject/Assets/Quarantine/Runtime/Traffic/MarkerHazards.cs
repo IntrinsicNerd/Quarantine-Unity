@@ -24,7 +24,10 @@ namespace Quarantine
         /// <summary>Marker hazards spawned and what they released (tests, debug HUD).</summary>
         public int PopupsSpawned, BombersSpawned, PopupShots, BomberMines, BomberBombs;
 
-        SpriteBank popupBank, bomberBank;
+        SpriteBank popupBank, bomberBank, wreckBank;
+        public sealed class Wreck { public GameObject go; public DirectionalBillboard bb; public bool active, burning; public int cell, x, y; public Vector3 pos; public float life, sink, flicker; }
+        public readonly List<Wreck> wrecks = new List<Wreck>();
+        public int WrecksSpawned;
         TrafficSystem traffic;
         float StepSeconds => OriginalAi.TimerFrames(1, Fps) / Fps; // one 1/12 s animation step, in whole frames
 
@@ -34,6 +37,7 @@ namespace Quarantine
             ReleaseMarkerHazards();
             if (popupBank != null) { Destroy(popupBank.Texture); popupBank = null; }
             if (bomberBank != null) { Destroy(bomberBank.Texture); bomberBank = null; }
+            if (wreckBank != null) { Destroy(wreckBank.Texture); wreckBank = null; }
             var pal = g.GetPalette(d);
             var teal = new[] { 1 };
             // The pop-up turret draws PEDx3 17–23 (slot DS:133B4 = the district's third ped file), front-only.
@@ -43,6 +47,9 @@ namespace Quarantine
                 var f = g.GetSprite(ped3).Frames;
                 if (f.Count >= OriginalAi.PopupFirstFrame + 7)
                     popupBank = VehicleSprites.Build("POPUP", f.GetRange(OriginalAi.PopupFirstFrame, 7), teal, pal, QuarantineWorld.Metres(1f));
+                // Wrecks 31/32: PEDx3 26/27 (burning) and 28 (DS:56AC/56B0), front-only.
+                if (f.Count > OriginalAi.WreckStillFrame)
+                    wreckBank = VehicleSprites.Build("WRECK", f.GetRange(OriginalAi.WreckBurningFrameA, 3), teal, pal, QuarantineWorld.Metres(1f));
             }
             // The bomber and its bombs: EMISSILE 7–15 as 9 views (DS:63E8). shortcut: view 0 taken as frame 15 (its table
             // entry points into the neighbouring table), the rest 14..7.
@@ -63,6 +70,7 @@ namespace Quarantine
             foreach (var t in popups) if (t.active && t.cell == cell) return true;
             foreach (var b in bombers) if (b.active && b.cell == cell) return true;
             foreach (var l in launchers) if (l.active && l.cell == cell) return true;
+            foreach (var w in wrecks) if (w.active && w.cell == cell) return true;
             return false;
         }
 
@@ -189,6 +197,35 @@ namespace Quarantine
             BomberBombs++;
         }
 
+        // ---------- Wrecks (31/32) ----------
+        public bool SpawnWreck(int x, int y, int cell, bool burning)
+        {
+            if (map == null || wreckBank == null) return false;
+            Wreck w = null;
+            foreach (var q in wrecks) if (!q.active) { w = q; break; }
+            if (w == null) { w = new Wreck(); w.go = NewBillboard("Wreck", out w.bb); wrecks.Add(w); }
+            w.cell = cell; w.x = x; w.y = y; w.burning = burning; w.sink = 0; w.flicker = 0;
+            w.pos = Ground(x * DistrictLayout.CellSize + 128 + rng.Next(256), y * DistrictLayout.CellSize + 128 + rng.Next(256));
+            w.life = OriginalAi.TimerFrames(OriginalAi.WreckLifeUnits, Fps) / Fps;
+            w.bb.Init(wreckBank, 0, material);
+            w.bb.fixedFrame = burning ? 0 : 2;
+            w.go.transform.SetPositionAndRotation(w.pos, Quaternion.identity);
+            w.go.SetActive(true);
+            w.active = true;
+            WrecksSpawned++;
+            return true;
+        }
+
+        void TickWreck(Wreck w, float dt)
+        {
+            if (w.burning) { w.flicker += dt * Fps; w.bb.fixedFrame = (int)w.flicker & 1; } // toggles every frame
+            w.life -= dt;
+            if (w.life > 0) return;
+            w.sink += Fps * dt; // 1 unit per frame
+            if (w.sink > OriginalAi.WreckSinkUnits) { w.active = false; w.go.SetActive(false); return; }
+            w.go.transform.position = w.pos - Vector3.up * QuarantineWorld.Metres(w.sink);
+        }
+
         // ---------- Grenade trap (39) and missile post (51/55) ----------
         /// <summary>Marker 39 (0x4D0E8): only on COLLDAT class 1 or a class without bit 2. shortcut: placed at the cell
         /// centre; its own throw values (0x4D184) are not decoded, so it throws like a thug (flat or lob, at the cab).</summary>
@@ -250,6 +287,12 @@ namespace Quarantine
         {
             if (rig == null || rig.cab == null) return;
             bool armed = Settings != null && Settings.enemyWeapons;
+            foreach (var w in wrecks)
+            {
+                if (!w.active) continue;
+                if (OriginalAi.Retire(w.x - cx, w.y - cy)) { w.active = false; w.go.SetActive(false); continue; }
+                TickWreck(w, dt);
+            }
             foreach (var l in launchers)
             {
                 if (!l.active) continue;
@@ -276,6 +319,7 @@ namespace Quarantine
             foreach (var t in popups) { t.active = false; t.go.SetActive(false); }
             foreach (var b in bombers) { b.active = false; b.go.SetActive(false); }
             foreach (var l in launchers) l.active = false;
+            foreach (var w in wrecks) { w.active = false; w.go.SetActive(false); }
         }
     }
 }

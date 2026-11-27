@@ -607,6 +607,19 @@ namespace Quarantine
                 if (ok) MarkerPedsSpawned++;
                 return;
             }
+            if (what == OriginalAi.MarkerActor.Wreck)
+            {
+                if (HazardSystem.Instance != null && HazardSystem.Instance.SpawnWreck(x, y, cell, OriginalAi.WreckBurns(cellMarker[cell]))) MarkerPedsSpawned++;
+                return;
+            }
+            if (what == OriginalAi.MarkerActor.WreckedCar)
+            {
+                // Marker 33: kind 0 in the wrecked sub-state. shortcut: drawn as an ordinary stationary, unarmed kind-0 car (the
+                // vehicle wreck frames are not mapped) on the lane edge of its cell, not at the original's random spot.
+                var wc = SpawnMarkerCar(cell, true, 0);
+                if (wc != null) { wc.front = 0; wc.rear = 0; MarkerCarsSpawned++; }
+                return;
+            }
             if (what == OriginalAi.MarkerActor.Flyer)
             {
                 if (SpawnMarkerFlyer(cell, cellMarker[cell])) MarkerCarsSpawned++;
