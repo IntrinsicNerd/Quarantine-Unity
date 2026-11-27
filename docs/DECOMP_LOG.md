@@ -573,7 +573,7 @@ These results correct or complete the earlier sections. Confidence: Verified unl
   - word 3: explosions (rockets, map mines);
   - word 4: enemy missiles;
   - word 5: the spin-attack shots (`0x21E90`);
-  - word 7: wall-gun tracers (`0x4D488`);
+  - word 7: **pedestrian grenades** (`0x4D488`, inside the grenade handler `0x4D2A0`; corrected 2026-11-27, it was first logged as the wall-gun tracers);
   - word 8: the marker-50/53 turrets (`0x4F17F`);
   - word 9: dropped mines (0).
   
@@ -632,6 +632,47 @@ Confidence: Verified (disassembly, and the tables are checked against SKIPIT.EXE
 - cell centre.
 
 **Markers 38 flyers:** kind = `DS:B4EC[district]` = 6, 6, 5, 4, 0. Those are the blimp in CITY, KCITY and WCITY and the spinner in PCITY and JCITY.
+
+## 2026-11-27: pedestrian combat
+Confidence: Verified (decompile) unless marked. The two animation tables are checked against SKIPIT.EXE by `Ped_combat_tables_match_the_exe`.
+
+**Armed thug (type 8, `0x1B7EC`)**, sub-state 1 = walking:
+- Its timer `+0x52` counts down each frame. Once it is out, the thug checks the cab: 2–15 relation steps away in depth and under 6 across (`actor_relation_to_player` `0x214C4`: `DS:3826` 0 ahead / 1 behind, `DS:3834` 0 same heading / 1 opposite / 2 crossing).
+- **In front of the cab and facing it:** it rolls rand & 7.
+  - 0: **grenade** (sub-state 3), timer `F808` 5–10 s.
+  - Otherwise it compares the roll with a register the decompiler garbled. On a match it **shoots** (sub-state 2), timer 5–10 s. Likely a 1-in-8 chance.
+- **Behind the cab and facing the other way:** it **shoots**, timer `F880` 10–15 s.
+- **Same heading, cab ahead:** a random turn at the junction (`0x1FDB8`).
+
+**Shooting** (`0x1D588`):
+- It steps through the table at `DS:5890`, one entry per frame: 0,1,2,2,0,0,0,1,2,2,0,0, then 99. A bullet leaves on each 1, so 2 bullets 6 frames apart.
+- The bullet is `spawn_enemy_bullet` from the pedestrian at **the cab's heading + 180°**, straight back down the cab's line, not aimed at the cab. Its speed is 64 and it costs damage word 0.
+- At the end of the table the rest timer is `F7CC` = 2.5 s.
+
+**Gunner (type 5, marker 36)** uses the same routine:
+- it waits 30 frames, shoots the sequence, rests 2.5 s, and repeats;
+- it checks no distance.
+- `0x1E540` places three gunners at once, in lanes 0/1/2; we haven't found its caller (Likely missions).
+
+**Grenade throw** (`0x1F040`):
+- The table at `DS:594C` runs 0,1,1,1,2,2,2,2,2,2,1,0, then 99. On frame 4 a grenade actor (handler `0x4D2A0`) starts 15 units above the thrower, heading at the cab.
+- Half the time it is a flat throw: upward speed 4–5 units per frame and horizontal counter 48–63. Otherwise it is a lob: upward 12–15, counter 32–43.
+- At the end of the table the thrower holds still for `F7A0` = 2/3 s.
+
+**Grenade flight** (`0x4D2A0`):
+- It moves horizontally at counter / 2 speed values, and the counter drops by 1 per frame.
+- Its vertical speed grows by 1 unit per frame every 1/12 s (`F792`), capped at `F7A8`.
+- On reaching the floor it turns into an explosion (`0x3DA4C`, inside `0x3D9B0`: 12 animation frames). No damage was found for that.
+- While above the floor, if `0x2694C` holds, it explodes on the cab for **damage word 7** (`0x31F88`). The test is: within 48 units of the cab on x and y, and not higher than 25 units.
+
+**Grenadier (type 9, marker 44)** (Likely):
+- it spawns at a random spot in its cell;
+- it throws when the cab is within 8 steps across and 32 in depth.
+
+**Droppers** (Likely, from the marker table):
+- Marker 40 (`0x1D1BC`) drops a type-6 thug every 30 frames from 100 units up.
+- Marker 37 (`0x1D318`) drops one every 15–30 frames while the cab is within 17 steps.
+- The thug lands and becomes a type 8 facing the cab.
 
 ## How to close the unknowns
 | Unknown | Method | Who | Cost |

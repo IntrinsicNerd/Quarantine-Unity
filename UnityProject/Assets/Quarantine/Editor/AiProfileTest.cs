@@ -157,6 +157,78 @@ namespace Quarantine.Editor
             return ok;
         }
 
+        /// <summary>Pedestrian combat batch: armed thugs, gunners, grenadiers and droppers. -executeMethod
+        /// Quarantine.Editor.AiProfileTest.PedCombatSoakBatch -dataPath dir [-minutes 3] [-out log]. The cab drives the lanes at
+        /// 20 m/s (invulnerable). Fails if no ped shot or grenade is ever started, a ped hit does damage other than the
+        /// district's bullet or grenade word, or pedestrians fire in Calm or with weapons off.</summary>
+        public static void PedCombatSoakBatch()
+        {
+            var log = new StringBuilder();
+            bool pass = true;
+            float minutes = float.TryParse(BatchArgs.Get("-minutes"), out var m) ? m : 3;
+            int shots = 0, grenades = 0;
+            try
+            {
+                var g = TrafficTest.Data();
+                foreach (var stem in Districts) pass &= PedCombat(stem, g, minutes, log, ref shots, ref grenades);
+            }
+            catch (Exception e) { log.AppendLine("EXCEPTION " + e); pass = false; }
+            if (shots == 0 || grenades == 0) { log.AppendLine($"no ped {(shots == 0 ? "shot" : "grenade")} in any district"); pass = false; }
+            log.AppendLine(pass ? "PED COMBAT SOAK PASS" : "PED COMBAT SOAK FAIL");
+            TrafficTest.Finish(log, pass);
+        }
+
+        static bool PedCombat(string stem, GameData g, float minutes, StringBuilder log, ref int totalShots, ref int totalGrenades)
+        {
+            var t = TrafficTest.Open(stem, g, out var rig);
+            var cab = rig.cab;
+            if (!cab.TryGetComponent(out CabDamage dmg)) dmg = cab.gameObject.AddComponent<CabDamage>();
+            dmg.rig = rig; rig.damage = dmg; dmg.Bind();
+            if (!rig.TryGetComponent(out HazardSystem h)) h = rig.gameObject.AddComponent<HazardSystem>();
+            h.rig = rig; h.Init(g);
+            var s = rig.Settings;
+            s.damageMultiplier = 0; s.hostileShare = 0; s.hazards = Hazards.Off; s.enemyWeapons = true; s.markerActors = true;
+            s.carAi = AiProfile.Original; s.pedAi = AiProfile.Original;
+            var peds = t.peds;
+            var words = new System.Collections.Generic.HashSet<int> { t.EnemyDamage(EnemyTables.BulletDamage), t.EnemyDamage(OriginalAi.GrenadeDamage) };
+            float dt = 1f / t.tuning.tickRate;
+            int ticks = Mathf.RoundToInt(minutes * 60 / dt), calmTicks = Mathf.RoundToInt(20 / dt), offTicks = calmTicks;
+            var rnd = new System.Random(14);
+            int edge = t.RandomLaneEdge(rnd); float pos = 0; const float cabSpeed = 20;
+            int calmFire = 0, offFire = 0, badDamage = 0, lastHits = 0, lastPoints = 0, carShotsBefore = 0;
+            for (int k = 1; k <= ticks + calmTicks + offTicks; k++)
+            {
+                bool calm = k > ticks && k <= ticks + calmTicks, off = k > ticks + calmTicks;
+                s.pedAi = calm ? AiProfile.Calm : AiProfile.Original;
+                s.carAi = calm ? AiProfile.Calm : AiProfile.Original;
+                s.enemyWeapons = !off;
+                pos += cabSpeed * dt;
+                while (pos >= t.LaneEdgeLength(edge)) { pos -= t.LaneEdgeLength(edge); int n = t.NextLaneEdge(edge); edge = n >= 0 ? n : t.RandomLaneEdge(rnd); }
+                var cp = t.Eval(edge, pos, out var cf);
+                cab.Teleport(cp + Vector3.up * 2, Mathf.Atan2(cf.x, cf.z) * Mathf.Rad2Deg); cab.speed = cabSpeed;
+                rig.PlaceCamera();
+                int before = peds.PedShots + peds.PedGrenades;
+                carShotsBefore = t.FrontShots + t.RearShots;
+                t.Tick(dt, rig.cam);
+                h.Tick(dt);
+                int fired = peds.PedShots + peds.PedGrenades - before;
+                if (calm) calmFire += fired;
+                if (off) offFire += fired;
+                // Only ticks where no car fired can be blamed on peds for the damage check.
+                if (h.EnemyHits > lastHits && t.FrontShots + t.RearShots == carShotsBefore && h.EnemyHits - lastHits == 1)
+                {
+                    int per = h.EnemyDamagePoints - lastPoints;
+                    if (!words.Contains(per) && per != t.EnemyDamage(EnemyTables.ExplosionDamage) && per != t.EnemyDamage(EnemyTables.MissileDamage) && per != t.EnemyDamage(EnemyTables.SpinShotDamage)) badDamage++;
+                }
+                lastHits = h.EnemyHits; lastPoints = h.EnemyDamagePoints;
+            }
+            totalShots += peds.PedShots; totalGrenades += peds.PedGrenades;
+            bool ok = calmFire == 0 && offFire == 0 && badDamage == 0;
+            log.AppendLine($"{stem}: ped bullets {peds.PedShots}, grenades {peds.PedGrenades}, thugs dropped {peds.ThugsDropped}, marker peds {t.MarkerPedsSpawned}, " +
+                           $"cab hits (all enemies) {h.EnemyHits}, Calm fire {calmFire}, weapons-off fire {offFire}, bad damage {badDamage}, ped words {string.Join("/", words)} → {(ok ? "PASS" : "FAIL")}");
+            return ok;
+        }
+
         /// <summary>Roadmap B1 batch: Original cars fire their ENEMY.ENC weapons. -executeMethod
         /// Quarantine.Editor.AiProfileTest.WeaponsSoakBatch -dataPath dir [-minutes 3] [-out log]. The cab drives the lanes at
         /// 20 m/s (invulnerable). Fails if a district fires nothing, no shot hits the cab anywhere, a hit does damage other than

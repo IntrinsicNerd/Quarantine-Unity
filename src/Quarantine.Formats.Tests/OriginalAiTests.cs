@@ -140,4 +140,30 @@ public class OriginalAiTests
         Assert.Equal(OriginalAi.MarkerActor.None, OriginalAi.MarkerKind(47));
         Assert.Equal(OriginalAi.MarkerActor.Other, OriginalAi.MarkerKind(41));
     }
+    [GameDataFact]
+    public void Ped_combat_tables_match_the_exe()
+    {
+        var exe = System.IO.File.ReadAllBytes(TestData.PathOf("SKIPIT.EXE"));
+        int Word(int ds) => (short)(exe[0x7D600 + ds] | exe[0x7D600 + ds + 1] << 8);
+        for (int i = 0; i < 12; i++) Assert.Equal(OriginalAi.ShootSequence[i], Word(0x5890 + 4 * i));
+        Assert.Equal(99, Word(0x5890 + 48));
+        for (int i = 0; i < 12; i++) Assert.Equal(OriginalAi.GrenadeSequence[i], Word(0x594C + 4 * i));
+        Assert.Equal(99, Word(0x594C + 48));
+    }
+
+    [Fact]
+    public void Thug_attacks()
+    {
+        Assert.Equal(OriginalAi.PedAttack.Grenade, OriginalAi.ThugDecide(8, 2, 2, 0));  // ahead, facing the cab
+        Assert.Equal(OriginalAi.PedAttack.Shoot, OriginalAi.ThugDecide(8, 2, 2, 1));
+        Assert.Equal(OriginalAi.PedAttack.None, OriginalAi.ThugDecide(8, 2, 2, 5));
+        Assert.Equal(OriginalAi.PedAttack.Shoot, OriginalAi.ThugDecide(-8, 2, 2, 5));  // behind
+        Assert.Equal(OriginalAi.PedAttack.None, OriginalAi.ThugDecide(20, 0, 2, 0));   // too far
+        Assert.Equal(OriginalAi.PedAttack.None, OriginalAi.ThugDecide(8, 6, 2, 0));    // too far across
+        Assert.Equal(OriginalAi.PedAttack.None, OriginalAi.ThugDecide(8, 0, 0, 0));    // same way
+        Assert.Equal((12, 32), OriginalAi.GrenadeThrow(true, 0, 0));
+        Assert.Equal((5, 63), OriginalAi.GrenadeThrow(false, 1, 15));
+        Assert.Equal(OriginalAi.MarkerActor.Gunner, OriginalAi.MarkerKind(36));
+        Assert.Equal(OriginalAi.MarkerActor.Dropper, OriginalAi.MarkerKind(40));
+    }
 }

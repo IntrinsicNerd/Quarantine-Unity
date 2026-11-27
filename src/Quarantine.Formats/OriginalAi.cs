@@ -131,13 +131,63 @@ namespace Quarantine.Formats
         public static readonly int[] FlyerKind = { 6, 6, 5, 4, 0 };
 
         /// <summary>What a marker spawns, for the markers ported so far (B2 first slice).</summary>
-        public enum MarkerActor { None, Mine, ParkedCar, StoppedCar, ArmedThug, StandingFigure, Other }
+        public enum MarkerActor { None, Mine, ParkedCar, StoppedCar, ArmedThug, StandingFigure, Gunner, Grenadier, Dropper, Other }
         public static MarkerActor MarkerKind(int marker) =>
             marker >= 1 && marker <= 3 ? MarkerActor.Mine :
             marker == 34 ? MarkerActor.ParkedCar : marker == 35 ? MarkerActor.StoppedCar :
             marker == 42 || marker == 45 ? MarkerActor.ArmedThug : marker == 43 ? MarkerActor.StandingFigure :
+            marker == 36 ? MarkerActor.Gunner : marker == 44 ? MarkerActor.Grenadier : marker == 37 || marker == 40 ? MarkerActor.Dropper :
             marker == 0 || marker == 46 || marker == 47 || marker == 49 || marker == 52 || marker >= 56 && marker <= 59 || marker > 63 ? MarkerActor.None :
             MarkerActor.Other;
+
+        // ---------- Pedestrian combat (docs/DECOMP_LOG.md "pedestrian combat") ----------
+
+        /// <summary>Who fights: type 8 armed thug (0x1B7EC), type 5 gunner (0x1D588), type 9 grenadier (m44).</summary>
+        public enum PedCombat { None, Thug, Gunner, Grenadier }
+        public enum PedAttack { None, Shoot, Grenade }
+
+        /// <summary>DS:5890: the shooting sequence, one entry per frame; a bullet leaves on each 1 (2 bullets).</summary>
+        public static readonly int[] ShootSequence = { 0, 1, 2, 2, 0, 0, 0, 1, 2, 2, 0, 0 };
+        /// <summary>DS:594C: the throwing sequence, one entry per frame; the grenade leaves on frame <see cref="GrenadeReleaseFrame"/>.</summary>
+        public static readonly int[] GrenadeSequence = { 0, 1, 1, 1, 2, 2, 2, 2, 2, 2, 1, 0 };
+        public const int GrenadeReleaseFrame = 4;
+        /// <summary>Gunner: waits 30 frames after spawning, then shoots, then rests DS:F7CC = 2.5 s, and again.</summary>
+        public const int GunnerFirstWaitFrames = 30;
+        public const float GunnerRestSeconds = 30 * TimerUnitSeconds;
+        /// <summary>After a throw the thrower holds its pose DS:F7A0 = 2/3 s.</summary>
+        public const float AfterThrowSeconds = 8 * TimerUnitSeconds;
+        /// <summary>Thug rests DS:F808 (5–10 s) after a throw or a head-on shot, DS:F880 (10–15 s) after shooting from behind.</summary>
+        public const float ThugRestShortMin = 5, ThugRestShortMax = 10, ThugRestLongMin = 10, ThugRestLongMax = 15;
+
+        /// <summary>
+        /// 0x1B7EC, when the thug's timer has run out: the cab must be 2–15 relation steps away in depth and under 6 across.
+        /// The thug in front of the cab and facing it (<paramref name="heading"/> 2, oncoming): <paramref name="roll8"/>
+        /// (rand &amp; 7) 0 throws a grenade, 1 shoots (Likely: that compare is garbled in the decompile), else nothing.
+        /// Behind the cab and facing the other way: shoots. Depth &gt; 0 = in front of the cab, as <see cref="Decide"/>.
+        /// </summary>
+        public static PedAttack ThugDecide(float depth, float lateral, int heading, int roll8)
+        {
+            float d = Math.Abs(depth);
+            if (d <= 1 || d >= 16 || Math.Abs(lateral) >= 6 || (heading & 3) != 2) return PedAttack.None;
+            if (depth >= 0) return roll8 == 0 ? PedAttack.Grenade : roll8 == 1 ? PedAttack.Shoot : PedAttack.None;
+            return PedAttack.Shoot;
+        }
+
+        /// <summary>Grenadier (type 9): throws when the cab is within 8 steps across and 32 in depth (Likely).</summary>
+        public static bool GrenadierInRange(float depth, float lateral) => Math.Abs(depth) <= 32 && Math.Abs(lateral) <= 8;
+
+        /// <summary>0x1F040 / 0x4D2A0: a grenade starts 15 units above the thrower, aimed at the cab. Half the time a flat
+        /// throw (upward 4–5 units per frame, horizontal counter 48–63), else a lob (12–15, counter 32–43). It moves at counter/2
+        /// speed values, the counter dropping 1 per frame; its fall speed grows 1 unit per frame every 1/12 s. It bursts on the
+        /// floor (no damage found), or on the cab when within 48 units across and no more than 25 units up: damage word 7.</summary>
+        public const float GrenadeStartHeight = 15, GrenadeHitHalf = 48, GrenadeHitHeight = 25;
+        public const int GrenadeDamage = 7;
+        public static (int Up, int Counter) GrenadeThrow(bool lob, int r4, int r16) =>
+            lob ? (12 + r4 % 4, 32 + r16 % 12) : (4 + r4 % 2, 48 + r16 % 16);
+
+        /// <summary>Droppers (0x1D1BC m40, 0x1D318 m37): a type-6 thug falls from 100 units up and becomes an armed thug.
+        /// m40 drops one every 30 frames; m37 every 15–30 frames while the cab is within 17 steps.</summary>
+        public const int DropHeight = 100, Dropper40Frames = 30, Dropper37MinFrames = 15, Dropper37MaxFrames = 30, Dropper37Range = 17;
 
         // ---------- Vehicle weapons and attack modes (docs/DECOMP_LOG.md "Vehicle weapons and attack modes") ----------
 
@@ -253,7 +303,7 @@ namespace Quarantine.Formats
         }
 
         /// <summary>Damage word <paramref name="word"/> of a district (0xA9160: words 195 + 10·district): 0 bullet,
-        /// 3 explosion (rocket, map mine), 4 missile, 5 spin-attack shot, 7 wall-gun tracer, 8 marker turret, 9 dropped mine.
+        /// 3 explosion (rocket, map mine), 4 missile, 5 spin-attack shot, 7 grenade, 8 marker turret, 9 dropped mine.
         /// In the cab's 400-point scale.</summary>
         public int Damage(int district, int word)
         {

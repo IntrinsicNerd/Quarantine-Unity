@@ -44,6 +44,11 @@ namespace Quarantine
             public State state;
             /// <summary>Roadmap B2: the MAP cell of the marker this ped came from (-1 = ambient).</summary>
             public int markerCell = -1;
+            /// <summary>Pedestrian combat (Original): who fights, the time to the next attack, the running sequence (0 none,
+            /// 1 shoot, 2 throw, 3 hold after a throw), its clock and frame, and the height still to fall (dropped thugs).</summary>
+            public OriginalAi.PedCombat combat;
+            public float combatTimer, seqTime, drop, dropVel;
+            public int seq, seqFrame;
             public Vector3 pos, prevPos, fwd;
         }
 
@@ -257,41 +262,55 @@ namespace Quarantine
             if (deg == 0) return false;
             int e = adjList[adjStart[node] + rng.Next(deg)];
             if (edgeCross[e]) { OriginalSpawnFails[3]++; return false; }
-            return Spawn(node, e, OriginalAi.RollPed(rng.Next(3), district), -1);
+            return Spawn(node, e, OriginalAi.RollPed(rng.Next(3), district), -1) != null;
         }
 
         /// <summary>Roadmap B2: a marker pedestrian (42/45 armed, 43 standing) on a walkway node of MAP cell (x, y). False
         /// when the 10 ped slots are full, the profile is not Original, or the cell has no usable node.</summary>
-        public bool SpawnMarkerPed(int x, int y, bool armed)
+        public bool SpawnMarkerPed(int x, int y, OriginalAi.MarkerActor what) => SpawnInCell(x, y, what, x + y * cellMap.Width) != null;
+
+        Ped SpawnInCell(int x, int y, OriginalAi.MarkerActor what, int markerCell)
         {
-            if (!Profile.originalWindow || LivePeds + (traffic != null ? traffic.LiveMarkerCars : 0) >= TargetPeds || x < 0 || y < 0 || x >= cellMap.Width || y >= cellMap.Height) return false;
+            if (!Profile.originalWindow || LivePeds + (traffic != null ? traffic.LiveMarkerCars : 0) >= TargetPeds || x < 0 || y < 0 || x >= cellMap.Width || y >= cellMap.Height) return null;
             var nodes = cellNodes[x + y * cellMap.Width];
-            if (nodes.Length == 0) return false;
+            if (nodes.Length == 0) return null;
             int node = nodes[rng.Next(nodes.Length)];
             int deg = adjStart[node + 1] - adjStart[node];
-            if (deg == 0) return false;
+            if (deg == 0) return null;
             int e = adjList[adjStart[node] + rng.Next(deg)];
-            if (edgeCross[e]) return false;
-            return Spawn(node, e, armed ? OriginalAi.PedKind.Armed : OriginalAi.PedKind.Standing, x + y * cellMap.Width);
+            if (edgeCross[e]) return null;
+            var ped = Spawn(node, e, what == OriginalAi.MarkerActor.ArmedThug ? OriginalAi.PedKind.Armed : OriginalAi.PedKind.Standing, markerCell);
+            if (ped == null) return null;
+            if (what == OriginalAi.MarkerActor.Gunner || what == OriginalAi.MarkerActor.Grenadier)
+            {
+                // shortcut: gunners and grenadiers stand on a walkway node and draw as armed walkers (the original's type-5/9
+                // frames are not mapped yet).
+                ped.combat = what == OriginalAi.MarkerActor.Gunner ? OriginalAi.PedCombat.Gunner : OriginalAi.PedCombat.Grenadier;
+                ped.walker = 0;
+                ped.combatTimer = what == OriginalAi.MarkerActor.Gunner ? OriginalAi.GunnerFirstWaitFrames / CombatFps : 0;
+            }
+            return ped;
         }
 
         public bool MarkerInUse(int cell)
         {
             for (int i = 0; i < peds.Count; i++) if (peds[i].active && peds[i].markerCell == cell) return true;
+            for (int i = 0; i < droppers.Count; i++) if (droppers[i].active && droppers[i].cell == cell) return true;
             return false;
         }
 
-        bool Spawn(int node, int e, OriginalAi.PedKind kind, int markerCell)
+        Ped Spawn(int node, int e, OriginalAi.PedKind kind, int markerCell)
         {
             var ped = FreePed();
-            if (ped == null) return false;
+            if (ped == null) return null;
             ped.markerCell = markerCell;
+            ped.combat = kind == OriginalAi.PedKind.Armed ? OriginalAi.PedCombat.Thug : OriginalAi.PedCombat.None;
+            ped.seq = 0; ped.combatTimer = 0; ped.drop = ped.dropVel = 0;
             ped.edge = e; ped.from = node; ped.to = Other(e, node); ped.s = 0;
             ped.fleeing = false; ped.anim = (float)rng.NextDouble() * 2; ped.pending = -1;
             // Walkers draw from the series' second file (our walker B), armed peds from the first (walker A).
             ped.walker = kind == OriginalAi.PedKind.Walker ? 1 : kind == OriginalAi.PedKind.Armed ? 0 : rng.Next(PedSprites.Walkers);
             ped.speed = QuarantineWorld.Metres((kind == OriginalAi.PedKind.Armed ? OriginalAi.ThugSpeed : OriginalAi.WalkerSpeed) * OriginalAi.UnitsPerSecondPerSpeed);
-            // shortcut: armed peds walk like walkers; their grenades and shots (0x1B7EC) wait for the combat steps.
             if (kind == OriginalAi.PedKind.Standing) { ped.state = State.Idle; ped.timer = float.PositiveInfinity; }
             else { ped.state = State.Walk; ped.timer = 0; }
             var bank = banks[seriesBank];
@@ -302,7 +321,7 @@ namespace Quarantine
             ped.go.SetActive(true);
             Place(ped, 1);
             LivePeds++;
-            return true;
+            return ped;
         }
 
         Ped FreePed()
@@ -343,9 +362,10 @@ namespace Quarantine
                 return;
             }
             Profile = PedAiProfile.For(s != null ? s.pedAi : AiProfile.Calm);
-            if (Profile.originalWindow) OriginalWindowTick(dt);
+            if (Profile.originalWindow) { OriginalWindowTick(dt); TickDroppers(dt); }
             else
             {
+                ClearDroppers();
                 countTimer -= dt;
                 if (countTimer <= 0) { countTimer = 1; ComputeTarget(); }
 
@@ -390,6 +410,7 @@ namespace Quarantine
                     if (Mathf.Abs(d.y) < 6 && d.x * d.x + d.z * d.z < tuning.fleeRadius * tuning.fleeRadius) StartFlee(p, cabPos);
                 }
                 if (hits && TryHit(p, prevCab, cabPos, hitV)) continue; // killed: released, now a corpse
+                if (Combat(p, dt)) { AddToGrid(i); Animate(p); continue; } // shooting, throwing or still falling: stands
                 if (p.fleeing && clock > p.fleeUntil) p.fleeing = false;
                 Step(p, dt, cabPos);
                 if (p.fleeing) Fleeing++;
@@ -571,7 +592,7 @@ namespace Quarantine
 
         void Place(Ped p, float alpha)
         {
-            p.go.transform.SetPositionAndRotation(Vector3.Lerp(p.prevPos, p.pos, alpha), Quaternion.LookRotation(p.fwd, Vector3.up));
+            p.go.transform.SetPositionAndRotation(Vector3.Lerp(p.prevPos, p.pos, alpha) + Vector3.up * p.drop, Quaternion.LookRotation(p.fwd, Vector3.up));
         }
 
         public void FaceAll(Vector3 cameraPos)

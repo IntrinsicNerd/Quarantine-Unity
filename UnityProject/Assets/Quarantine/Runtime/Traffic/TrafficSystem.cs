@@ -583,13 +583,17 @@ namespace Quarantine
             if (x < 0 || y < 0 || x >= map.Width || y >= map.Height) return;
             int cell = x + y * map.Width;
             var what = OriginalAi.MarkerKind(cellMarker[cell]);
-            if (what != OriginalAi.MarkerActor.ParkedCar && what != OriginalAi.MarkerActor.StoppedCar &&
-                what != OriginalAi.MarkerActor.ArmedThug && what != OriginalAi.MarkerActor.StandingFigure) return;
+            if (what == OriginalAi.MarkerActor.None || what == OriginalAi.MarkerActor.Mine || what == OriginalAi.MarkerActor.Other) return;
             for (int i = 0; i < cars.Count; i++) if (cars[i].active && cars[i].markerCell == cell) return;
             if (peds != null && peds.MarkerInUse(cell)) return;
-            if (what == OriginalAi.MarkerActor.ArmedThug || what == OriginalAi.MarkerActor.StandingFigure)
+            if (what == OriginalAi.MarkerActor.Dropper)
             {
-                if (peds != null && peds.SpawnMarkerPed(x, y, what == OriginalAi.MarkerActor.ArmedThug)) MarkerPedsSpawned++;
+                if (peds != null && peds.AddDropper(x, y, cellMarker[cell] == 37)) MarkerPedsSpawned++;
+                return;
+            }
+            if (what != OriginalAi.MarkerActor.ParkedCar && what != OriginalAi.MarkerActor.StoppedCar)
+            {
+                if (peds != null && peds.SpawnMarkerPed(x, y, what)) MarkerPedsSpawned++;
                 return;
             }
             if (SpawnMarkerCar(cell, what == OriginalAi.MarkerActor.ParkedCar)) MarkerCarsSpawned++;
@@ -1024,7 +1028,8 @@ namespace Quarantine
 
         Vector3 Muzzle(Car c, int dir) => c.pos + c.fwd * (dir * (carLength / 2 + 1)) + Vector3.up * (tuning.hover + tuning.colliderSize.y / 2);
         float Roll(float a, float b) => Mathf.Lerp(a, b, (float)hostileRng.NextDouble());
-        int Damage(int word) => enemy.Damage(districtIndex, word);
+        /// <summary>This district's ENEMY.ENC damage word (EnemyTables.*Damage), 0 without the file.</summary>
+        public int EnemyDamage(int word) => enemy != null && districtIndex < EnemyTables.Districts ? enemy.Damage(districtIndex, word) : 0;
 
         void Fire(Car c, bool front)
         {
@@ -1035,9 +1040,9 @@ namespace Quarantine
                 switch (c.front)
                 {
                     case OriginalAi.FrontGun.Volley: StartBurst(c, 1); cool = Mathf.Max(cool, Roll(10, 15)); break;
-                    case OriginalAi.FrontGun.Rocket: HazardSystem.FireEnemy(HazardSystem.ShotKind.Rocket, from, c.fwd, OriginalAi.RocketSpeed, Damage(EnemyTables.ExplosionDamage)); break;
-                    case OriginalAi.FrontGun.Missile: HazardSystem.FireEnemy(HazardSystem.ShotKind.Missile, from, c.fwd, OriginalAi.MissileSpeed, Damage(EnemyTables.MissileDamage)); break;
-                    case OriginalAi.FrontGun.Homing: HazardSystem.FireEnemy(HazardSystem.ShotKind.Homing, from, c.fwd, OriginalAi.HomingSpeed, Damage(EnemyTables.MissileDamage)); break;
+                    case OriginalAi.FrontGun.Rocket: HazardSystem.FireEnemy(HazardSystem.ShotKind.Rocket, from, c.fwd, OriginalAi.RocketSpeed, EnemyDamage(EnemyTables.ExplosionDamage)); break;
+                    case OriginalAi.FrontGun.Missile: HazardSystem.FireEnemy(HazardSystem.ShotKind.Missile, from, c.fwd, OriginalAi.MissileSpeed, EnemyDamage(EnemyTables.MissileDamage)); break;
+                    case OriginalAi.FrontGun.Homing: HazardSystem.FireEnemy(HazardSystem.ShotKind.Homing, from, c.fwd, OriginalAi.HomingSpeed, EnemyDamage(EnemyTables.MissileDamage)); break;
                     default: return; // unarmed: no cooldown
                 }
                 FrontShots++;
@@ -1052,11 +1057,11 @@ namespace Quarantine
                         // Only on straights. shortcut: the 15-frame spin itself is not drawn; just the backward shot of frame 8.
                         if (c.parked || edgeTurn[c.edge] != TurnKind.Straight) return;
                         var back = Quaternion.Euler(0, Roll(-4, 4), 0) * -c.fwd;
-                        HazardSystem.FireEnemy(HazardSystem.ShotKind.Bullet, from, back, OriginalAi.SpinShotSpeed + hostileRng.Next(OriginalAi.SpinShotSpread), Damage(EnemyTables.SpinShotDamage));
+                        HazardSystem.FireEnemy(HazardSystem.ShotKind.Bullet, from, back, OriginalAi.SpinShotSpeed + hostileRng.Next(OriginalAi.SpinShotSpread), EnemyDamage(EnemyTables.SpinShotDamage));
                         cool = Mathf.Max(cool, Roll(10, 15)); break;
-                    case OriginalAi.RearWeapon.Rocket: HazardSystem.FireEnemy(HazardSystem.ShotKind.Rocket, from, -c.fwd, OriginalAi.RocketSpeed, Damage(EnemyTables.ExplosionDamage)); break;
-                    case OriginalAi.RearWeapon.Missile: HazardSystem.FireEnemy(HazardSystem.ShotKind.Missile, from, -c.fwd, OriginalAi.MissileSpeed, Damage(EnemyTables.MissileDamage)); cool = OriginalAi.RearMissileCooldownSeconds; break;
-                    case OriginalAi.RearWeapon.Mine: HazardSystem.DropEnemyMine(c.pos - c.fwd * (carLength / 2 + 1), Damage(EnemyTables.DroppedMineDamage)); break;
+                    case OriginalAi.RearWeapon.Rocket: HazardSystem.FireEnemy(HazardSystem.ShotKind.Rocket, from, -c.fwd, OriginalAi.RocketSpeed, EnemyDamage(EnemyTables.ExplosionDamage)); break;
+                    case OriginalAi.RearWeapon.Missile: HazardSystem.FireEnemy(HazardSystem.ShotKind.Missile, from, -c.fwd, OriginalAi.MissileSpeed, EnemyDamage(EnemyTables.MissileDamage)); cool = OriginalAi.RearMissileCooldownSeconds; break;
+                    case OriginalAi.RearWeapon.Mine: HazardSystem.DropEnemyMine(c.pos - c.fwd * (carLength / 2 + 1), EnemyDamage(EnemyTables.DroppedMineDamage)); break;
                     default: return;
                 }
                 RearShots++;
@@ -1075,7 +1080,7 @@ namespace Quarantine
             c.burstTimer = BurstGap; c.burstLeft--;
             if (!WeaponsOn) return;
             var dir = Quaternion.Euler(0, Roll(-1, 1), 0) * (c.fwd * c.burstDir);
-            HazardSystem.FireEnemy(HazardSystem.ShotKind.Bullet, Muzzle(c, c.burstDir), dir, OriginalAi.BulletSpeed, Damage(EnemyTables.BulletDamage));
+            HazardSystem.FireEnemy(HazardSystem.ShotKind.Bullet, Muzzle(c, c.burstDir), dir, OriginalAi.BulletSpeed, EnemyDamage(EnemyTables.BulletDamage));
         }
 
         void DropMine(Car c)

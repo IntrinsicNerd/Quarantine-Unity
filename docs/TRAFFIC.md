@@ -525,3 +525,23 @@ Settings ▸ "Map-marker actors (Original)" turns it off (default on).
 These need the pedestrian combat (shots and grenades) or sprites that aren't decoded yet.
 
 Test: `AiProfileTest.MarkerSoakBatch`.
+
+## Pedestrian combat in Unity (2026-11-27)
+In the **Original** pedestrian profile, with "Enemy weapons (Original)" on, `PedestrianSystem` (`PedCombat.cs`) runs these attacks:
+- **Armed thugs** (ambient and markers 42/45, and the ones droppers drop):
+  - with the cab 4–30 m away, under 12 m across, and the thug facing it head-on: a grenade (1 in 8) or a 2-bullet burst (1 in 8), then a 5–10 s rest;
+  - from behind the cab: a burst, then 10–15 s.
+- **Gunners (marker 36):** stand still; first shot after 1.5 s, then a 2-bullet burst every 2.5 s.
+- **Grenadiers (marker 44):** stand still and throw when the cab is within 64 m in depth and 16 m across.
+- **Droppers (markers 37/40):** invisible. They drop an armed thug from 6 m up every 1.5 s (37: every 0.75–1.5 s while the cab is within about 2 cells).
+- **Bullets** fly back along the cab's line at 48 m/s for the district's bullet damage. **Grenades** follow the decoded arc: thrown at the cab, slowing, falling at 15 m/s². They burst on the cab within 3 m for damage word 7 (CITY 40, KCITY 40, PCITY 35, JCITY 50, WCITY 60).
+
+**Our design / shortcuts:**
+- **Sprites:** no throw or shoot frames. Gunners and grenadiers draw as armed walkers standing on a walkway node.
+- **Thug fall:** uses the grenade's gravity.
+- **Grenades and walls:** a grenade stops at a wall (the original's passes through; no wall test was found).
+- **Floor bursts** do no damage.
+- **Frame rate:** frame counts run at our assumed 20 fps.
+- **Dropper 37's range** is measured in whole cells.
+
+Test: `AiProfileTest.PedCombatSoakBatch`.

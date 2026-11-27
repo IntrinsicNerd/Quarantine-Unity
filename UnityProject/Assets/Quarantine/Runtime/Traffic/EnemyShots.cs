@@ -11,12 +11,14 @@ namespace Quarantine
     /// </summary>
     public sealed partial class HazardSystem
     {
-        public enum ShotKind { Bullet, Rocket, Missile, Homing }
+        public enum ShotKind { Bullet, Rocket, Missile, Homing, Grenade }
 
         public sealed class Shot
         {
             public GameObject go; public DirectionalBillboard bb; public bool active;
             public ShotKind kind; public Vector3 pos, dir; public float speedValue, life, blast = -1; public int points;
+            /// <summary>Grenades: upward speed (m/s), the thrower's floor, and the horizontal counter (speed = counter / 2).</summary>
+            public float vy, floorY, counter;
         }
 
         public readonly List<Shot> shots = new List<Shot>();
@@ -31,10 +33,10 @@ namespace Quarantine
 
         /// <summary>Fires an enemy projectile from <paramref name="from"/> along <paramref name="dir"/>. Speed in speed values
         /// (12·v engine units per second); damage in the cab's 400-point scale.</summary>
-        public static void FireEnemy(ShotKind kind, Vector3 from, Vector3 dir, float speedValue, int damagePoints)
+        public static Shot FireEnemy(ShotKind kind, Vector3 from, Vector3 dir, float speedValue, int damagePoints)
         {
             var h = Instance;
-            if (h == null || h.map == null || h.tracerBank == null) return;
+            if (h == null || h.map == null || h.tracerBank == null) return null;
             Shot p = null;
             foreach (var q in h.shots) if (!q.active) { p = q; break; }
             if (p == null)
@@ -47,12 +49,23 @@ namespace Quarantine
             // shortcut: the ETRACERS sprite stands in for rockets and missiles too; use EMISSILE.SPR once its frames are decoded.
             p.bb.Init(h.tracerBank, 0, h.material);
             p.kind = kind; p.pos = from; p.dir = new Vector3(dir.x, 0, dir.z).normalized; p.speedValue = speedValue; p.points = damagePoints;
-            p.blast = -1; p.active = true;
+            p.blast = -1; p.active = true; p.counter = p.vy = 0;
             p.life = kind == ShotKind.Bullet ? OriginalAi.BulletLifeSeconds : kind == ShotKind.Rocket ? float.MaxValue : OriginalAi.MissileLifeFrames / Fps;
             p.go.transform.SetPositionAndRotation(from - Vector3.up * h.tracerBank.Size.y * 0.5f, Quaternion.LookRotation(p.dir + Vector3.forward * 1e-4f));
             p.go.SetActive(true);
             h.EnemyShots++;
             if (h.gunClip != null && h.source != null) h.source.PlayOneShot(h.gunClip, 0.4f);
+            return p;
+        }
+
+        /// <summary>A pedestrian's grenade (0x4D2A0): from 15 units above <paramref name="floorPos"/>, horizontally along
+        /// <paramref name="dir"/>. <paramref name="up"/> = upward speed in units per frame, <paramref name="counter"/> the
+        /// horizontal counter (speed values = counter / 2, dropping 1 per frame).</summary>
+        public static void ThrowGrenade(Vector3 floorPos, Vector3 dir, int up, int counter, int damagePoints)
+        {
+            var p = FireEnemy(ShotKind.Grenade, floorPos + Vector3.up * QuarantineWorld.Metres(OriginalAi.GrenadeStartHeight), dir, counter / 2f, damagePoints);
+            if (p == null) return;
+            p.counter = counter; p.vy = QuarantineWorld.Metres(up * Fps); p.floorY = floorPos.y; p.life = float.MaxValue;
         }
 
         /// <summary>Drops an enemy mine (rear weapon 5): lies 8.3 s, bounces the cab up for the district's damage word 9.</summary>
@@ -83,6 +96,7 @@ namespace Quarantine
                     if (f >= blastBank.Frames) { p.active = false; p.go.SetActive(false); } else p.bb.fixedFrame = f;
                     continue;
                 }
+                if (p.kind == ShotKind.Grenade) { TickGrenade(p, cab, dt, wrecked); continue; }
                 if (p.kind == ShotKind.Rocket) p.speedValue -= Fps * dt; // loses 1 speed value per frame
                 if (p.kind == ShotKind.Homing)
                 {
@@ -111,6 +125,31 @@ namespace Quarantine
                 }
                 else if (wall) End(p);
             }
+        }
+
+        /// <summary>Grenade flight: the counter drops 1 per frame (speed = counter / 2), the fall speed grows 1 unit per frame
+        /// every 1/12 s up to fps units per frame. It bursts on the floor (no damage found) or on the cab: within 48 units across
+        /// and no more than 25 units above the floor.</summary>
+        void TickGrenade(Shot p, Vector3 cab, float dt, bool wrecked)
+        {
+            if (p.counter > 0) p.counter = Mathf.Max(0, p.counter - Fps * dt);
+            float h = QuarantineWorld.Metres(p.counter / 2f * OriginalAi.UnitsPerSecondPerSpeed) * dt;
+            p.vy = Mathf.Max(p.vy - QuarantineWorld.Metres(12 * Fps) * dt, -QuarantineWorld.Metres(Fps * Fps));
+            var next = p.pos + p.dir * h + Vector3.up * (p.vy * dt);
+            if (Physics.Raycast(p.pos, next - p.pos, out var hit, (next - p.pos).magnitude, rig.cab.mask, QueryTriggerInteraction.Ignore) && !hit.collider.transform.IsChildOf(rig.transform))
+                next = hit.point; // shortcut: a wall stops it where it hits; the original's grenade passes walls (no wall test found)
+            p.pos = next;
+            p.go.transform.position = p.pos - Vector3.up * tracerBank.Size.y * 0.5f;
+            float half = QuarantineWorld.Metres(OriginalAi.GrenadeHitHalf);
+            float cabFloor = cab.y - rig.cab.tuning.rideHeight;
+            if (!wrecked && Mathf.Abs(p.pos.x - cab.x) < half && Mathf.Abs(p.pos.z - cab.z) < half && p.pos.y - cabFloor <= QuarantineWorld.Metres(OriginalAi.GrenadeHitHeight))
+            {
+                EnemyHits++; EnemyDamagePoints += p.points;
+                if (rig.damage != null && p.points > 0) rig.damage.ApplyDamage(p.points * 100f / CabHealthPoints, 0.8f);
+                p.pos = cab + rig.cab.Forward * 4f; p.pos.y = cabFloor;
+                End(p);
+            }
+            else if (p.pos.y <= p.floorY) { p.pos.y = p.floorY; End(p); }
         }
 
         /// <summary>Bullets vanish; rockets and missiles explode (visual and sound only: no area damage is decoded).</summary>

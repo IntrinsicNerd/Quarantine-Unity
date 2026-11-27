@@ -1,5 +1,17 @@
 # Progress
 
+## Pedestrian combat (Original) — DONE (2026-11-27, branch ClC/step11-decomp-b79025)
+- **Decoded** (DECOMP_LOG "pedestrian combat"): the armed-thug attack rules (`0x1B7EC`), the shooting and throwing sequences (`DS:5890`, `DS:594C`), the grenade flight (`0x4D2A0`), the gunner loop, and the grenadier and dropper rules. ENEMY.ENC damage word 7 turned out to be the grenade (it was first logged as the wall-gun tracers).
+- **Formats:** `OriginalAi.ThugDecide`, `GrenadeThrow`, the sequences, timers and constants, and the new marker kinds (Gunner, Grenadier, Dropper). New tests: `Ped_combat_tables_match_the_exe` and `Thug_attacks`.
+- **Unity** (`PedCombat.cs`, grenades in `EnemyShots.cs`):
+  - armed thugs shoot and throw grenades;
+  - marker 36 gunners and 44 grenadiers;
+  - marker 37/40 droppers drop thugs from above.
+  
+  Gated by "Enemy weapons (Original)".
+- **Verified:** `AiProfileTest.PedCombatSoakBatch` PASS. Over 3 minutes per district: 22 ped bullets and 10 grenades in total, and 28 thugs dropped in KCITY. Damage is always the district's word; Calm and weapons-off fire nothing. The Marker, Weapons, OriginalSoak, Hostile, Hazard, PedSoak and PedHit tests still PASS.
+- **Unverified:** how it looks in play. There are no throw or shoot animation frames yet. The thug's "shoot" roll is Likely (garbled compare).
+
 ## Roadmap B2: marker actors — FIRST SLICE DONE (2026-11-26, branch ClC/step11-decomp-b79025)
 - **Decoded:**
   - the marker scan (`select_actor_scan_cell` `0x25590`: 5 cells ahead, column pattern `DS:60B4`, offsets `DS:6064`);
