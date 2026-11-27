@@ -17,7 +17,7 @@ namespace Quarantine
     /// uniformly per lane edge (so each island gets cars in proportion to its size), and turns never leave the island.
     /// </summary>
     [DefaultExecutionOrder(-50)]
-    public sealed class TrafficSystem : MonoBehaviour
+    public sealed partial class TrafficSystem : MonoBehaviour
     {
         public TrafficTuning tuning;
         public PlayerRig rig;
@@ -60,6 +60,9 @@ namespace Quarantine
             /// <summary>Hostile sideways offset from the lane (m, + = right of fwd) and its rate; 0 for calm cars.</summary>
             public float side, sideVel;
             public float backoff, mineTimer;
+            /// <summary>Step 18: hit points left, and the hostile gun's cooldown and running volley (TrafficWeapons.cs).</summary>
+            public float hp, fireCool, burstTimer;
+            public int burstLeft;
         }
 
         /// <summary>A hostile car dropped a mine at this floor position (step 15). HazardSystem subscribes; only raised while
@@ -97,7 +100,7 @@ namespace Quarantine
         SpriteBank blimpBank;
         Material material;
         readonly List<Blimp> blimps = new List<Blimp>();
-        sealed class Blimp { public DirectionalBillboard bb; public Vector3 pos; public float yaw, speed; }
+        sealed class Blimp { public DirectionalBillboard bb; public Vector3 pos; public float yaw, speed, hp = BlimpHitPoints, dead; }
 
         GameObject lanesGo;
         Random rng = new Random(1234);
@@ -431,7 +434,7 @@ namespace Quarantine
             car.edge = e; car.s = s; car.next = ChooseNext(e); car.next2 = car.next >= 0 ? ChooseNext(car.next) : -1;
             car.holdNext = car.rerouted = false; car.holdCur = car.holdPrev = -1; car.stuck = 0;
             car.knock = car.knockVel = Vector3.zero; car.bumpCooldown = 0;
-            car.side = car.sideVel = 0;
+            car.side = car.sideVel = 0; car.hp = CarHitPoints;
             RollHostile(car);
             bool slow = rng.NextDouble() < tuning.slowShare;
             var range = slow ? tuning.slowCruise : tuning.cruise;
@@ -656,6 +659,7 @@ namespace Quarantine
             c.pos = Eval(c.edge, c.s, out c.fwd);
             if (c.knock != Vector3.zero || c.knockVel != Vector3.zero) Knock(c, dt);
             if (c.hostile || c.side != 0) Swerve(c, sideWant, sideRate, dt);
+            if (c.hostile) HostileFire(c, dt);
             c.bumpCooldown -= dt;
             if (c.bumpCooldown <= 0) RearEndCheck(c);
 
@@ -723,6 +727,7 @@ namespace Quarantine
             c.hostile = s != null && s.aggression == Aggression.Original && hostileRng.NextDouble() < s.hostileShare;
             c.backoff = 0;
             if (c.hostile) c.mineTimer = Mathf.Lerp(tuning.mineInterval.x, tuning.mineInterval.y, (float)hostileRng.NextDouble());
+            c.fireCool = 0; c.burstLeft = 0;
         }
 
         /// <summary>Cab within the chase radius: ahead -> chase at chaseSpeed and line up on it (rear-end; lunge sideways when
@@ -877,7 +882,7 @@ namespace Quarantine
                     b.bb.Init(blimpBank, rng.Next(blimpBank.Colours), material);
                     blimps.Add(b);
                 }
-            for (int i = 0; i < blimps.Count; i++) if (blimps[i].bb.gameObject.activeSelf != on) blimps[i].bb.gameObject.SetActive(on);
+            for (int i = 0; i < blimps.Count; i++) { bool want = on && blimps[i].dead <= 0; if (blimps[i].bb.gameObject.activeSelf != want) blimps[i].bb.gameObject.SetActive(want); }
         }
 
         void TickBlimps(float dt)
@@ -885,6 +890,7 @@ namespace Quarantine
             for (int i = 0; i < blimps.Count; i++)
             {
                 var b = blimps[i];
+                if (b.dead > 0) { ReviveBlimp(b, dt); continue; }
                 b.yaw += ((float)rng.NextDouble() - 0.5f) * 4f * dt; // slow wander
                 var f = Quaternion.Euler(0, b.yaw, 0) * Vector3.forward;
                 var next = b.pos + f * (b.speed * dt);

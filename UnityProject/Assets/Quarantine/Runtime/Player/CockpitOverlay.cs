@@ -46,6 +46,8 @@ namespace Quarantine
                 lastReadouts = null;
             }
             else Debug.LogWarning($"Quarantine: {FontFile} not found in {g.Root}; dash readouts disabled.");
+            // Step 18: the hand with the uzi (UZISPR.SPR, linear; frames 3-5 are its muzzle flashes).
+            if (g.Has(UziFile)) uziGlyphs = g.GetSprite(UziFile).Frames.ConvertAll(f => (f.Width, f.Height, f.Pixels)).ToArray();
             if (g.Has(FareFile)) fareGlyphs = g.GetSprite(FareFile).Frames.ConvertAll(f => (f.Width, f.Height, f.Deplanarize())).ToArray();
             return true;
         }
@@ -56,7 +58,14 @@ namespace Quarantine
         public const string FontFile = "CABFONT.SPR";
         const int Cyan = 0, Colon = 10, Dollar = 11, GreenSmall = 13, RedSmall = 23, Beige = 34, GreenBig = 54, YellowBig = 64, RedBig = 74, Compass = 128;
 
-        (int w, int h, byte[] px)[] glyphs, fareGlyphs;
+        (int w, int h, byte[] px)[] glyphs, fareGlyphs, uziGlyphs;
+
+        /// <summary>Step 18: the cockpit uzi. UZISPR frame 0 is a hand holding an uzi; frames 3-5 overlay it at the offsets in
+        /// <see cref="UziFlashAt"/> (Verified: 204-227 of their pixels match frame 0 exactly there, the rest is the flash).
+        /// Where the original draws it is unknown: we put it at the bottom right of the windscreen (our design).</summary>
+        public const string UziFile = "UZISPR.SPR";
+        public static readonly Vector2Int UziAt = new Vector2Int(206, 72);
+        static readonly Vector2Int[] UziFlashAt = { new(54, -3), new(53, -7), new(54, -4) };
 
         /// <summary>Step 17 fare panel (bottom right, where the shots show "FOR HIRE" / "00.00KM"). WAYP2.SPR is planar, CAB.IMG palette:
         /// 0-7 lit arrows (0 = up, clockwise), 8-15 the dim arrows already in CAB.IMG (Verified: each matches the art pixel for pixel at
@@ -80,7 +89,8 @@ namespace Quarantine
         /// <param name="blinkOff">Low-integrity flash phase: true hides the integrity digits.</param>
         /// <param name="radar">Step 16 radar dots (<see cref="Radar.Collect"/>); none = the dash is unchanged.</param>
         /// <param name="fare">Step 17: DROP OFF, the distance and the arrow; with the timer on, the clock shows the time left (MM:SS).</param>
-        public void SetReadouts(float speedMs, float integrity, int money, float clockSeconds, float yawDeg, bool blinkOff, List<Radar.Dot> radar = null, FareDash? fare = null)
+        /// <param name="uziFlash">Step 18: -2 = no uzi (the dash stays byte-identical), -1 = the uzi, 3-5 = with that muzzle flash.</param>
+        public void SetReadouts(float speedMs, float integrity, int money, float clockSeconds, float yawDeg, bool blinkOff, List<Radar.Dot> radar = null, FareDash? fare = null, int uziFlash = -2)
         {
             if (!ReadoutsLoaded || Texture == null) return;
             int hp = Mathf.CeilToInt(Mathf.Clamp(integrity, 0, 100)); // a scratch left must not read 0 % while the cab still drives
@@ -93,7 +103,7 @@ namespace Quarantine
             if (radar != null) foreach (var d in radar) radarHash = radarHash * 31 + d.px.x * 1000 + d.px.y * 2 + (d.ped ? 1 : 0) + (d.target ? 7 : 0);
             int centiKm = fare.HasValue ? Mathf.Clamp(Mathf.RoundToInt(fare.Value.km * 100), 0, 9999) : 0;
             int left = fare.HasValue ? Mathf.Clamp(fare.Value.secondsLeft, 0, 99 * 60 + 59) : 0;
-            string key = $"{hp} {kmh} {money} {minutes} {heading} {blinkOff} {radar?.Count ?? 0} {radarHash} {fare.HasValue} {centiKm} {fare?.arrow} {fare?.timer} {left}";
+            string key = $"{hp} {kmh} {money} {minutes} {heading} {blinkOff} {radar?.Count ?? 0} {radarHash} {fare.HasValue} {centiKm} {fare?.arrow} {fare?.timer} {left} {uziFlash}";
             if (key == lastReadouts) return;
             lastReadouts = key;
 
@@ -145,6 +155,22 @@ namespace Quarantine
                 int a = fare.Value.arrow & 7;
                 PutFare(FareArrow + a, ArrowPos[a].x, ArrowPos[a].y);
             }
+            if (uziFlash >= -1 && uziGlyphs != null)
+            {
+                void PutUzi(int frame, int x, int y)
+                {
+                    var (w, h, src) = uziGlyphs[frame];
+                    for (int gy = 0; gy < h; gy++)
+                        for (int gx = 0; gx < w; gx++)
+                        {
+                            int i = src[gy * w + gx], X = x + gx, Y = y + gy;
+                            if (i != 0 && X >= 0 && Y >= 0 && X < Texture.width && Y < Texture.height)
+                                px[(Texture.height - 1 - Y) * Texture.width + X] = new Color32(palette[i * 4], palette[i * 4 + 1], palette[i * 4 + 2], 255);
+                        }
+                }
+                PutUzi(0, UziAt.x, UziAt.y);
+                if (uziFlash >= 3 && uziFlash <= 5) PutUzi(uziFlash, UziAt.x + UziFlashAt[uziFlash - 3].x, UziAt.y + UziFlashAt[uziFlash - 3].y);
+            }
             Put(Compass + heading, 138, 11);                                               // 128 = N, clockwise; spawn (east) = 136 as in shot 1
             Digits(Beige, kmh, 3, 178, 144, 8);                                             // our design: speed in km/h (the shots all read 250, meaning unknown)
             // Constant in all 8 shots, meaning unknown: drawn as seen.
@@ -185,6 +211,7 @@ namespace Quarantine
 
         readonly List<Radar.Dot> radarDots = new List<Radar.Dot>();
         FareSystem fares;
+        WeaponSystem weapons;
         /// <summary>The dots drawn by the last <see cref="RefreshReadouts"/>.</summary>
         public IReadOnlyList<Radar.Dot> RadarDots => radarDots;
 
@@ -201,7 +228,9 @@ namespace Quarantine
             FareDash? fd = null;
             if (fares != null && fares.Riding)
                 fd = new FareDash { km = fares.DistanceKm, arrow = fares.Arrow, timer = rig.Settings != null && rig.Settings.fareTimer, secondsLeft = Mathf.CeilToInt(fares.SecondsLeft) };
-            SetReadouts(cab != null ? cab.speed : 0, integrity, DashReadouts.Money, Time.time, cab != null ? cab.yaw : 0, flash, radarDots, fd);
+            if (weapons == null && rig != null) weapons = rig.GetComponent<WeaponSystem>();
+            int uzi = weapons != null && weapons.CockpitUzi(out int uziFlash) ? uziFlash : -2;
+            SetReadouts(cab != null ? cab.speed : 0, integrity, DashReadouts.Money, Time.time, cab != null ? cab.yaw : 0, flash, radarDots, fd, uzi);
         }
 
         public static Texture2D BuildTexture(ImgFile img, int windowIndex)

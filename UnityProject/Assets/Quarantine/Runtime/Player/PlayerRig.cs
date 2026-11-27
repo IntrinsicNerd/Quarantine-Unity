@@ -51,6 +51,8 @@ namespace Quarantine
             mapScreen.rig = this;
             if (!TryGetComponent<FareSystem>(out var fares)) fares = gameObject.AddComponent<FareSystem>(); // step 17, not in the prefab
             fares.rig = this;
+            if (!TryGetComponent<WeaponSystem>(out var weapons)) weapons = gameObject.AddComponent<WeaponSystem>(); // step 18, not in the prefab
+            weapons.rig = this;
             var map = controls.FindActionMap("Player", true);
             InputAction A(string n) => map.FindAction(n, true);
             throttle = A("Throttle"); steer = A("Steer"); move = A("Move"); look = A("Look"); upDown = A("UpDown");

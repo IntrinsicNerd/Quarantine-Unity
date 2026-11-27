@@ -224,6 +224,34 @@ The original notes from SB (RESEARCH §3) are kept below.
 ## AVI (CD only, 2) — Documented
 - Duck TrueMotion 1, 320×184. Intro and outro videos. Out of scope.
 
+## Weapon sprites and sounds (step 18) — identified by eye
+Checked by eye in renders kept outside the repo (scratchpad), with both the linear and the planar decode of each bank. Nothing here is decoded from the EXE: which bank and sound each weapon really uses is not confirmed. "Used for" is what the step 18 sandbox does with it.
+
+| File | Layout | What it shows | Used for |
+|---|---|---|---|
+| `UZISPR.SPR` | linear | 0–2: a right hand holding an uzi (68×68, three poses); 3–5: the uzi's front with a muzzle flash. **Verified in the bytes:** 3/4/5 overlay frame 0 at (+54,−3)/(+53,−7)/(+54,−4), where 204–227 of their pixels equal frame 0's exactly. | the cockpit uzi (CockpitOverlay) |
+| `UZISPR2.SPR` | **planar** | a bare forearm reaching across a dashboard (84×44, 6 frames). The dashboard bits do **not** match CAB.IMG at any offset (best 3.9 % of pixels). | not used (open question 10) |
+| `GUN1.NEW` | SPR (1 frame) | an 11×16 yellow/orange flame blob | hood gun and uzi bullets |
+| `CITYGUN.SPR` | linear | one 25×44 grey pole turret (what Seabrook draws for wall guns), not a cab hood gun | not used (open question 9/10) |
+| `MFLASH.SPR` | linear | 16 muzzle-flash shapes pointing round a full turn | hood gun muzzle flash (as 16 views) |
+| `MISSILE1.SPR` | linear | 0: a small missile nose-on; 1–8: orange fireballs | not used |
+| `MISSILE2.SPR` | linear | 16 views of a missile with a burning tail, a full turn round (frame 0 nose-on, 4 and 12 side-on, 8 tail-on). **Byte-identical to `EMISSILE.SPR`.** | player and hostile missiles |
+| `MISSILE3.SPR` | linear | 0–5 fireballs with a smoke trail; 6 a 64×9 streak; 7–12 small yellow sparks | not used |
+| `PLASMA1.SPR` | linear | 7 frames of an orange/yellow plasma burst | plasma impact |
+| `PLASMA2.SPR` | linear | 0–2 small flames, 3–6 a big yellow flame burst | not used |
+| `PLASMA3.SPR` | linear | 3 views of a grey canister/shell | not used |
+| `PLASMA4.SPR` | linear | a green orb growing (8, 16, 20 px) | plasma bolt |
+| `EPLASMA.SPR` | linear | 0–6 fireballs, 7 a grey bomb with a red tip, 8 a small green orb | not used (enemy plasma; no enemy plasma weapon is decoded) |
+| `FIRE.SPR` | linear | 0–6 upright flames (≈28×28), 7–14 sideways flame jets (51×29) | flamethrower (0–6) |
+| `MINE1.SPR` | linear | flat disc, 3 frames | map mines (step 15) |
+| `MINE2.SPR` | linear | a silver orb with blue tendrils, 5 frames | not used |
+| `MINE3.SPR` | linear | a green spiked star, 5 frames | the dropped (spike) mine |
+| `MINE4.SPR` | linear | a wheel rolling, 20 frames (small to large) | not used (likely the roller mine) |
+| `EXPLO.SPR` | linear | 13-frame explosion | blasts, destroyed cars, guns, blimps |
+| `CWICON1–4.SPR` | **planar** | weapons-shop icons (84×37) with their names: PUNISHER, BANSHEE, SHOCKER, MR. MULCH, FIRE BELCHER, CHARBROILER, CAN MAN, MORTARS, REAPER, OBLITERATER, SNAKEBITE, WIDE N'SHRIEK, DEVASTATER, BACKSTABBER, BUMPER CHARGE, THRASHER, FISSION BOY, HOOD GUNS 22 CAL, HOOD GUNS + UZI 33 CAL / 50 CAL, GROUND ROUND (each with a rack/ammo icon: 20 MM / 60 MM / SHOTGUN SHELLS, 10A / FISSION CELLS, NAPALM GELLS, MAXI FUEL, 2 CYCLE FUEL, .22/.33/.50 CAL BULLETS) | not used; they name the shop's weapons |
+
+Sounds: `HOODGUN.VOC` (hood gun, uzi, missile launch: our pick), `FLAMTHRO.VOC` (flamethrower), `FUSION.VOC` (plasma: our pick by name), `EXPLO1/2.VOC` (blasts). Several VOC names match shop items (`PUNISHER`, `SHOCKER`, `CANMAN`, `FIREBELC`, `THRASHER`/`THRASHIT`, `DEVASTAT`, `SPINNER`), so each shop weapon probably has its own sound; unused for now. Not found in the data: any player tracer sprite (we use GUN1.NEW), a hood-gun sprite mounted on the cab, or which sound the missile launch uses.
+
 ## Open questions
 0. **CITY placements overrun OBJECTS.SPR.** CITY.BLK placements use images 0–48, but OBJECTS.SPR has 23 entries, so 14 of 539 don't resolve: slots 0, 1, 3, 9, 10, 15, 16, 19, 21, 78, 79 and 80, images 23/26/43/48, all in cells the MAP uses.
    - CITYOBJ.SPR has 14 entries (19 in the DOS release), so it doesn't explain them.
@@ -241,3 +269,4 @@ The original notes from SB (RESEARCH §3) are kept below.
 7. The DOS (Dec 1994) release has a different `CITY.MAP` (one byte), `CITYGUN.SPR` and `CITYOBJ.SPR` (docs/DATA_SOURCES.md). We use the CD files.
 8. CLAUDE.md says Seabrook's repo is Apache-2.0, but its LICENSE says **MIT**.
 9. **Hazard sprites (step 15).** SB's renderer draws the mine from `CITYOBJ.SPR` frame 12, the blast from `BLAMMOG.SPR` 12–23 and the gun from `CITYGUN.SPR` frame 0 (`district-worker.js:265`), not `MINE*.SPR`/`TARGSPR2.SPR`. `MINE1.SPR` frames look like the same flat disc as CITYOBJ 12. Which banks the DOS game really uses for wall guns is unconfirmed (we use TARGSPR2, see TRAFFIC.md).
+10. **Weapons (step 18).** Which bank and sound each cab weapon uses is unconfirmed: the identifications above are by eye. The shop (CWICON) names ~20 weapons; the prompt's list (hood gun, uzi, missiles, plasma, flamethrower, mines) maps onto them only loosely (hood guns + uzi = the 22/33/50 cal items; plasma = Shocker or Fission Boy?). Where the original draws the cockpit uzi (and what `UZISPR2`'s arm-over-a-dash, which matches no part of CAB.IMG, belongs to) is unknown. No hood-gun sprite on the cab was found (`CITYGUN.SPR` is a pole turret).

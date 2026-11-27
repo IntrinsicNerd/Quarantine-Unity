@@ -18,6 +18,8 @@ namespace Quarantine
         DistrictRoot district;
         TrafficSystem traffic;
         float fpsTimer; int fpsFrames; float fps;
+        WeaponSystem weapons;
+        const string Hint = "Esc pause · Tab/M map · F1 fly · F2 cab↔fly · F3 debug · F4 lanes · H HUD · C/X next/prev track · Ctrl/LMB fire · Alt next weapon";
 
         void Start() // not OnEnable: PlayerRig.Awake must have loaded the settings first
         {
@@ -29,7 +31,7 @@ namespace Quarantine
             debug.style.paddingLeft = debug.style.paddingRight = 6; debug.style.paddingTop = debug.style.paddingBottom = 4;
             debug.style.fontSize = 13;
             root.Add(debug);
-            hint = new Label("Esc pause · Tab/M map · F1 fly · F2 cab↔fly · F3 debug · F4 lanes · H HUD · C/X next/prev track");
+            hint = new Label(Hint);
             hint.style.position = Position.Absolute; hint.style.right = 8; hint.style.bottom = 6;
             hint.style.color = new Color(1, 1, 1, 0.5f); hint.style.fontSize = 11;
             root.Add(hint);
@@ -279,6 +281,11 @@ namespace Quarantine
             if (fpsTimer >= 0.25f) { fps = fpsFrames / fpsTimer; fpsFrames = 0; fpsTimer = 0; }
             if (rig.DebugHud && !rig.MenuOpen && traffic != null && UnityEngine.InputSystem.Keyboard.current?.f4Key.wasPressedThisFrame == true) traffic.showLanes = !traffic.showLanes;
             if (rig.DebugHud) debug.text = DebugText();
+            // Step 18: the selected weapon and its ammo, beside the key hints, while Weapons is on.
+            if (weapons == null) weapons = rig.GetComponent<WeaponSystem>();
+            string h = rig.Settings.weapons && weapons != null
+                ? $"{weapons.Current.Name} {(rig.Settings.ammo == Ammo.Unlimited ? "∞" : weapons.Ammo[weapons.Selected].ToString())}   ·   {Hint}" : Hint;
+            if (hint.text != h) hint.text = h;
         }
 
         public string DebugText()

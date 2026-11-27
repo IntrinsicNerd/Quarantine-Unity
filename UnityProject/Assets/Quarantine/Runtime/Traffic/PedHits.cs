@@ -155,6 +155,24 @@ namespace Quarantine
             }
         }
 
+        /// <summary>Step 18: weapon hits. Any hit kills (our design); a blast (missile, plasma, flame, mine) gibs or explodes
+        /// the ped, a bullet drops it (the step 14 fall). Same segment test and return value as TrafficSystem.ShootCars.</summary>
+        public float ShootPeds(Vector3 a, Vector3 b, float radius, bool blast, HitMode mode)
+        {
+            float best = -1; Ped bestPed = null;
+            for (int i = 0; i < peds.Count; i++)
+            {
+                var p = peds[i];
+                if (!p.active) continue;
+                float t = TrafficSystem.SegmentT(a, b, p.pos + Vector3.up * (PedHeight / 2), radius + PedRadius, TrafficSystem.HitBand);
+                if (t < 0) continue;
+                if (mode == HitMode.All) { Kill(p, blast ? GibSpeed + 1 : ShoveSpeed + 1); continue; }
+                if (best < 0 || t < best) { best = t; bestPed = p; }
+            }
+            if (mode == HitMode.Nearest && bestPed != null) Kill(bestPed, blast ? GibSpeed + 1 : ShoveSpeed + 1);
+            return best;
+        }
+
         /// <summary>The frame for a corpse <paramref name="age"/> seconds old; -1 = nothing left to show (gibs flew apart).</summary>
         public int CorpseFrame(Corpse c, float age)
         {

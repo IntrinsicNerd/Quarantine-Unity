@@ -1,5 +1,31 @@
 # Progress
 
+## Step 18 (optional): weapons sandbox — DONE (2026-11-27)
+**Done**
+- **Weapons** (`Runtime/Player/WeaponSystem.cs`, added to the Player by `PlayerRig.Awake`): Hood gun, Uzi, Missile, Plasma, Flamethrower, Mine. Off by default (Settings ▸ Gameplay ▸ Weapons; Ammo Limited / Unlimited). Ctrl / left mouse / pad X fires, Alt / pad B cycles (new `Fire` and `NextWeapon` actions); the hint line shows the weapon and its ammo. Stats, sprites and what is decomp vs. our design: `docs/TRAFFIC.md` "Weapons (step 18)".
+- **Sprite and sound identification** by eye, written to `docs/FORMATS.md` "Weapon sprites and sounds": UZISPR (hand + uzi, flash offsets verified in the bytes), UZISPR2 (planar arm over a dash that is not CAB.IMG), MISSILE2 = EMISSILE (16 views), PLASMA1/4, FIRE, MINE2/3/4, MFLASH, GUN1.NEW, CWICON1–4 (planar shop icons naming ~20 weapons). Open question 10 records what is not identified (no cab-mounted hood-gun sprite; CITYGUN is a pole turret).
+- **Targets:** cars (30 hp, explode, the pool refills them), blimps (40 hp, back after 60 s), wall guns (10 hp, back when their cell re-enters the window), pedestrians (step 14 deaths), walls (shots stop).
+- **Cockpit:** the Uzi's hand in the windscreen with its muzzle flash (dash texture; nothing drawn when Weapons is off or another weapon is selected).
+- **Hostile cars fire back** in Original aggression even with Weapons off (decomp's opportunist zones and 6.7 s rest; bullets and missiles with ENEMY.ENC damage; our volley/missile loadout). Calm fires nothing.
+- New batch `WeaponTest.RunBatch`. `DriveTest.Render` is now internal (reused for the stills).
+
+**Verified** (KCITY, edit-mode batches, 6000.6.10f1)
+- `WeaponTest.RunBatch -minutes 5` PASS:
+  - every weapon at a car (destroyed each time, explosion shown: hood gun / uzi 30 hits, missile 3, plasma 2, flamethrower 3, mine 1), a pedestrian (6/6 killed) and a wall (5/5 hit at 10–32 m; the mine is dropped, n/a); 6 cars destroyed, back to 150/150 live within 30 s;
+  - a wall gun destroyed (hood gun) and stays down in the window; a blimp destroyed (missiles) and back after 60 s (2/2);
+  - Weapons Off: 5 s of Fire fired nothing; Limited: 10 mines then dry;
+  - return fire, 2 min scripted drive, every car hostile: Original 20 shots, 10 hits, 17.5 % damage from shots (player fired 0 with Weapons off); Calm 0 shots;
+  - 5 min soak (every weapon cycling, every car hostile): 809 player shots, 5 hostile shots, pools 23 shots / 5→7 effects, peak 24 live, all drained at the end; weapons tick avg 0.12 ms (max 1.41 ms), traffic + peds + hazards avg 0.97 ms (max 2.22 ms) per tick, against the 16.7 ms frame of step 10's budget.
+- Re-runs: `HostileTest.SoakBatch -minutes 3 -aggression Both` PASS (5 districts × 2), `PedHitTest` PASS, `CrashTest` PASS. `DriveTest.CockpitRenderBatch`: `cockpit_spawn_original_1920x1080.png` **byte-identical** to `baseline_6000.6` (Weapons off).
+- Looked at (scratchpad, not committed): cockpit with the uzi and with its flash, a missile in flight toward a cab ahead, the explosion on it, a flamethrower flame, a plasma burst.
+
+**Not verified / known limits**
+- Nothing tried in Play mode: the keys, holding fire, feel of each weapon, the sounds, the hint line.
+- All weapon↔sprite and weapon↔sound pairings are by eye or our pick; damage/ammo/reloads quoted from the decomp are unverified, and the car hp, speeds, blast radii and the plasma are our design.
+- Hostile fire was exercised in KCITY only (HostileTest has no WeaponSystem in edit mode). It is fairly rare (decomp's narrow zones: ~10 shots/min with every car hostile, fewer at the default 30 %).
+- The per-car ENEMY.ENC weapons and hit points (decomp branch B1) are not mapped onto our traffic types; every hostile car has the same loadout.
+- Shots fly level; only missiles and plasma lift toward a blimp within 10°/120 m. The cab can't be hurt by its own weapons.
+
 ## Step 17: free roam fares — DONE (2026-11-27)
 **Done**
 - **Fares** (`Runtime/Player/FareSystem.cs`, added to the Player by `PlayerRig.Awake`): stop by a waving pedestrian and they get in; a destination 8–49 cells away on a lane of the same connected road island (`TrafficSystem.PickDestination`, fixes BACKLOG B2); stop there to be paid. No story, no unlocks, nothing fails. Details in `docs/TRAFFIC.md` "Fares".

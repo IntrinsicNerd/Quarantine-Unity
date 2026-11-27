@@ -176,7 +176,7 @@ namespace Quarantine.Editor
             Finish(log, pass);
         }
 
-        static void Render(PlayerRig rig, string path, int w, int h, StringBuilder log)
+        internal static void Render(PlayerRig rig, string path, int w, int h, StringBuilder log)
         {
             var rt = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32) { antiAliasing = 4 };
             var cam = rig.cam;
