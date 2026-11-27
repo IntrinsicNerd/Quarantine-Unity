@@ -1,5 +1,20 @@
 # Progress
 
+## Step 21: music jukebox — DONE (2026-11-26)
+**Done**
+- `MusicLibrary` (plain C# in `MusicPlayer.cs`): one library of CD tracks (`cd:02`…) then own-folder files (`file:name.ogg`), built from the two toggles. Order: queue first, then Repeat one / In order / Shuffle. Shuffle is a Fisher-Yates cycle over the playable tracks; a new cycle never starts with the track that just played. Exclusions (`musicExcluded`) are skipped everywhere. Previous (X) walks a play history.
+- `MusicPlayer`: rebuilds the library live when a toggle, the CD path or the folder changes, keeping the queue and the current track (by key). C = next, X = previous. If everything is excluded it stays silent and looks again every second.
+- `MusicPage` (pause menu ▸ Music): now playing, status, queue (Remove per entry, Clear queue), and every track with source, title, length, and Exclude/Include, Play now, Queue. It refreshes while shown.
+
+**Verified**
+- `MusicTest.RunBatch` (edit mode, no game data) PASS. It uses 4 generated WAV tones and a fake cue/bin with a data track plus 3 audio tracks. Checked: the combined library and its order; in order skips excluded tracks; shuffle (50 seeds × 20 cycles) plays each track once per cycle, never plays an excluded track, never repeats a track back to back, and really shuffles; the queue plays first and in order; repeat one and previous work; live toggles give CD 3 / both 7 / files 4 / off 0, and the queue survives; the settings round trip and the legacy `musicSource` Off/CD/Folder migration work, with the user's prefs untouched.
+- Real CD (`C:\Games\Quarantine_work\cdimage\quarantine.cue`): 11 tracks, 42.2 min, and PCM read from track 02 is non-silent (peak 8804).
+
+**Not verified / known limits**
+- Nothing tried in Play mode: nobody has heard it play or used the page. The library is built and the real BIN is read, but CD streaming through an AudioClip, and file loading, were not run in this step.
+- Own files show length `?:??` until they have played once (reading the length needs a decode).
+- The Music page is reachable from the pause menu only. The prompt also asks for it in Settings, which is PlayerUI (another lane).
+
 ## Step 15: hostile traffic and hazards — DONE (2026-11-26)
 **Done**
 - **Traffic aggression** (BACKLOG Q4): Calm (default, exactly the step 08 AI, verified by identical soak numbers) / Original. In Original a share of drivers (default 30%, setting 10/30/50/100%) is hostile, our design: within 120 m they speed up behind you and slide into your line (rear-ends), lunge sideways alongside (side rams), cut in ahead and slow down, and drop mines while you follow (every 4–12 s). They stay on their road cell (max 3.5 m off the lane, clipped at walls), back off 1.5–4 s after a hit, and damage goes through the step 13 path.
