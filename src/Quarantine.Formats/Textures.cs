@@ -66,7 +66,7 @@ namespace Quarantine.Formats
 
         static string[] Concat(string[] a, string[] b) { var r = new string[a.Length + b.Length]; a.CopyTo(r, 0); b.CopyTo(r, a.Length); return r; }
 
-        const int ExeLength = 572501, DataObject = 0x7D600;
+        internal const int ExeLength = 572501, DataObject = 0x7D600;
 
         /// <summary>Re-derives the table from SKIPIT.EXE (only the Sept 1994 CD build is supported). Used to check Districts.</summary>
         public static DistrictInfo[] ReadDistrictsFromExe(byte[] exe)

@@ -184,7 +184,23 @@ The original notes from SB (RESEARCH §3) are kept below.
 
 ## ZZZ: city map screens (4) — **Verified** palette
 - 768-byte 6-bit palette, then LZSS (Documented: 11-bit distance; RESEARCH §16).
-- **Verified:** each decodes to exactly 64,000 bytes (320×200), using all its input. The four together form the 640×400 KEMO map (Documented).
+- **Verified:** each decodes to exactly 64,000 bytes (320×200), using all its input.
+- **Verified (step 16, `CityMap.cs`, `MapTests`):** KEMOMAP1–4 are the top-left, top-right, bottom-left and bottom-right quadrants of the 640×400 map, and all four palettes are byte-identical. Rows 0–39 of the left half are the map screen's bottom panel (money, current location, dist/fare/time, legend), not map.
+
+## City map: district → map transform — **Verified** (step 16)
+- **EXE tables (SKIPIT.EXE DS, addresses from SB dos-assets.js, values read from the bytes):** scale X/Y = 1 (C700/C704), divisor X/Y = 256 (C708/C70C), per-district i16 offset pairs at C710+4d: CITY (253,85), KCITY (98,205), PCITY (396,30), JCITY (57,90), WCITY (96,282), SCITY (0,0) = not on the map. So `map px = engine/256 + offset`: one 512-unit cell = 2 map pixels.
+- **Highlight colours:** C730+4d holds each district's 6-entry palette range on the map (CITY 230–236, KCITY 224–230, PCITY 236–242, JCITY 242–248, WCITY 248–254); C744 holds 18 u16 6-bit values that replace the current district's range (the lighter colours of the current district in image0007). There are only 5 entries: C744 is where a 6th would start.
+- **BAY%d.DAT x/y are city-wide:** `local = BAY − offset·256`. All 116 bays (5 files) land inside their district's grid exactly on a cell corner (x, y multiples of 512), with the district field equal to the file number. 99 are within one cell of a COLLDAT road (PCITY only 10 of 23: parkland).
+- **Fit against the art:** sliding each district's COLLDAT road cells over the map's black (index 0) pixels, scored as P(black | road) − P(black | not road), gives one clear peak per district. Peak offset from the raw EXE offset, and its score (vs the score at the raw offset):
+
+  | District | Peak | Score | At raw EXE offset | At a uniform (4,4) |
+  |---|---|---|---|---|
+  | CITY | (4,4) | 0.709 | 0.008 | 0.709 |
+  | KCITY | (4,4) | 0.703 | 0.024 | 0.703 |
+  | PCITY | (4,4) | 0.813 | −0.081 | 0.813 |
+  | JCITY | (6,3) | 0.859 | −0.092 | 0.414 |
+  | WCITY | (3,4) | 0.611 | −0.110 | 0.608 |
+- The common (4,4) is the EXE's drawing convention: it puts the 8×5 cab icon's top-left at the raw position, so the icon centre lands on the road. **Residual** against that convention: 0 px for CITY/KCITY/PCITY, (+2,−1) px for JCITY, (−1,0) px for WCITY (one map pixel = half a cell), so the original's JCITY marker is about a cell off. We use the fitted offsets (`MapDisplay.RoadFit`). Road overlays checked by eye: the road cells sit on the drawn black streets in all five districts.
 
 ## KPG: garage animations (4) — **Verified** header
 - u16 1, u16 33, then exactly 32 u16-length-prefixed LZSS blocks per file. **Verified:** they account for the whole file. Not needed.

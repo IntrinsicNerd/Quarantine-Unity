@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Quarantine.Formats;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -65,7 +66,8 @@ namespace Quarantine
         /// <summary>Redraws the dash digits into <see cref="Texture"/> (its own 320×200 grid, so they scale with the dash).
         /// Only uploads when a shown value changed.</summary>
         /// <param name="blinkOff">Low-integrity flash phase: true hides the integrity digits.</param>
-        public void SetReadouts(float speedMs, float integrity, int money, float clockSeconds, float yawDeg, bool blinkOff)
+        /// <param name="radar">Step 16 radar dots (<see cref="Radar.Collect"/>); none = the dash is unchanged.</param>
+        public void SetReadouts(float speedMs, float integrity, int money, float clockSeconds, float yawDeg, bool blinkOff, List<Radar.Dot> radar = null)
         {
             if (!ReadoutsLoaded || Texture == null) return;
             int hp = Mathf.CeilToInt(Mathf.Clamp(integrity, 0, 100)); // a scratch left must not read 0 % while the cab still drives
@@ -74,7 +76,9 @@ namespace Quarantine
             int minutes = Mathf.Min(99 * 60 + 59, (int)(Mathf.Max(0, clockSeconds) / 60f));
             int heading = Mathf.RoundToInt(Mathf.Repeat(yawDeg, 360f) / 360f * 32f) & 31;
             blinkOff &= hp < 25;
-            string key = $"{hp} {kmh} {money} {minutes} {heading} {blinkOff}";
+            int radarHash = 17;
+            if (radar != null) foreach (var d in radar) radarHash = radarHash * 31 + d.px.x * 1000 + d.px.y * 2 + (d.ped ? 1 : 0);
+            string key = $"{hp} {kmh} {money} {minutes} {heading} {blinkOff} {radar?.Count ?? 0} {radarHash}";
             if (key == lastReadouts) return;
             lastReadouts = key;
 
@@ -113,9 +117,40 @@ namespace Quarantine
             Digits(GreenSmall, 0, 3, 104, 11, 4);
             Digits(Cyan, 0, 3, 272, 28, 4);
             Put(Cyan, 34, 180);                                                            // "TRK 0"
+            if (radar != null)
+            {
+                // 2×2 dots, only over the radar screen's own colour (clips to its rounded corners, keeps the cab dot of the art).
+                var screen = new Color32(palette[Radar.ScreenIndex * 4], palette[Radar.ScreenIndex * 4 + 1], palette[Radar.ScreenIndex * 4 + 2], 255);
+                var car = Nearest(252, 0, 0); var ped = Nearest(252, 252, 0);
+                foreach (var d in radar)
+                    for (int dy = 0; dy < 2; dy++)
+                        for (int dx = 0; dx < 2; dx++)
+                        {
+                            int x = d.px.x + dx, y = d.px.y + dy;
+                            if (x < 0 || y < 0 || x >= Texture.width || y >= Texture.height) continue;
+                            int k = (Texture.height - 1 - y) * Texture.width + x;
+                            var b = basePx[k];
+                            if (b.r == screen.r && b.g == screen.g && b.b == screen.b) px[k] = d.ped ? ped : car;
+                        }
+            }
             Texture.SetPixels32(px);
             Texture.Apply(false, false);
         }
+
+        Color32 Nearest(int r, int g, int b)
+        {
+            int best = 0, bestD = int.MaxValue;
+            for (int i = 1; i < 256; i++)
+            {
+                int dr = palette[i * 4] - r, dg = palette[i * 4 + 1] - g, db = palette[i * 4 + 2] - b, d = dr * dr + dg * dg + db * db;
+                if (d < bestD) { bestD = d; best = i; }
+            }
+            return new Color32(palette[best * 4], palette[best * 4 + 1], palette[best * 4 + 2], 255);
+        }
+
+        readonly List<Radar.Dot> radarDots = new List<Radar.Dot>();
+        /// <summary>The dots drawn by the last <see cref="RefreshReadouts"/>.</summary>
+        public IReadOnlyList<Radar.Dot> RadarDots => radarDots;
 
         /// <summary>Live values: speed and heading from the rig's cab, integrity from the rig's CabDamage, money from <see cref="DashReadouts"/>.
         /// Clock = play time as HH:MM (our design; it read 00:00 in every shot).</summary>
@@ -125,7 +160,8 @@ namespace Quarantine
             var cab = rig != null ? rig.cab : null;
             bool flash = rig != null && rig.Settings != null && rig.Settings.flashes && Mathf.Repeat(Time.unscaledTime * 2f, 1f) >= 0.5f; // 2 Hz
             float integrity = rig != null && rig.damage != null ? rig.damage.Integrity : 100f;
-            SetReadouts(cab != null ? cab.speed : 0, integrity, DashReadouts.Money, Time.time, cab != null ? cab.yaw : 0, flash);
+            Radar.Collect(rig, radarDots);
+            SetReadouts(cab != null ? cab.speed : 0, integrity, DashReadouts.Money, Time.time, cab != null ? cab.yaw : 0, flash, radarDots);
         }
 
         public static Texture2D BuildTexture(ImgFile img, int windowIndex)
