@@ -4,11 +4,16 @@ Current step: 17
 Updated: 2026-11-26
 
 ## Next action
-Plan step 17 (Prompts/17_free_roam_fares.md). Play-mode batches run WITHOUT -quit; pass -dataPath 'C:\Games\Quarantine\Q'.
+Plan step 17 (Prompts/17_free_roam_fares.md); after 17, run step 18 (user opted in 2026-11-27) and add 17's human checks above. Play-mode batches run WITHOUT -quit; pass -dataPath 'C:\Games\Quarantine\Q'.
 
 ## Open question
 (none blocking) S10-T06 texture upscaling skipped pending the client: optional in the prompt, needs a Real-ESRGAN download.
 ## User input
+
+## Human checks pending (user plays these; the runner does not wait on them)
+- **Step 16 map/radar:** Tab/M opens the map, Esc/Tab/M closes it without the pause menu flashing; pan + 1x/2x/4x zoom; cab icon points the way you drive; radar dots move sensibly (red cars, yellow peds) and the range slider works.
+- **Step 21 jukebox:** CD music plays in game; Shuffle / In order / Repeat one; C next, X previous; Music page (pause menu and Settings > Music track list): Exclude, Play now, Queue, Remove, Clear queue; custom folders: Add folder picker, typed path, on/off toggle, Remove, subfolders picked up; own-file lengths show after one play.
+- Older: step 13-15 play-mode feel partly checked; wall guns not yet seen.
 
 ## Steps
 | Step | File | Status | Notes |
@@ -31,7 +36,7 @@ Plan step 17 (Prompts/17_free_roam_fares.md). Play-mode batches run WITHOUT -qui
 | 15 | 15_hostile_traffic_and_hazards.md | DONE | |
 | 16 | 16_map_and_radar.md | DONE | map in play + Esc/Tab unchecked |
 | 17 | 17_free_roam_fares.md | TODO | |
-| 18 | 18_OPTIONAL_weapons_sandbox.md | SKIPPED (optional — user must opt in) | |
+| 18 | 18_OPTIONAL_weapons_sandbox.md | TODO | user opted in 2026-11-27: after 17; includes hostile car guns |
 | 19 | 19_qol_toggles.md | TODO | |
 | 20 | 20_fidelity_gaps.md | TODO | |
 | 21 | 21_music_jukebox.md | DONE | after 15; parallel with 16 |

@@ -107,6 +107,9 @@ namespace Quarantine
         public List<MusicFolder> musicFolders = new List<MusicFolder>(); // custom music: any number of folders (albums), each scanned with its subfolders
         // Map and radar (step 16)
         public float radarRange = 150f;        // m, dash radar radius
+        // Free Roam fares (step 17): no story, nothing fails
+        public bool fares = true;              // off = hailers do not wave and nobody gets in
+        public bool fareTimer = false;         // on = a timer with a tip for arriving fast
         [Tooltip("CD image: a .cue file or the folder holding it (BIN/CUE with audio tracks). Empty = %QUARANTINE_CD_DIR%.")]
         public string cdPath = "";
         public string musicFolder = ""; // legacy single folder (before musicFolders): moved into the list on Load
