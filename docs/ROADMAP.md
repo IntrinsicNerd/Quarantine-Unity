@@ -23,7 +23,7 @@ Missing: anything that hurts or scores, menus beyond settings, and all game logi
 | 15 | Hostile traffic ("Original" aggression) and map-marker hazards (mines, wall guns) | M |
 | 16 | Map screen (KEMOMAP) and a working dash radar | M |
 | 17 | Optional fares as a free-roam activity (no story, no unlocks) | M |
-| 18 | Weapons sandbox (optional): hood guns, uzi, missiles, explosions; guessed stats until step 11+ | L |
+| 18 | Weapons sandbox (optional): hood guns, uzi, missiles, explosions; stats now decoded (DECOMP_LOG "cab weapons") | L |
 | 19 | QoL toggles from `docs/BACKLOG.md` (damage ×, unlimited ammo, rear view, bounce, hover drift) | S each |
 | 20 | Fidelity gaps: roof fill, distance darkening, sky panorama, animated walls, SCITY traffic, open map questions | M |
 | 21 | Music jukebox: original + custom music together, shuffle/in order, exclude tracks, play now, queue | S |
@@ -45,7 +45,7 @@ Started 2026-11-26 on branch `ClC/step11-decomp-b79025` (Ghidra MCP working). St
 - **Done:** `TRIGDAT` = per-block spawn class.
 - **Done:** enemy-vehicle weapons and damage (`ENEMY.ENC`).
 - **Done:** shop stock and prices (`BSTOCK.ENC`, GAME.ENC tables; DECOMP_LOG "shops").
-- To do: the cab's own weapon behaviour and damage (the player-weapon code).
+- **Done (mostly):** the cab's own weapons: damage, ammo, reloads and behaviour per item (DECOMP_LOG "cab weapons"). Step 18 can use these instead of guessed stats.
 - **Done:** fare pay and timer rules (GAME.ENC rate and time factor per district, destinations, the late penalty; DECOMP_LOG "fares"). Step 17 can use them.
 - To do: mission scripting.
 - To do: `GAME.ENC`, `JUNK.SET`, `MISSIL*.IMG`.

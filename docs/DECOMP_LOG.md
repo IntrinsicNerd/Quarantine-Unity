@@ -350,7 +350,7 @@ Builds on Seabrook's notes on pickup and fare selection (SB README:173-182). Add
 
 **Items.** Names come from the shop text tables `weapon_shop_item_text` (`DS:3CB8`) and `repair_shop_item_text` (`DS:3D94`).
 - The weapons-shop alignment is **Likely**: it fits all zero-price slots except two. Slots 17 and 18 have a price but "EMPTY" text, and the HMG 50 slot has text but no price.
-- Words 1 and 2 per item are **Unknown**, except word 2 as the divisor in row 5. Word 1 is plausibly the starting load: BALLISTIC MISSILE has 10 and its text says "MAX. LOAD 10".
+- The four words per weapon item are **price, damage per hit, max ammo, ammo price per unit** (Verified 2026-11-26: see "Cab weapons" below). For row 5, word 2 is also the purchase divisor and word 3 the quantity step.
 
 | Weapons shop | Col 0 | Col 1 | Col 2 | Col 3 |
 |---|---|---|---|---|
@@ -368,7 +368,7 @@ Builds on Seabrook's notes on pickup and fare selection (SB README:173-182). Add
 | Row 2 armour | Steel 349 (100) | Titanium 899 (200) | Plastisteel 1099 (400) |
 | Row 3 | Nitro, 100 each (3) | – | – |
 
-The bracketed numbers in the repair table are word 2 (Likely: battery capacity and armour points).
+The bracketed numbers in the weapons table are (damage, max ammo, ammo price per unit). In the repair table they are word 2, the item's maximum (Verified: `shop_adjust_quantity` caps the bought amount at it; Likely battery capacity and armour points).
 
 **What each district sells** (BSTOCK; the first item of every row is always stocked):
 - **CITY:** gel lobber, flamethrower, mortar; ballistic, targeted, multi-target missiles; hover mine, matter disruptor, roller mine; saw, slot 17; MG 22; all three shells. Repair shop: repairs, all three batteries, steel + titanium armour, nitro.
@@ -377,7 +377,56 @@ The bracketed numbers in the repair table are word 2 (Likely: battery capacity a
 - **JCITY:** everything except bumper bombs, MG 50 and the Shocker. Repair shop: all items.
 - **WCITY:** everything JCITY has, plus bumper bombs. Repair shop: all items.
 
-**Not here:** the cab weapons' damage, range and fire rate. Those are in the player-weapon code, which isn't decoded yet. The descriptions give flavour ranges, e.g. ballistic missile 1.7 km, mortar 28 m, gel lobber 40 m.
+Damage and ammo are in GAME.ENC (see "Cab weapons"). The descriptions give flavour ranges, e.g. ballistic missile 1.7 km, mortar 28 m, gel lobber 40 m.
+
+## 2026-11-26: cab weapons
+**Inventory** (`DS:15B8`, one 8-byte slot per weapon row 0–5): `+0` = the fitted item (1-based column, 0 = none), `+4` = ammo.
+- `shop_install_weapon` (`0x1200C`) fits an item with full ammo (word 2) and makes its row the selected weapon (`DS:3884`, except row 5).
+- `shop_adjust_quantity` (`0x123E8`) caps ammo buys at word 2. `shop_confirm_purchase` (`0x1284C`) takes the cash.
+- The repair shop fills the `DS:258C` rows (batteries, armour, nitro) up to their word 2, and repairs (`DS:3920` += quantity × 4) up to 100.
+
+**Firing.** `handle_driving_action_keys` → `cab_fire_weapon_row` (`0x2D454`, the selected row, only with ammo > 0).
+- Every hit goes through `cab_projectile_hit_test` (`0x2DD18`: actor overlap first, then the wall trace).
+- `apply_cab_weapon_damage` (`0x2E1F8`) subtracts the fitted item's **word 1** (GAME.ENC) from the target's hit points and stores the hit kind (row + 1). The hit kind picks the target's death animation (`ped_check_killed`). **Verified.**
+- The reload between shots (`cab_start_weapon_reload` `0x2E100`) comes from a per-item table at `DS:7038`, in twelfths of a second:
+  - hood weapons: flamethrower 0.5 s;
+  - missiles: ballistic 0.42 s, remote bomber 1.67 s, multi-target 1/12 s;
+  - mines: 0.83 s each;
+  - power saw 0.83 s, bumper bombs 3.3 s, and the other two row-3 items 0.83 s.
+  
+  The gel lobber, mortar, targeted missile and front guns have their own rules, below.
+
+| Row | Item | Damage | Max ammo | Behaviour (Verified structure; ranges Likely) |
+|---|---|---|---|---|
+| 0 hood | Gel lobber | 3 | 300 | Hold to fire: a stream of gel blobs (±1° spread), 1 ammo per frame. Each frame also does a 20-step hitscan of 56 units (`0x29044`, about 70 m). |
+| 0 | Flamethrower | 10 | 35 | A short flame (handler `0x294F8`): grows over 5 frames, then travels at speed 112 for up to 5 s; it ends at a wall. |
+| 0 | Mortar | 6 | 300 | Like the gel lobber, but each shot is a shell with a random arc from `DS:6480`. |
+| 0 | Photon spinner | 0 | 5 | Centred on the cab with a 512-unit (one-cell) hit box (`0x297BC`). How it does damage is Unknown (it isn't word 1). |
+| 1 missiles | Ballistic | 10 | 50 | Launch speed 8, then its own flight (`0x299B8`). |
+| 1 | Targeted | 1 | 400 | One in flight at a time. Hit box 80; steers (`0x2A1E8`). |
+| 1 | Remote bomber | 0 | 5 | Launched like the ballistic; drops bombs (`0x29CC8`). The bomb damage isn't word 1 (Unknown). |
+| 1 | Multi-target | 8 × charge | 50 | One at a time. Hold fire to charge up to 8. Damage is word 1 × charge, and the charge also sets the hit box (`DS:64A4/64AA`). |
+| 2 mines | Hover mine | 20 | 10 | Thrown 100 units ahead along the cab's heading (`0x278B8`). |
+| 2 | Matter disruptor | 30 | 15 | Hit box 32, lies on the floor (`0x282D0`). |
+| 2 | Spike mine | 50 | 10 | Dropped behind (`0x27A80`). |
+| 2 | Roller mine | 30 | 10 | Rolls along the heading (`0x27A80`). |
+| 3 close | Power saw | 10 | 10 | Hit box 24×32 at bumper height, 90-unit reach (`0x23A08`). It runs 90 frames per ammo, then stops at a wall or after hitting. |
+| 3 | Bumper bombs | 0 | 10 | Hit box 256; arms for 60 frames, 80 units ahead (`0x23DF0`). Damage Unknown (not word 1). |
+| 3 | Slot 17 (no text) | 10 | 30 | Three shots at −16°, 0° and +16°, reach 90 (`0x23BD0`). |
+| 3 | Slot 18 (no text) | 20 | 25 | Hit box 24×32, moves along the heading (`0x2452C`). |
+| 4 front | Headlight MG 22 cal | 1 | 150 | While fire is held: 1 ammo per 8 frames, muzzle flash on. The hit itself is handled elsewhere (Unknown). |
+| 4 | Headlight MG 33 cal | 0 | 3 | Fires the selected shell type (`DS:15DC`, from row 5) alternately from the left and right gun (`0x235EB`, table `DS:7010`). |
+| 5 shells | 20 mm / 10 gauge / 60 mm | 1 / 2 / 3 | 250 / 300 / 350 | Ammo types for the MG 33 (Likely); row 5 is never fired directly. |
+
+- Hood, missile and mine shots use sound 7 or 19; the flamethrower uses 29; the photon spinner 22.
+- Damage scale: cars have 10–56 hit points (ENEMY.ENC). So a spike mine (50) kills almost anything, and the 22-cal gun (1) needs 10–50 hits.
+
+**Unknown:**
+- How the photon spinner, remote-bomber bombs and bumper bombs do their damage.
+- The 22-cal gun's hit code.
+- The flight handlers' speeds and turn rates (`0x299B8`, `0x2A1E8`, `0x29CC8`).
+- The names of slots 17/18.
+- The fire keys (in `handle_driving_action_keys`, not read).
 
 ## How to close the unknowns
 | Unknown | Method | Who | Cost |
