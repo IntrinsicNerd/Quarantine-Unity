@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Quarantine.Formats;
 using UnityEngine;
 using NVec3 = System.Numerics.Vector3;
@@ -75,6 +76,10 @@ namespace Quarantine
             public int burstLeft, burstDir;
             /// <summary>Roadmap B2: a map-marker car (34 parked, 35 stopped) that never drives, and its MAP cell (-1 = none).</summary>
             public bool parked;
+            /// <summary>A marker flyer (38/48): hovers at its altitude; spinner state 0 idle, 1 tracking, 2 lined up.</summary>
+            public bool flyer;
+            public int flyState;
+            public float flyCool;
             public int markerCell = -1;
         }
 
@@ -93,6 +98,8 @@ namespace Quarantine
         public int MarkerCarsSpawned { get; private set; }
         public int MarkerPedsSpawned { get; private set; }
         public int MarkerScans { get; private set; }
+        /// <summary>Bombs and shells dropped by marker flyers.</summary>
+        public int FlyerDrops { get; private set; }
         /// <summary>B2 marker-car spawns refused: car slots full, no lane edge in the cell, no sprite bank.</summary>
         public readonly int[] MarkerCarFails = new int[3];
         public int HostileHits { get; private set; }
@@ -161,7 +168,7 @@ namespace Quarantine
         void OnDestroy()
         {
             if (rig != null && rig.cab != null) rig.cab.Impact -= OnCabImpact;
-            if (banks != null) foreach (var b in banks) if (b != null) Destroy(b.Texture);
+            if (banks != null) foreach (var b in banks) if (b != null && b != blimpBank) Destroy(b.Texture);
             if (blimpBank != null) Destroy(blimpBank.Texture);
             if (material != null) Destroy(material);
         }
@@ -321,6 +328,8 @@ namespace Quarantine
             typeCdf = new float[banks.Length];
             float acc = 0;
             for (int i = 0; i < banks.Length; i++) { acc += banks[i].IsCab ? tuning.cabShare : (1 - tuning.cabShare) / others; typeCdf[i] = acc; }
+            // The blimp joins the bank list after the ambient weights (typeCdf) so marker flyers (B2) can use it; ambient cars never pick it.
+            if (blimpBank != null) { banks = banks.Concat(new[] { blimpBank }).ToArray(); bankFile = bankFile.Concat(new[] { "BLIMSPR1" }).ToArray(); }
             material = new Material(tuning.vehicleShader != null ? tuning.vehicleShader : Shader.Find("Quarantine/Vehicle")) { name = "Vehicles", hideFlags = HideFlags.DontSave };
             carLength = tuning.colliderSize.z;
         }
@@ -446,7 +455,7 @@ namespace Quarantine
             car.knock = car.knockVel = Vector3.zero; car.bumpCooldown = 0;
             car.side = car.sideVel = 0;
             car.stopCell = -1; car.stopping = false;
-            car.parked = false; car.markerCell = -1;
+            car.parked = false; car.markerCell = -1; car.flyer = false;
             RollHostile(car);
             SetSpeeds(car, kind, variant);
             RollWeapons(car, kind, variant);
@@ -587,12 +596,20 @@ namespace Quarantine
             for (int i = 0; i < cars.Count; i++) if (cars[i].active && cars[i].markerCell == cell) return;
             if (peds != null && peds.MarkerInUse(cell)) return;
             if (HazardSystem.Instance != null && HazardSystem.Instance.MarkerInUse(cell)) return;
-            if (what == OriginalAi.MarkerActor.PopupTurret || what == OriginalAi.MarkerActor.Bomber)
+            if (what == OriginalAi.MarkerActor.PopupTurret || what == OriginalAi.MarkerActor.Bomber ||
+                what == OriginalAi.MarkerActor.GrenadeTrap || what == OriginalAi.MarkerActor.MissilePost)
             {
                 var h = HazardSystem.Instance;
-                if (h != null && (what == OriginalAi.MarkerActor.PopupTurret ? h.SpawnPopupTurret(x, y, cell)
-                                                                              : h.SpawnBomber(x, y, cell, map.Pieces[cell], OriginalAi.BomberDropsBombs(cellMarker[cell]))))
-                    MarkerPedsSpawned++;
+                bool ok = h != null && (what == OriginalAi.MarkerActor.PopupTurret ? h.SpawnPopupTurret(x, y, cell)
+                        : what == OriginalAi.MarkerActor.Bomber ? h.SpawnBomber(x, y, cell, map.Pieces[cell], OriginalAi.BomberDropsBombs(cellMarker[cell]))
+                        : what == OriginalAi.MarkerActor.GrenadeTrap ? h.SpawnTrap(x, y, cell, map.Pieces[cell])
+                        : h.SpawnPost(x, y, cell));
+                if (ok) MarkerPedsSpawned++;
+                return;
+            }
+            if (what == OriginalAi.MarkerActor.Flyer)
+            {
+                if (SpawnMarkerFlyer(cell, cellMarker[cell])) MarkerCarsSpawned++;
                 return;
             }
             if (what == OriginalAi.MarkerActor.Dropper)
@@ -605,32 +622,32 @@ namespace Quarantine
                 if (peds != null && peds.SpawnMarkerPed(x, y, what)) MarkerPedsSpawned++;
                 return;
             }
-            if (SpawnMarkerCar(cell, what == OriginalAi.MarkerActor.ParkedCar)) MarkerCarsSpawned++;
+            if (SpawnMarkerCar(cell, what == OriginalAi.MarkerActor.ParkedCar) != null) MarkerCarsSpawned++;
         }
 
         /// <summary>Marker 34 (0x177AC): kind DS:42C6[district], variant 3, parked at the cell centre along the road. Marker 35
         /// (0x17920): kind DS:42D0[district][rand&amp;1], variant rand%4, random heading. Both stand still and use their weapons.
         /// shortcut: only cells with a lane edge get one (we place it on the centre line beside the lane; plazas and parking
         /// lots are skipped), and the parked heading follows the lane, not DS:42B2's raw value (an open question).</summary>
-        bool SpawnMarkerCar(int cell, bool parked)
+        Car SpawnMarkerCar(int cell, bool parked, int kindOverride = -1)
         {
-            if (enemy == null || districtIndex >= EnemyTables.Districts) return false;
+            if (enemy == null || districtIndex >= EnemyTables.Districts) return null;
             // shortcut: the original takes any free slot of its 20-entry list (DS:30F8); here marker cars share the 10
             // pedestrian slots (ambient cars keep their own 10), so a full road still gets its parked cars.
-            if (LiveMarkerCars + (peds != null ? peds.LivePeds : 0) >= OriginalAi.PedSlots) { MarkerCarFails[0]++; return false; }
+            if (LiveMarkerCars + (peds != null ? peds.LivePeds : 0) >= OriginalAi.PedSlots) { MarkerCarFails[0]++; return null; }
             var edges = cellEdges[cell];
-            if (edges.Length == 0) { MarkerCarFails[1]++; return false; }
-            int kind = parked ? OriginalAi.ParkedKind[districtIndex] : OriginalAi.StoppedKinds[districtIndex][rng.Next(2)];
-            int variant = parked ? OriginalAi.ParkedVariant : rng.Next(EnemyTables.Variants);
+            if (edges.Length == 0) { MarkerCarFails[1]++; return null; }
+            int kind = kindOverride >= 0 ? kindOverride : parked ? OriginalAi.ParkedKind[districtIndex] : OriginalAi.StoppedKinds[districtIndex][rng.Next(2)];
+            int variant = kindOverride >= 0 ? 0 : parked ? OriginalAi.ParkedVariant : rng.Next(EnemyTables.Variants);
             int vt = enemy.VehicleType(districtIndex, kind);
-            if (vt < 0 || vt >= bankOfType.Length || bankOfType[vt] < 0) { MarkerCarFails[2]++; return false; }
+            if (vt < 0 || vt >= bankOfType.Length || bankOfType[vt] < 0) { MarkerCarFails[2]++; return null; }
             int e = edges[rng.Next(edges.Length)];
             var p = Eval(e, edgeLen[e] / 2, out var fwd);
             var right = new Vector3(fwd.z, 0, -fwd.x) * (tuning.leftHand ? -1 : 1);
             p -= right * QuarantineWorld.Metres(OriginalAi.LaneOffset); // back to the centre line (cell corner + 256)
             if (!parked) { float a = rng.Next(360) * Mathf.Deg2Rad; fwd = new Vector3(Mathf.Sin(a), 0, Mathf.Cos(a)); }
             var car = FreeCar();
-            if (car == null) return false;
+            if (car == null) return null;
             car.type = bankOfType[vt];
             car.edge = e; car.s = edgeLen[e] / 2; car.next = car.next2 = -1;
             car.holdNext = car.rerouted = false; car.holdCur = car.holdPrev = -1; car.stuck = 0;
@@ -638,20 +655,82 @@ namespace Quarantine
             car.stopCell = -1; car.stopping = false; car.hostile = false; car.backoff = 0;
             SetSpeeds(car, kind, variant);
             RollWeapons(car, kind, variant);
-            car.speed = 0; car.parked = true; car.markerCell = cell;
+            car.speed = 0; car.parked = true; car.markerCell = cell; car.flyer = false;
             car.pos = car.prevPos = p; car.fwd = car.prevFwd = fwd;
             car.active = true;
             car.billboard.Init(banks[car.type], rng.Next(banks[car.type].Colours), material);
             car.go.SetActive(true);
             Place(car, 1);
             LiveCars++;
-            return true;
+            return car;
         }
 
         public int LiveMarkerCars { get { int n = 0; for (int i = 0; i < cars.Count; i++) if (cars[i].active && cars[i].parked) n++; return n; } }
 
+        /// <summary>Markers 38/48: an ENEMY.ENC flyer hovering over the cell centre (38: DS:B4EC kind, 220 units up; 48: kind 5,
+        /// 120 up). shortcut: only cells with a lane edge (for the floor height); marker 48's road patrol (selector 1) and the
+        /// spinner's spin, crash and climb-away modes (1–5) are not ported, nor the blimps' bob (DS:B516).</summary>
+        public bool SpawnMarkerFlyer(int cell, int marker)
+        {
+            int kind = marker == 38 ? OriginalAi.FlyerKind[districtIndex] : OriginalAi.Marker48Kind;
+            if (districtIndex >= EnemyTables.Districts || enemy == null || enemy.VehicleType(districtIndex, kind) == EnemyTables.NoType) return false;
+            var car = SpawnMarkerCar(cell, true, kind);
+            if (car == null) return false;
+            car.front = 0; car.rear = 0; // flyers use their own drops, not the ground weapons
+            car.flyer = true; car.flyState = 0; car.flyCool = 0;
+            car.pos += Vector3.up * QuarantineWorld.Metres(marker == 38 ? OriginalAi.Marker38Height : OriginalAi.Marker48Height);
+            car.prevPos = car.pos;
+            Place(car, 1);
+            return true;
+        }
+
+        /// <summary>0x48E8C: PCITY/JCITY flyers run the spinner routine (0x48EF4), the rest the blimp routine (0x49968), which
+        /// only attacks in WCITY. OUR DESIGN: the turn rate toward the cab (90°/s).</summary>
+        void FlyerTick(Car c, float dt)
+        {
+            var cab = rig != null ? rig.cab : null;
+            if (cab == null || cab.tuning == null) return;
+            c.flyCool -= dt;
+            var rel = c.pos - cab.position; var f = cab.Forward;
+            float step = QuarantineWorld.Metres(OriginalAi.RelationStep);
+            float depth = Mathf.Abs((rel.x * f.x + rel.z * f.z) / step), lat = Mathf.Abs((rel.x * f.z - rel.z * f.x) / step);
+            var to = cab.position - c.pos; to.y = 0;
+            bool spinner = districtIndex == 2 || districtIndex == 3;
+            bool armed = Settings != null && Settings.enemyWeapons && HazardSystem.Instance != null;
+            float floorY = c.pos.y - QuarantineWorld.Metres(c.markerCell >= 0 && cellMarker[c.markerCell] == 38 ? OriginalAi.Marker38Height : OriginalAi.Marker48Height);
+            if (spinner)
+            {
+                if (c.flyState == 0) { if (depth < OriginalAi.SpinnerRange && lat < OriginalAi.SpinnerRange) c.flyState = 1; return; }
+                if (depth > OriginalAi.SpinnerLeave && lat > OriginalAi.SpinnerLeave) { c.flyState = 0; return; }
+                TurnToward(c, to, dt);
+                if (Vector3.Angle(c.fwd, to) >= OriginalAi.SpinnerAimDegrees || c.flyCool > 0 || !armed) return;
+                // 0x4969C: speed scaled by the distance so the bomb lands at the cab (the scale DS:3300 is a float we did not read).
+                float fall = (c.pos.y - floorY) / QuarantineWorld.Metres(OriginalAi.SpinnerBombFallSpeed * OriginalAi.UnitsPerSecondPerSpeed);
+                float speed = to.magnitude / Mathf.Max(0.1f, fall) / QuarantineWorld.Metres(OriginalAi.UnitsPerSecondPerSpeed);
+                HazardSystem.DropFromFlyer(HazardSystem.ShotKind.SpinnerBomb, c.pos, c.fwd, speed, floorY, OriginalAi.SpinnerBombDamagePoints);
+                c.flyCool = OriginalAi.TimerFrames(OriginalAi.SpinnerFireUnits, tuning.originalFrameRate) / tuning.originalFrameRate;
+                FlyerDrops++;
+                return;
+            }
+            if (districtIndex != 4 || depth >= OriginalAi.BlimpRange || lat >= OriginalAi.BlimpRange) return;
+            TurnToward(c, to, dt);
+            if (c.flyCool > 0 || !armed) return;
+            var aim = Quaternion.Euler(0, rng.Next(32) - 15, 0) * to.normalized;
+            HazardSystem.DropFromFlyer(HazardSystem.ShotKind.Shell, c.pos - Vector3.up * QuarantineWorld.Metres(OriginalAi.BlimpShellDrop), aim,
+                OriginalAi.BlimpShellMinSpeed + rng.Next(OriginalAi.BlimpShellSpeedSpread), floorY, OriginalAi.BlimpShellDamagePoints);
+            c.flyCool = OriginalAi.TimerFrames(OriginalAi.BlimpFireUnits, tuning.originalFrameRate) / tuning.originalFrameRate;
+            FlyerDrops++;
+        }
+
+        void TurnToward(Car c, Vector3 to, float dt)
+        {
+            if (to.sqrMagnitude < 0.01f) return;
+            c.fwd = Vector3.RotateTowards(c.fwd, to.normalized, 90f * Mathf.Deg2Rad * dt, 0);
+        }
+
         void ParkedTick(Car c, float dt)
         {
+            if (c.flyer) { c.prevPos = c.pos; c.prevFwd = c.fwd; FlyerTick(c, dt); return; }
             float cruise = 0;
             if (Profile.originalAttack) OriginalAttack(c, dt, ref cruise);
             c.prevPos = c.pos; c.prevFwd = c.fwd;

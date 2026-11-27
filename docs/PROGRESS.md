@@ -1,5 +1,23 @@
 # Progress
 
+## Traps, posts and flyers — DONE (2026-11-27, branch ClC/step11-decomp-b79025)
+- **Decoded** (DECOMP_LOG "grenade trap, missile posts and flyer weapons"):
+  - the marker 39 trap trigger (the aligned 3- or 4-cell block);
+  - the marker 51/55 missile post and its sweep table;
+  - the spinner bomb (a flat 3 points) and the WCITY blimp shell (a flat 20 points).
+- **Formats:** `OriginalAi.Trap*`, `Post*`, `Spinner*`, `Blimp*`, `Marker38/48*`, and the marker kinds GrenadeTrap, MissilePost and Flyer. Test: `Trap_post_and_flyer_tables_match_the_exe`.
+- **Unity:**
+  - the traps and posts (`MarkerHazards.cs`);
+  - the flyers as hovering marker cars (`TrafficSystem.SpawnMarkerFlyer`/`FlyerTick`). The blimp bank is now in the car bank list (after the ambient weights, so Calm traffic is unchanged);
+  - spinner bombs and shells (`EnemyShots.cs`).
+- **Verified:** `AiProfileTest.MarkerHazardsBatch` PASS in all 5 districts:
+  - every post fired 3 missiles and every trap threw 2 grenades;
+  - the spinners dropped 11 bombs in PCITY and JCITY, and the blimp fired 19 shells in WCITY;
+  - the CITY and KCITY blimps stayed passive.
+
+  The MarkerSoak, PedCombat, Weapons, OriginalSoak, Hazard, Hostile, PedSoak, PedHit and Calm TrafficSoak tests still PASS.
+- **Not ported:** wrecks 31–33 (sprites) and the PCITY lump 54.
+
 ## Marker hazards: pop-up turret and low bomber — DONE (2026-11-27, branch ClC/step11-decomp-b79025)
 - **Decoded** (DECOMP_LOG "marker hazards, flyers and wrecks"):
   - the pop-up turret (41) cycle and sprites (PEDx3 17–23);

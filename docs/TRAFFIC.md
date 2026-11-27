@@ -564,3 +564,27 @@ In the **Original** car profile, the marker scan now also spawns these hazards (
 - **The PCITY lump (54):** a job object.
 
 Test: `AiProfileTest.MarkerHazardsBatch`.
+
+## Traps, posts and flyers in Unity (2026-11-27)
+The Original marker scan now also spawns:
+- **Grenade trap (39):** invisible. It throws a grenade at the cab (damage word 7) whenever the cab is in the trap's aligned 3-cell block (4 when the cab is fast), then waits 1.67 s. Only on the road classes the original allows.
+- **Missile post (51/55):** invisible, 5 m up. Every 2.5 s it fires a homing missile east or west toward the cab, sweeping 0/±5/±10°, at speed 10 (damage word 4).
+- **Flyers (38/48):** marker 38 is the district's flyer kind 13.75 m up, marker 48 is kind 5 at 7.5 m. Both hover over the cell.
+  - PCITY/JCITY spinners: within 40 relation steps they turn to the cab and, once within 15°, drop a spinner bomb every 2/3 s (a flat 3 points).
+  - WCITY blimps: within 32 steps they fire a shell every 5/12 s (a flat 20 points).
+  - The blimps of other districts never attack.
+
+**Shortcuts / our design:**
+- **Placement:** the trap sits at the cell centre and throws like a thug; its own throw values (`0x4D184`) are not decoded.
+- **Spinner bomb speed:** set so the bomb lands on the cab (the original's distance scale is a float at `DS:3300` we did not read).
+- **Flyer motion:**
+  - the turn rate is 90°/s;
+  - no patrol (marker 48's selector 1);
+  - no spin, crash or climb-away modes;
+  - no blimp bob.
+- **Flyer cells:** a flyer needs a lane in its cell for the floor height.
+- **Sprites:** shells and spinner bombs use the tracer sprite.
+
+**Still not ported:** the wrecks (31–33: sprites not mapped) and the PCITY lump (54, a job object).
+
+Test: `AiProfileTest.MarkerHazardsBatch` (now also checks the post, trap and flyers).

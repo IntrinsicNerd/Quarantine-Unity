@@ -706,12 +706,35 @@ Confidence: Verified (decompile) unless marked. The turret tables and the 50/53 
   - 3 (`0x493D4`): descends 12 per frame and crashes (`0x48694`).
   - 4 (`0x49228`): climbs 8 per frame and is removed above 400.
   - 5 (`0x49290`): an attack run, firing within 32 steps when low, then mode 4.
-- **Unknown:** the damage of both flyer projectiles (`0x49778`, `0x21A38`).
+- **Projectile damage:** decoded the next day (below): flat 3 for the spinner bomb, 20 for the blimp shell.
 
 **Wrecks:**
 - **Markers 31/32** (`0x1DF04`): a type-1 small actor at a random spot in the cell, sub-state 2 or 3 by the selector, with the 8.3 s timer (`F858`). It sinks when the timer ends.
 - **Marker 33** (`0x1788C`): an ENEMY.ENC kind-0 vehicle at a random spot, sub-state 3, which is the vehicle handler's wreck state.
 - **Unknown:** the sprites of both.
+
+## 2026-11-27: grenade trap, missile posts and flyer weapons
+Confidence: Verified (decompile) unless marked. The sweep table is checked against SKIPIT.EXE by `Trap_post_and_flyer_tables_match_the_exe`.
+
+**Marker 39, grenade trap** (`marker_init_m39` `0x4D0E8`, handler `0x4CF98`):
+- **Where it spawns:** it is invisible, and it retires at once unless the cell's COLLDAT class is 1 or a class without bit 2 (so not on class 2, 3, 6, 7, …). Its throw values come from `0x4D184` (Unknown).
+- **The trigger:** after 30 frames, whenever the cab lies in the same *aligned* block as the trap (x / 0x600 and y / 0x600 equal: 3 cells, or 4 cells (0x800) when the cab's speed value is 100 or more), it spawns a grenade (`0x4D2A0`, the pedestrian grenade) with its own throw values.
+- **The wait:** then `F7B8` (20 units).
+
+**Markers 51/55, missile post** (`0x4DF6C`, handler `0x4DD90`):
+- **Placement:** invisible, at the cell centre, 80 units up.
+- **Fire:** every `F7CC` (2.5 s) it fires an enemy missile (handler `0x21FF0`). The missile flies at speed 10 with `+0x54` = 1 (the homing flag, Likely) and `+0x5A` = 100.
+- **Aim:** heading 90° when the post is west of the cab, else 270°, plus the sweep `DS:C608[step]` = 0, 5, 0, −5, 0, 10, 0, −10 degrees, stepping 0–7.
+
+**Spinner bomb** (`0x4969C`, handler `0x49778`):
+- **Launch:** it starts at the spinner along its heading, at a speed of (distance to the cab) × the float at `DS:3300`.
+- **Flight:** it falls at speed value 18 (`F9C4`) per frame step.
+- **Hits:** on the cab (`0x2694C`) it costs a flat **3 points** (`0x31F88(3)`) and nudges the cab. On the floor it vanishes. It is drawn from EPLASMA frame 8.
+
+**WCITY blimp shell** (`0x49AF4`, handler `0x21A38`):
+- **Launch:** it starts 32 units below the blimp, aimed at the cab with a random −15…+16° offset (rand & 31), at speed value 4–35.
+- **Flight:** the speed drops by 1 per frame. It starts rising 1 unit per frame and falls 1 more each frame, up to 8.
+- **Hits:** on the cab it costs a flat **20 points**. On a wall or the floor it explodes (BLAMMOG). It is drawn from EPLASMA frame 7.
 
 ## How to close the unknowns
 | Unknown | Method | Who | Cost |

@@ -134,13 +134,14 @@ namespace Quarantine.Formats
         public static readonly int[] FlyerKind = { 6, 6, 5, 4, 0 };
 
         /// <summary>What a marker spawns, for the markers ported so far (B2 first slice).</summary>
-        public enum MarkerActor { None, Mine, ParkedCar, StoppedCar, ArmedThug, StandingFigure, Gunner, Grenadier, Dropper, PopupTurret, Bomber, Other }
+        public enum MarkerActor { None, Mine, ParkedCar, StoppedCar, ArmedThug, StandingFigure, Gunner, Grenadier, Dropper, PopupTurret, Bomber, GrenadeTrap, MissilePost, Flyer, Other }
         public static MarkerActor MarkerKind(int marker) =>
             marker >= 1 && marker <= 3 ? MarkerActor.Mine :
             marker == 34 ? MarkerActor.ParkedCar : marker == 35 ? MarkerActor.StoppedCar :
             marker == 42 || marker == 45 ? MarkerActor.ArmedThug : marker == 43 ? MarkerActor.StandingFigure :
             marker == 36 ? MarkerActor.Gunner : marker == 44 ? MarkerActor.Grenadier : marker == 37 || marker == 40 ? MarkerActor.Dropper :
             marker == 41 ? MarkerActor.PopupTurret : marker == 50 || marker == 53 ? MarkerActor.Bomber :
+            marker == 39 ? MarkerActor.GrenadeTrap : marker == 51 || marker == 55 ? MarkerActor.MissilePost : marker == 38 || marker == 48 ? MarkerActor.Flyer :
             marker == 0 || marker == 46 || marker == 47 || marker == 49 || marker == 52 || marker >= 56 && marker <= 59 || marker > 63 ? MarkerActor.None :
             MarkerActor.Other;
 
@@ -216,6 +217,37 @@ namespace Quarantine.Formats
         public const int BombFallCapSpeed = 16, BombDamage = 8;
         /// <summary>Marker table selector (DS:5D68 + 12·marker) of 50 and 53.</summary>
         public static bool BomberDropsBombs(int marker) => marker == 53;
+
+        // ---------- Grenade trap (39), missile posts (51/55), flyers (38/48) ----------
+
+        /// <summary>Marker 39 (0x4D0E8, handler 0x4CF98): an invisible road trap, only on COLLDAT class 1 or a class without
+        /// bit 2. After 30 frames, whenever the cab is in the same aligned block of 3 cells (4 when its speed is 100 or more)
+        /// it throws a grenade (0x4D2A0), then waits DS:F7B8 (20 units).</summary>
+        public static bool TrapAllowed(int roadClass) => roadClass == 1 || (roadClass & 2) == 0;
+        public const int TrapFirstFrames = 30, TrapWaitUnits = 20, TrapBlockCells = 3, TrapFastBlockCells = 4, TrapFastSpeed = 100;
+        public static bool TrapTriggered(int trapX, int trapY, int cabX, int cabY, bool fast)
+        {
+            int b = (fast ? TrapFastBlockCells : TrapBlockCells) * DistrictLayout.CellSize;
+            return trapX / b == cabX / b && trapY / b == cabY / b;
+        }
+
+        /// <summary>Markers 51/55 (0x4DF6C, handler 0x4DD90): an invisible post 80 units up at the cell centre. Every DS:F7CC
+        /// (30 units, 2.5 s) it fires a homing enemy missile (handler 0x21FF0, damage word 4) at speed 10, heading 90° when
+        /// the cab is east of it, else 270°, plus the sweep DS:C608[step] (8 steps).</summary>
+        public static readonly int[] PostSweep = { 0, 5, 0, -5, 0, 10, 0, -10 };
+        public const int PostHeight = 80, PostIntervalUnits = 30, PostFirstUnits = 5, PostMissileSpeed = 10;
+
+        /// <summary>Flyers (vehicle sub-state 22): marker 38 = the district's FlyerKind 220 units up, marker 48 = kind 5 at 120,
+        /// both hovering (speed 0).</summary>
+        public const int Marker38Height = 220, Marker48Height = 120, Marker48Kind = 5;
+        /// <summary>Spinner (PCITY/JCITY, 0x48EF4): within 40 steps on both axes it turns to the cab; within 15° it drops a
+        /// spinner bomb (0x4969C, handler 0x49778) every DS:F7A0 (8 units); past 56 steps it gives up. The bomb falls at speed
+        /// value 18 per frame-step along the heading and costs a flat 3 points on the cab (0x31F88(3)).</summary>
+        public const int SpinnerRange = 40, SpinnerLeave = 56, SpinnerAimDegrees = 15, SpinnerFireUnits = 8, SpinnerBombFallSpeed = 18, SpinnerBombDamagePoints = 3;
+        /// <summary>WCITY blimp (0x49968): within 32 steps on both axes it turns to the cab and fires a shell (0x49AF4, handler
+        /// 0x21A38) every DS:F79A (5 units): 32 units below it, aimed ±16° (rand &amp; 31 − 15), speed value 4–35 dropping 1 per
+        /// frame, falling 1 more unit per frame each frame up to 8. On the cab it costs a flat 20 points (0x31F88(20)).</summary>
+        public const int BlimpRange = 32, BlimpFireUnits = 5, BlimpShellDrop = 32, BlimpShellMinSpeed = 4, BlimpShellSpeedSpread = 32, BlimpShellFallCap = 8, BlimpShellDamagePoints = 20;
 
         // ---------- Vehicle weapons and attack modes (docs/DECOMP_LOG.md "Vehicle weapons and attack modes") ----------
 

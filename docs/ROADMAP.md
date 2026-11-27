@@ -61,7 +61,7 @@ Started 2026-11-26 on branch `ClC/step11-decomp-b79025` (Ghidra MCP working). St
   - car-car bounces.
   
   Reuse step 15's mine, tracer and explosion objects, and step 18's projectiles if it exists. Calm stays unarmed. Settings stay as they are, plus an "Enemy weapons" toggle. Spec: `docs/TRAFFIC.md` ▸ "Original weapons".
-- **B2: Marker actors** (size M) — **first slice DONE 2026-11-26**: the marker scan, parked/stopped cars (34/35), thugs and standing figures (42/43/45); see `docs/TRAFFIC.md` ▸ "Marker actors in Unity". Still to do: wrecks, gunners/grenadiers, droppers, turrets, flyers (they need pedestrian combat or undecoded sprites). Original plan:
+- **B2: Marker actors** (size M) — **DONE except wrecks (2026-11-27)**: the marker scan, parked/stopped cars (34/35), all marker pedestrians with combat (36, 42–45), droppers (37/40), the pop-up turret (41), the low bomber (50/53), the grenade trap (39), missile posts (51/55) and flyers (38/48). See `docs/TRAFFIC.md` ▸ "Marker actors in Unity", "Pedestrian combat in Unity", "Marker hazards in Unity", "Traps, posts and flyers in Unity". Still to do: wrecks 31–33 (sprites not mapped) and the PCITY job object 54. Original plan:
   - parked/stopped cars (markers 34/35), wrecks (31–33);
   - marker pedestrians (36, 42–45) and droppers (37/40);
   - pop-up turrets (41), flyers (38/48).

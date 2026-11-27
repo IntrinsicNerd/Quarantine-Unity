@@ -11,7 +11,7 @@ namespace Quarantine
     /// </summary>
     public sealed partial class HazardSystem
     {
-        public enum ShotKind { Bullet, Rocket, Missile, Homing, Grenade, Bomb }
+        public enum ShotKind { Bullet, Rocket, Missile, Homing, Grenade, Bomb, SpinnerBomb, Shell }
 
         public sealed class Shot
         {
@@ -68,6 +68,17 @@ namespace Quarantine
             p.counter = counter; p.vy = QuarantineWorld.Metres(up * Fps); p.floorY = floorPos.y; p.life = float.MaxValue;
         }
 
+        /// <summary>A flyer's drop: SpinnerBomb (0x49778: falls at speed value 18, along <paramref name="dir"/> at
+        /// <paramref name="speed"/> speed values) or Shell (0x21A38: <paramref name="speed"/> drops 1 per frame, starts 1 unit
+        /// per frame upward and falls 1 more each frame up to 8). Flat damage points, not a district word.</summary>
+        public static void DropFromFlyer(ShotKind kind, Vector3 from, Vector3 dir, float speed, float floorY, int damagePoints)
+        {
+            var p = FireEnemy(kind, from, dir, speed, damagePoints);
+            if (p == null) return;
+            p.counter = speed; p.floorY = floorY; p.life = float.MaxValue;
+            p.vy = kind == ShotKind.Shell ? QuarantineWorld.Metres(Fps) : -QuarantineWorld.Metres(OriginalAi.SpinnerBombFallSpeed * OriginalAi.UnitsPerSecondPerSpeed);
+        }
+
         /// <summary>Drops an enemy mine (rear weapon 5): lies 8.3 s, bounces the cab up for the district's damage word 9.</summary>
         public static void DropEnemyMine(Vector3 floorPos, int damagePoints)
         {
@@ -96,7 +107,7 @@ namespace Quarantine
                     if (f >= blastBank.Frames) { p.active = false; p.go.SetActive(false); } else p.bb.fixedFrame = f;
                     continue;
                 }
-                if (p.kind == ShotKind.Grenade || p.kind == ShotKind.Bomb) { TickGrenade(p, cab, dt, wrecked); continue; }
+                if (p.kind >= ShotKind.Grenade) { TickGrenade(p, cab, dt, wrecked); continue; }
                 if (p.kind == ShotKind.Rocket) p.speedValue -= Fps * dt; // loses 1 speed value per frame
                 if (p.kind == ShotKind.Homing)
                 {
@@ -132,13 +143,20 @@ namespace Quarantine
         /// and no more than 25 units above the floor.</summary>
         void TickGrenade(Shot p, Vector3 cab, float dt, bool wrecked)
         {
-            if (p.counter > 0) p.counter = Mathf.Max(0, p.counter - Fps * dt);
-            float h = QuarantineWorld.Metres(p.counter / 2f * OriginalAi.UnitsPerSecondPerSpeed) * dt;
+            // Horizontal: grenade counter / 2 (counter −1 per frame); shell counter (−1 per frame); spinner bomb its fixed speed.
+            if (p.kind != ShotKind.SpinnerBomb && p.counter > 0) p.counter = Mathf.Max(0, p.counter - Fps * dt);
+            float hs = p.kind == ShotKind.Grenade ? p.counter / 2f : p.kind == ShotKind.Bomb ? 0 : p.counter;
+            float h = QuarantineWorld.Metres(hs * OriginalAi.UnitsPerSecondPerSpeed) * dt;
             // Grenade: +1 unit per frame every DS:F792 frames (1/12 s, rounded to whole frames), up to fps units per frame.
-            // Bomb (0x4F07C): +1 unit per frame every frame, up to speed value 16.
-            float gravity = p.kind == ShotKind.Bomb ? Fps * Fps : Fps * Fps / OriginalAi.TimerFrames(1, Fps);
-            float cap = p.kind == ShotKind.Bomb ? OriginalAi.BombFallCapSpeed * OriginalAi.UnitsPerSecondPerSpeed : Fps * Fps;
-            p.vy = Mathf.Max(p.vy - QuarantineWorld.Metres(gravity) * dt, -QuarantineWorld.Metres(cap));
+            // Bomb (0x4F07C): +1 unit per frame every frame, up to speed value 16. Shell: +1 per frame up to 8 units per frame.
+            // Spinner bomb: a fixed fall.
+            if (p.kind != ShotKind.SpinnerBomb)
+            {
+                float gravity = p.kind == ShotKind.Grenade ? Fps * Fps / OriginalAi.TimerFrames(1, Fps) : Fps * Fps;
+                float cap = p.kind == ShotKind.Bomb ? OriginalAi.BombFallCapSpeed * OriginalAi.UnitsPerSecondPerSpeed
+                          : p.kind == ShotKind.Shell ? OriginalAi.BlimpShellFallCap * Fps : Fps * Fps;
+                p.vy = Mathf.Max(p.vy - QuarantineWorld.Metres(gravity) * dt, -QuarantineWorld.Metres(cap));
+            }
             var next = p.pos + p.dir * h + Vector3.up * (p.vy * dt);
             if (Physics.Raycast(p.pos, next - p.pos, out var hit, (next - p.pos).magnitude, rig.cab.mask, QueryTriggerInteraction.Ignore) && !hit.collider.transform.IsChildOf(rig.transform))
                 next = hit.point; // shortcut: a wall stops it where it hits; the original's grenade passes walls (no wall test found)

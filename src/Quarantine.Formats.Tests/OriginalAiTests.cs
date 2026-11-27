@@ -138,7 +138,7 @@ public class OriginalAiTests
         }
         Assert.Equal(OriginalAi.MarkerActor.ParkedCar, OriginalAi.MarkerKind(34));
         Assert.Equal(OriginalAi.MarkerActor.None, OriginalAi.MarkerKind(47));
-        Assert.Equal(OriginalAi.MarkerActor.Other, OriginalAi.MarkerKind(39));
+        Assert.Equal(OriginalAi.MarkerActor.Other, OriginalAi.MarkerKind(54));
     }
     [GameDataFact]
     public void Ped_combat_tables_match_the_exe()
@@ -184,5 +184,18 @@ public class OriginalAiTests
         Assert.Equal(OriginalAi.MarkerActor.PopupTurret, OriginalAi.MarkerKind(41));
         Assert.Equal(OriginalAi.MarkerActor.Bomber, OriginalAi.MarkerKind(53));
         Assert.True(SprFile.Load(TestData.PathOf("EMISSILE.SPR")).Frames.Count >= OriginalAi.BomberFirstViewFrame + OriginalAi.BomberViews);
+    }
+    [GameDataFact]
+    public void Trap_post_and_flyer_tables_match_the_exe()
+    {
+        var exe = System.IO.File.ReadAllBytes(TestData.PathOf("SKIPIT.EXE"));
+        int Word(int ds) => (short)(exe[0x7D600 + ds] | exe[0x7D600 + ds + 1] << 8);
+        for (int i = 0; i < 8; i++) Assert.Equal(OriginalAi.PostSweep[i], Word(0xC608 + 4 * i));
+        Assert.True(OriginalAi.TrapAllowed(1) && OriginalAi.TrapAllowed(4) && !OriginalAi.TrapAllowed(2) && !OriginalAi.TrapAllowed(3));
+        Assert.True(OriginalAi.TrapTriggered(512, 512, 1500, 100, false));   // same 3-cell block
+        Assert.False(OriginalAi.TrapTriggered(512, 512, 1600, 100, false));  // next block
+        Assert.True(OriginalAi.TrapTriggered(512, 512, 1600, 100, true));    // 4-cell block when fast
+        Assert.Equal(OriginalAi.MarkerActor.MissilePost, OriginalAi.MarkerKind(55));
+        Assert.Equal(OriginalAi.MarkerActor.Flyer, OriginalAi.MarkerKind(48));
     }
 }

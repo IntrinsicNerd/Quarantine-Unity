@@ -15,6 +15,10 @@ namespace Quarantine
         public sealed class Popup { public GameObject go; public DirectionalBillboard bb; public bool active; public int cell, x, y, state, step; public Vector3 pos; public float timer, stepTime; }
         public sealed class Bomber { public GameObject go; public DirectionalBillboard bb; public bool active, bombs; public int cell, x, y; public Vector3 pos, dir; public float life, dropTimer; }
 
+        /// <summary>Invisible marker actors: the grenade trap (39) and the missile post (51/55).</summary>
+        public sealed class Launcher { public bool active, post; public int cell, x, y, step; public Vector3 pos; public float timer; }
+        public readonly List<Launcher> launchers = new List<Launcher>();
+        public int TrapGrenades, PostMissiles;
         public readonly List<Popup> popups = new List<Popup>();
         public readonly List<Bomber> bombers = new List<Bomber>();
         /// <summary>Marker hazards spawned and what they released (tests, debug HUD).</summary>
@@ -58,6 +62,7 @@ namespace Quarantine
         {
             foreach (var t in popups) if (t.active && t.cell == cell) return true;
             foreach (var b in bombers) if (b.active && b.cell == cell) return true;
+            foreach (var l in launchers) if (l.active && l.cell == cell) return true;
             return false;
         }
 
@@ -184,10 +189,73 @@ namespace Quarantine
             BomberBombs++;
         }
 
+        // ---------- Grenade trap (39) and missile post (51/55) ----------
+        /// <summary>Marker 39 (0x4D0E8): only on COLLDAT class 1 or a class without bit 2. shortcut: placed at the cell
+        /// centre; its own throw values (0x4D184) are not decoded, so it throws like a thug (flat or lob, at the cab).</summary>
+        public bool SpawnTrap(int x, int y, int cell, int roadClass)
+        {
+            if (map == null || !OriginalAi.TrapAllowed(roadClass)) return false;
+            var l = TakeLauncher(x, y, cell, false);
+            l.pos = Ground(x * DistrictLayout.CellSize + 256, y * DistrictLayout.CellSize + 256);
+            l.timer = OriginalAi.TrapFirstFrames / Fps;
+            return true;
+        }
+
+        /// <summary>Markers 51/55 (0x4DF6C): 80 units up at the cell centre; first missile after 5 frames.</summary>
+        public bool SpawnPost(int x, int y, int cell)
+        {
+            if (map == null) return false;
+            var l = TakeLauncher(x, y, cell, true);
+            l.pos = Ground(x * DistrictLayout.CellSize + 256, y * DistrictLayout.CellSize + 256) + Vector3.up * QuarantineWorld.Metres(OriginalAi.PostHeight);
+            l.timer = OriginalAi.PostFirstUnits / Fps;
+            return true;
+        }
+
+        Launcher TakeLauncher(int x, int y, int cell, bool post)
+        {
+            Launcher l = null;
+            foreach (var q in launchers) if (!q.active) { l = q; break; }
+            if (l == null) { l = new Launcher(); launchers.Add(l); }
+            l.active = true; l.post = post; l.x = x; l.y = y; l.cell = cell; l.step = 0;
+            return l;
+        }
+
+        void TickLauncher(Launcher l, float dt, bool armed)
+        {
+            var cab = rig.cab;
+            l.timer -= dt;
+            if (l.timer > 0 || !armed) return;
+            if (l.post)
+            {
+                // 90° (engine +x = Unity +x) when the cab is east of the post, else 270°, plus the sweep (DS:C608).
+                var dir = Quaternion.Euler(0, OriginalAi.PostSweep[l.step], 0) * new Vector3(cab.position.x > l.pos.x ? 1 : -1, 0, 0);
+                FireEnemy(ShotKind.Homing, l.pos, dir, OriginalAi.PostMissileSpeed, traffic != null ? traffic.EnemyDamage(EnemyTables.MissileDamage) : 0);
+                l.step = (l.step + 1) & 7;
+                l.timer = OriginalAi.TimerFrames(OriginalAi.PostIntervalUnits, Fps) / Fps;
+                PostMissiles++;
+                return;
+            }
+            float fast = Mathf.Abs(cab.speed) * QuarantineWorld.EngineUnitsPerMetre / OriginalAi.UnitsPerSecondPerSpeed;
+            var a = DistrictLayout.UnityToEngine(new NVec3(l.pos.x, l.pos.y, l.pos.z) * QuarantineWorld.EngineUnitsPerMetre);
+            var c = DistrictLayout.UnityToEngine(new NVec3(cab.position.x, cab.position.y, cab.position.z) * QuarantineWorld.EngineUnitsPerMetre);
+            if (!OriginalAi.TrapTriggered((int)a.X, (int)a.Y, (int)c.X, (int)c.Y, fast >= OriginalAi.TrapFastSpeed)) return;
+            var (up, counter) = OriginalAi.GrenadeThrow(rng.Next(2) == 1, rng.Next(256), rng.Next(256));
+            var to = cab.position - l.pos; to.y = 0;
+            ThrowGrenade(l.pos, to, up, counter, traffic != null ? traffic.EnemyDamage(OriginalAi.GrenadeDamage) : 0);
+            l.timer = OriginalAi.TimerFrames(OriginalAi.TrapWaitUnits, Fps) / Fps;
+            TrapGrenades++;
+        }
+
         void TickMarkerHazards(float dt, int cx, int cy)
         {
             if (rig == null || rig.cab == null) return;
             bool armed = Settings != null && Settings.enemyWeapons;
+            foreach (var l in launchers)
+            {
+                if (!l.active) continue;
+                if (OriginalAi.Retire(l.x - cx, l.y - cy)) { l.active = false; continue; }
+                TickLauncher(l, dt, armed);
+            }
             foreach (var t in popups)
             {
                 if (!t.active) continue;
@@ -207,6 +275,7 @@ namespace Quarantine
         {
             foreach (var t in popups) { t.active = false; t.go.SetActive(false); }
             foreach (var b in bombers) { b.active = false; b.go.SetActive(false); }
+            foreach (var l in launchers) l.active = false;
         }
     }
 }

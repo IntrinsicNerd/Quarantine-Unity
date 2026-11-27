@@ -293,9 +293,30 @@ namespace Quarantine.Editor
             h.SpawnPopupTurret(cx, cy, cx + cy * map.Width);
             for (float time = 0; time < 8; time += dt) h.Tick(dt);
             bool offOk = h.PopupShots + h.BomberBombs + h.BomberMines == shotsOff;
-            bool ok = popOk && bombOk && offOk;
+            s.enemyWeapons = true;
+            h.ReleaseMarkerHazards();
+            // Missile post in the cab's cell: a missile every 2.5 s. Grenade trap: the cab is in its 3-cell block.
+            bool postOk = h.SpawnPost(cx, cy, cx + cy * map.Width);
+            for (float time = 0; time < 6; time += dt) h.Tick(dt);
+            postOk &= h.PostMissiles >= 2;
+            h.ReleaseMarkerHazards();
+            bool trapSpawned = h.SpawnTrap(cx, cy, cx + cy * map.Width, 1);
+            for (float time = 0; time < 4; time += dt) h.Tick(dt);
+            bool trapOk = trapSpawned && h.TrapGrenades >= 2;
+            h.ReleaseMarkerHazards();
+            // Flyer (marker 38) over the cab's cell: PCITY/JCITY spinners and WCITY blimps drop on the cab; CITY/KCITY blimps don't.
+            s.traffic = true; s.carAi = AiProfile.Original; s.pedAi = AiProfile.Original; s.markerActors = false;
+            t.Tick(dt, rig.cam);
+            bool flyerSpawned = t.SpawnMarkerFlyer(cx + cy * map.Width, 38);
+            for (float time = 0; time < 8; time += dt) { t.Tick(dt, rig.cam); h.Tick(dt); }
+            int district = Textures.Districts[Array.FindIndex(Textures.Districts, d => d.Stem == stem)].Index;
+            bool attacks = district == 2 || district == 3 || district == 4;
+            bool flyerOk = flyerSpawned && (attacks ? t.FlyerDrops > 0 : t.FlyerDrops == 0);
+            bool ok = popOk && bombOk && offOk && postOk && trapOk && flyerOk;
             log.AppendLine($"{stem}: marker cells 41/50/53 = {counts[41]}/{counts[50]}/{counts[53]}; turret first shot {firstShot:0.00} s, shots {h.PopupShots}; " +
-                           $"bomber mines {h.BomberMines}, bombs {h.BomberBombs}, cab hits {h.EnemyHits}; weapons off {(offOk ? "quiet" : "FIRED")} → {(ok ? "PASS" : "FAIL")}");
+                           $"bomber mines {h.BomberMines}, bombs {h.BomberBombs}, cab hits {h.EnemyHits}; weapons off {(offOk ? "quiet" : "FIRED")}; " +
+                           $"cells 38/39/48/51/55 = {counts[38]}/{counts[39]}/{counts[48]}/{counts[51]}/{counts[55]}; post missiles {h.PostMissiles}, trap grenades {h.TrapGrenades}, " +
+                           $"flyer {(flyerSpawned ? "spawned" : "NOT spawned")} drops {t.FlyerDrops} → {(ok ? "PASS" : "FAIL")}");
             return ok;
         }
 
