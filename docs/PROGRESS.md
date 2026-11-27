@@ -1,5 +1,13 @@
 # Progress
 
+## Step 16: map screen and dash radar — DONE (2026-11-26)
+- **Map screen** (Tab / M, or pause ▸ Map): KEMOMAP1–4.ZZZ assembled at runtime with the original bottom panel (money, current location + nearest block, dist/fare/time, legend). Cab icon, current district's weapon/repair bays, pan and 1×/2×/4× zoom. Details in `docs/MAP.md`.
+- **District → map transform: Verified.** Read from the EXE table (`map px = engine/256 + offset`, 2 px per cell) and confirmed by fitting COLLDAT road cells to the map's road pixels: one clear peak per district, residual ≤ 2 px. SCITY is not on the map. See `docs/FORMATS.md`.
+- **Dash radar:** cars (red) and peds (yellow, our addition) within `radarRange`, rotated to the heading. An empty radar leaves the dash byte-identical.
+- **Verified by main:** 609 xUnit pass; `MapTest.MapBatch` PASS (right district in all 6, markers on road pixels); `MapTest.RadarBatch` PASS (dot count = independent count at 50/150/500 m); cockpit 1920×1080 render byte-identical to the baseline. Map render looked at: matches `image0007.png` layout.
+- **Unverified:** the map in real play (open/close keys, pan, zoom); cab icon octant vs the original; which bay type gets which colour. Only KCITY's Spawn is on a COLLDAT road cell (the others are open street cells 2–3 cells from a road, which is what the data says), so the batch checks the nearest road cell.
+- The 1600×1200 and mid-drive cockpit baselines predate step 13's readouts (PSNR ~29): stale baselines, not a regression.
+
 ## Step 21: music jukebox — DONE (2026-11-26)
 **Done**
 - `MusicLibrary` (plain C# in `MusicPlayer.cs`): one library of CD tracks (`cd:02`…) then own-folder files (`file:name.ogg`), built from the two toggles. Order: queue first, then Repeat one / In order / Shuffle. Shuffle is a Fisher-Yates cycle over the playable tracks; a new cycle never starts with the track that just played. Exclusions (`musicExcluded`) are skipped everywhere. Previous (X) walks a play history.
