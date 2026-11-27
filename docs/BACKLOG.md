@@ -38,3 +38,27 @@ Scope: CLAUDE.md puts full gameplay (fares, missions, combat, shops) out of scop
 | G7 | Accurate radar (B2) | Wrong destination markers. |
 | G8 | Level select; final password accepts all three spellings (B3): "KEMO CITY A NICE PLACE TO VISIT" (real), "KEMO CITY IS A NICE PLACE TO VISIT" (the widely copied version), "KEMO SITY A NICE PLACE TO VISIT" (easter egg) | Keep the easter egg even if nothing else from G8 is built. |
 | G9 | No copy-protection prompt | Our port has none anyway. |
+
+## Status after step 19 (2026-11-27)
+Every toggle lives in Settings (pause ▸ Settings, or the title screen) and applies live.
+
+| ID | Status |
+|---|---|
+| Q1 | **Working toggle (step 19):** Gameplay ▸ Wall bounce: Original (25%, default) / Medium 15% / Low 8% / Soft 0%. |
+| Q2 | **Working toggle (step 19):** Gameplay ▸ Handling: Arcade (default: the step 07 grip the user likes) / Original (hover drift: the nose turns, the travel direction lags up to 20°, slower while braking). The 20° cap, thrust × cos(slip) and the low-speed fold are from Seabrook's `driving.js`; what starts a skid and the grip rates are our design. |
+| Q3 | **Working toggle (step 19):** Camera ▸ Rear-view inset (off by default): a framed rear camera at the top of the windscreen (Original HUD) or top centre (Clean HUD); **B** (pad right-stick click) held = look back. |
+| Q4 | Delivered in step 15 (Traffic aggression Calm / Original, Hostile drivers %). |
+| Q5 | Delivered in steps 07/08 (World ▸ Traffic, density, radius, max cars). |
+| Q6 | Partly delivered: hailing, fleeing, crossing (step 09), hits and gore (step 14). Standing in the road, jaywalking, "psychos" and jumpers are not built (no toggle yet). |
+| Q7 | Delivered in step 08 (blimps; shootable since step 18). |
+| Q8 | Delivered in steps 10 and 21 (CD tracks + any number of own folders, jukebox). |
+| G1 | Delivered in steps 13/14 (Gameplay ▸ Cab durability: Fragile ½× … Tank 10×, Invulnerable). |
+| G2 | n/a until Phase C (no armor shop or repairs yet). |
+| G3 | n/a until Phase C (no mission timers; Free Roam's fare timer is optional and never fails, step 17). |
+| G4 | n/a until Phase C (Free Roam fares never fail). |
+| G5 | Delivered in step 15 (Gameplay ▸ Hazards: Auto / Off / Mines only / Mines + guns). |
+| G6 | Unlimited ammo delivered in step 18 (Gameplay ▸ Ammo). Battery (power grid) and nitro: n/a until Phase C (neither exists yet). |
+| G7 | Free Roam fares: delivered in step 17 (B2 fix). Mission markers: n/a until Phase C. |
+| G8 | n/a until Phase C (no passwords or level select). |
+| G9 | n/a: the port has no copy protection. |
+| Extra | **Chase camera (step 19):** Camera ▸ Camera view Cockpit (default) / Chase, **V** (pad d-pad up) switches; the cab is CAB1SPR as a directional billboard, or the `CAB1SPR` prefab slot in TrafficTuning if one is set. **Fare subtitles (step 19):** Gameplay ▸ Fare subtitles Off (default) / Small / Medium / Large repeats the passenger's line in large text. Screen shake and dash flashes toggles: step 13. |

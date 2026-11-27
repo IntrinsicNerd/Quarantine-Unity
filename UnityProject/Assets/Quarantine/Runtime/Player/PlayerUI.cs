@@ -19,7 +19,7 @@ namespace Quarantine
         TrafficSystem traffic;
         float fpsTimer; int fpsFrames; float fps;
         WeaponSystem weapons;
-        const string Hint = "Esc pause · Tab/M map · F1 fly · F2 cab↔fly · F3 debug · F4 lanes · H HUD · C/X next/prev track · Ctrl/LMB fire · Alt next weapon";
+        const string Hint = "Esc pause · Tab/M map · F1 fly · F2 cab↔fly · F3 debug · F4 lanes · H HUD · C/X next/prev track · Ctrl/LMB fire · Alt next weapon · B look back · V cockpit/chase";
 
         void Start() // not OnEnable: PlayerRig.Awake must have loaded the settings first
         {
@@ -121,6 +121,8 @@ namespace Quarantine
             panel.Add(Enum("HUD", s.hud, v => { s.hud = v; Changed(); }));
             panel.Add(Toggle("Stretch dashboard to screen width", s.hudStretch, v => { s.hudStretch = v; Changed(); }));
             panel.Add(Slider("Dash radar range (m)", s.radarRange, 50, 500, v => { s.radarRange = v; Changed(); }));
+            panel.Add(Enum("Camera view (V)", s.view, v => { s.view = v; Changed(); }));
+            panel.Add(Toggle("Rear-view inset (cockpit view; B = look back)", s.rearView, v => { s.rearView = v; Changed(); }));
 
             Section("Graphics");
             panel.Add(Toggle("Fog", s.fog, v => { s.fog = v; Changed(); }));
@@ -170,6 +172,14 @@ namespace Quarantine
             var dmg = new DropdownField("Cab durability", dmgNames, dmgIndex >= 0 ? dmgIndex : 1);
             dmg.RegisterValueChangedCallback(ev => { s.damageMultiplier = dmgValues[dmgNames.IndexOf(ev.newValue)]; Changed(); });
             panel.Add(dmg);
+            // Step 19 (BACKLOG Q1, Q2).
+            var bounceNames = new System.Collections.Generic.List<string> { "Original (25%)", "Medium (15%)", "Low (8%)", "Soft (0%)" };
+            float[] bounceValues = { 0.25f, 0.15f, 0.08f, 0f };
+            int bounceIndex = System.Array.IndexOf(bounceValues, s.bounce);
+            var bounce = new DropdownField("Wall bounce", bounceNames, bounceIndex >= 0 ? bounceIndex : 0);
+            bounce.RegisterValueChangedCallback(ev => { s.bounce = bounceValues[bounceNames.IndexOf(ev.newValue)]; Changed(); });
+            panel.Add(bounce);
+            panel.Add(Enum("Handling (Original = hover drift)", s.handling, v => { s.handling = v; Changed(); }));
             panel.Add(Toggle("Screen shake on impacts", s.screenShake, v => { s.screenShake = v; Changed(); }));
             panel.Add(Toggle("Dash flashes (low integrity)", s.flashes, v => { s.flashes = v; Changed(); }));
             panel.Add(Toggle("Pedestrian hits", s.pedHits, v => { s.pedHits = v; Changed(); }));
@@ -194,6 +204,7 @@ namespace Quarantine
             panel.Add(haz);
             panel.Add(Toggle("Fares (stop by a waving pedestrian)", s.fares, v => { s.fares = v; Changed(); }));
             panel.Add(Toggle("Fare timer (tip for being fast; never fails)", s.fareTimer, v => { s.fareTimer = v; Changed(); }));
+            panel.Add(Enum("Fare subtitles (large text)", s.subtitles, v => { s.subtitles = v; Changed(); }));
             panel.Add(Toggle("Weapons", s.weapons, v => { s.weapons = v; Changed(); }));
             panel.Add(Enum("Ammo", s.ammo, v => { s.ammo = v; Changed(); }));
 
@@ -308,7 +319,7 @@ namespace Quarantine
             sb.AppendLine($"unity ({p.x:0.00}, {p.y:0.00}, {p.z:0.00}) m");
             sb.AppendLine($"engine ({e.X:0}, {e.Y:0}, {e.Z:0})");
             if (rig.mode == PlayerRig.Mode.Cab)
-                sb.Append($"speed {rig.cab.speed:0.0} m/s ({rig.cab.speed * 3.6f:0} km/h)   steer {rig.cab.steering:0.00}   hover {rig.cab.position.y - rig.cab.SupportY + rig.cab.tuning.rideHeight:0.00} m{(rig.cab.Airborne ? "   airborne" : "")}");
+                sb.Append($"speed {rig.cab.speed:0.0} m/s ({rig.cab.speed * 3.6f:0} km/h)   steer {rig.cab.steering:0.00}   hover {rig.cab.position.y - rig.cab.SupportY + rig.cab.tuning.rideHeight:0.00} m{(rig.cab.Airborne ? "   airborne" : "")}{(rig.cab.drift ? $"   drift {rig.cab.slip:0}°" : "")}");
             else
                 sb.Append($"fly speed {rig.FlySpeed:0.#} m/s (scroll to change, Shift ×{rig.cab.tuning.flyFastMultiplier:0})");
             if (traffic != null)

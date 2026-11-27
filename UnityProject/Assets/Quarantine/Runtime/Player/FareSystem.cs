@@ -224,6 +224,20 @@ namespace Quarantine
             GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), Texture2D.whiteTexture);
             GUI.color = c;
             GUI.DrawTexture(new Rect((Screen.width - w) / 2, (Screen.height - h) / 2, w, h), map.Frame, ScaleMode.StretchToFill, false);
+            // Step 19 accessibility: the same line again in large text along the bottom (Off = only the original's pixel font).
+            var size = rig != null && rig.Settings != null ? rig.Settings.subtitles : Subtitles.Off;
+            if (size == Subtitles.Off || string.IsNullOrEmpty(ScreenText)) return;
+            subtitleStyle ??= new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, wordWrap = true };
+            subtitleStyle.fontSize = Mathf.RoundToInt(Screen.height * (size == Subtitles.Small ? 0.03f : size == Subtitles.Medium ? 0.045f : 0.06f));
+            subtitleStyle.normal.textColor = Color.white;
+            var text = new GUIContent(ScreenText.Replace('\n', ' '));
+            float bw = Screen.width * 0.9f, bh = subtitleStyle.CalcHeight(text, bw) + subtitleStyle.fontSize * 0.5f;
+            var box = new Rect((Screen.width - bw) / 2, Screen.height - bh - Screen.height * 0.03f, bw, bh);
+            GUI.color = new Color(0, 0, 0, 0.75f);
+            GUI.DrawTexture(box, Texture2D.whiteTexture);
+            GUI.color = c;
+            GUI.Label(box, text, subtitleStyle);
         }
+        GUIStyle subtitleStyle;
     }
 }

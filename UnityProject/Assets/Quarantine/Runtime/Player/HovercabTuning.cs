@@ -66,6 +66,22 @@ namespace Quarantine
         [Tooltip("Gap kept between the body and walls (m). Not in the original (its walls are zero-thickness lines).")]
         public float skin = 0.03f;
 
+        [Header("Drift (step 19, Handling = Original)")]
+        [Tooltip("Largest angle between the nose and the travel direction: slipLimit 20<<6 yaw-slip units, >>2 = 320 heading units " +
+                 "= 20° (driving.js:426-432; there the excess also folds into the travel heading).")]
+        public float driftMaxSlip = 20f;
+        [Tooltip("How fast the travel direction catches up with the nose, °/s. Our design (driving.js damps its yawSlip at 320/35 " +
+                 "per tick but never says what starts a skid).")]
+        public float driftGrip = 45f;
+        [Tooltip("The same while braking, °/s (our design: the review's 'heavy drift when braking').")]
+        public float driftBrakeGrip = 15f;
+        [Tooltip("Below this speed the slip folds into the heading at once: velocity <= 10 (driving.js:419-422) = 1.25 m/s.")]
+        public float driftMinSpeed = 1.25f;
+
+        [Header("Chase camera (step 19, our design)")]
+        public float chaseDistance = 9f;
+        public float chaseHeight = 2.5f;
+
         [Header("Body")]
         [Tooltip("Collision box (width, height, length): 30 × 27 × 78 engine units (cab-dimensions.js:4) = 1.875 × 1.69 × 4.875 m.")]
         public Vector3 bodySize = new Vector3(1.875f, 1.6875f, 4.875f);

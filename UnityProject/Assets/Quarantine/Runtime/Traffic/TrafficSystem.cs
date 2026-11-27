@@ -284,6 +284,22 @@ namespace Quarantine
             carLength = tuning.colliderSize.z;
         }
 
+        /// <summary>Step 19 chase camera: the player's cab drawn like a traffic cab (CAB1SPR, yellow), or the cab's 3D replacement
+        /// prefab if one is set in the tuning. Its pivot sits <c>hover</c> above the floor, <paramref name="rideHeight"/> below the cab origin.
+        /// Null until the banks are built (no game data).</summary>
+        public GameObject MakePlayerCab(Transform parent, float rideHeight)
+        {
+            int i = banks != null ? Array.FindIndex(banks, b => b.IsCab) : -1;
+            if (i < 0) return null;
+            var go = new GameObject("Player cab sprite", typeof(MeshFilter), typeof(MeshRenderer)) { hideFlags = HideFlags.DontSave };
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = Vector3.up * (tuning.hover - rideHeight);
+            go.AddComponent<DirectionalBillboard>().Init(banks[i], 0, material);
+            var prefab = tuning.Prefab(banks[i].Name);
+            if (prefab != null) { Instantiate(prefab, go.transform, false); go.GetComponent<MeshRenderer>().enabled = false; }
+            return go;
+        }
+
         // ---------- Edge geometry ----------
         /// <summary>Position on edge e at arc distance s (cubic Bézier; straight, quarter circle or half circle), and its tangent.</summary>
         public Vector3 Eval(int e, float s, out Vector3 tangent)

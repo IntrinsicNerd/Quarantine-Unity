@@ -1,5 +1,35 @@
 # Progress
 
+## Step 19: quality-of-life toggles — DONE (2026-11-27)
+**Done** (every default keeps the behaviour before step 19; status of every BACKLOG item: `docs/BACKLOG.md` "Status after step 19")
+- **Wall bounce** (Q1): Settings ▸ Gameplay ▸ Wall bounce, Original 25 % (default) / 15 / 8 / Soft 0 %. `HovercabController.bounceOverride`, set by `PlayerRig.ApplyCabSettings` every frame.
+- **Handling** (Q2): Arcade (default, the step 07 grip) / Original (hover drift). In Original the nose turns as before, but the travel direction lags it by `slip`, catching up at 45 °/s (15 °/s while braking), never more than 20° behind; thrust is scaled by cos(slip); below 1.25 m/s and on a head-on wall hit the slip resets. From `driving.js` (Seabrook, MIT): the 20° cap (426-432), thrust × alignment (378), the low-speed fold (419-422), the reset on a head-on hit (469). **Our design:** what starts the slide (Seabrook's port carries `skidMode` but never sets it) and both grip rates. Tunable in `HovercabTuning` ▸ Drift. The F3 HUD shows the slip.
+- **Rear view** (Q3): Settings ▸ Camera ▸ Rear-view inset (off by default). A second camera (30° FOV, not mirrored) with a dark frame camera behind it: at the top of the windscreen in the Original HUD (dash pixels 124-196 × 54-78, under the cables, clear of every readout, the radar and the uzi) and top centre in the Clean HUD. The dash quad moved to the built-in UI layer so the inset leaves it out. **B** (pad right-stick click) held looks back (the dash and inset hide meanwhile). Cockpit view only.
+- **Chase camera**: Settings ▸ Camera ▸ Camera view Cockpit (default) / Chase, **V** (pad d-pad up) switches. 9 m behind, 2.5 m up, yaw easing in (our design). The cab is `CAB1SPR` in yellow as a `DirectionalBillboard` (`TrafficSystem.MakePlayerCab`), or the `CAB1SPR` 3D prefab slot in `TrafficTuning` when one is set.
+- **Fare subtitles** (accessibility): Settings ▸ Gameplay ▸ Fare subtitles Off (default) / Small / Medium / Large: the passenger's line again in large white text on a dark band along the bottom of the passenger screen.
+- Already delivered, not redone: Cab durability incl. Invulnerable (G1, steps 13/14), Screen shake and Dash flashes (step 13), Unlimited ammo (G6, step 18). Battery and nitro: n/a until Phase C.
+- Hint line: `B look back · V cockpit/chase`. New input actions `LookBack`, `ToggleView`.
+- New batches: `DriveTest.SlalomBatch`, `DriveTest.QolRenderBatch`; `SettingsBatch`, `CrashTest` and `PlayModeBatch` extended.
+
+**Verified** (KCITY, 6000.6.10f1)
+- `DriveTest.SettingsBatch` PASS: all 5 new fields round-trip; defaults are bounce 0.25 / Arcade / inset off / Cockpit / subtitles Off.
+- `DriveTest.RunBatch` PASS and its log is **identical** to a run of the pre-step-19 code (KCITY / CITY / WCITY end positions, wall contacts, speeds), so Arcade = today's handling.
+- `DriveTest.SlalomBatch` PASS (3 s run-up to 32.40 m/s, then 6 s steering the nose ±20° on a 1.5 s period, same input rule both times, 0 wall contacts):
+  - Arcade: 316.6 m, travel turned 331°, mean radius 54.76 m, lateral -3.07..7.45 m, slip 0.
+  - Original: 315.7 m, travel turned 263°, mean radius 68.83 m, lateral 0.00..7.35 m, max slip 20.0°.
+  - Original's path is 1.26× wider (radius); the end points are 5.90 m apart.
+- `CrashTest.RunBatch` PASS with the step 13 numbers unchanged (wall 1.12 / 20.71 / 84.87 %, car 1.18 / 20.71 / 84.87 %). New bounce check at 29.50 m/s impact: rebound -7.38 / -4.43 / -2.36 / 0.00 m/s for 25 / 15 / 8 / 0 %, each exactly impact × bounce.
+- `DriveTest.CockpitRenderBatch`: `cockpit_spawn_original_1920x1080.png` **byte-identical** to `baseline_6000.6` (default settings).
+- `DriveTest.QolRenderBatch` PASS. Looked at: the inset in the Original HUD (inside the windscreen, below the cables, no readout or radar covered, a parked cab 15 m behind visible in it), in the Clean HUD (top centre), look back (the parked cab, no dash), chase at the spawn and mid-drive (cab sprite seen from behind, sitting on the road).
+- `DriveTest.PlayModeBatch` PASS (now also runs Chase, then Cockpit with the inset and Original handling: cab sprite shown, inset camera on, 0 errors).
+
+**Not verified / known limits**
+- Nothing tried by hand in play mode: drift feel, the B / V keys and pad buttons, the chase camera's easing, the inset in a real window (two URP cameras), the subtitles (IMGUI, not in batch renders).
+- The original's drift trigger and grip are unknown (not in Seabrook or the decomp log); "Original" handling is a guess at its feel.
+- The inset is a rear camera, not a mirror (flipping the image needs culling changes in District.shader). In Enhanced mode it has no post-processing of its own; with a CRT/VGA filter it is unchecked.
+- Chase view: the cab sprite only appears once traffic has built its banks (no game data → no sprite). Fly mode still shows no cab (unchanged).
+- The Arcade slalom numbers above are new (no pre-19 slalom existed); Arcade's identity with the old code rests on the identical `RunBatch` log.
+
 ## Step 18 (optional): weapons sandbox — DONE (2026-11-27)
 **Done**
 - **Weapons** (`Runtime/Player/WeaponSystem.cs`, added to the Player by `PlayerRig.Awake`): Hood gun, Uzi, Missile, Plasma, Flamethrower, Mine. Off by default (Settings ▸ Gameplay ▸ Weapons; Ammo Limited / Unlimited). Ctrl / left mouse / pad X fires, Alt / pad B cycles (new `Fire` and `NextWeapon` actions); the hint line shows the weapon and its ammo. Stats, sprites and what is decomp vs. our design: `docs/TRAFFIC.md` "Weapons (step 18)".

@@ -120,6 +120,109 @@ namespace Quarantine.Editor
             return ok;
         }
 
+        // ---------- Step 19: drift ----------
+        /// <summary>-executeMethod Quarantine.Editor.DriveTest.SlalomBatch [-out log]: the same scripted slalom from the KCITY Spawn
+        /// with Handling Arcade and Original (the nose weaves ±20°). Pass = Original's travel path turns measurably wider (mean radius >= 1.15x Arcade's)
+        /// and neither run touches a wall (so the numbers compare handling only).</summary>
+        public static void SlalomBatch()
+        {
+            var log = new StringBuilder();
+            bool pass;
+            try
+            {
+                var arcade = Slalom(false, log);
+                var original = Slalom(true, log);
+                pass = arcade.walls == 0 && original.walls == 0 && original.radius >= 1.15f * arcade.radius;
+                log.AppendLine($"radius Original/Arcade = {original.radius / arcade.radius:0.00}; end points {Vector3.Distance(arcade.end, original.end):0.00} m apart");
+            }
+            catch (Exception e) { log.AppendLine("EXCEPTION " + e); pass = false; }
+            log.AppendLine(pass ? "SLALOM TEST PASS" : "SLALOM TEST FAIL");
+            Finish(log, pass);
+        }
+
+        static (float radius, int walls, Vector3 end) Slalom(bool drift, StringBuilder log)
+        {
+            var rig = OpenDistrict("KCITY", out _);
+            var cab = rig.cab;
+            cab.drift = drift;
+            float dt = cab.TickDt;
+            for (float t = 0; t < 3; t += dt) cab.Tick(new HovercabInput { throttle = 1 }); // straight run-up, identical in both
+            int walls0 = cab.WallHits;
+            float yaw0 = cab.yaw;
+            var start = cab.position; var right0 = Quaternion.Euler(0, cab.yaw + 90, 0) * Vector3.forward;
+            float dist = 0, turned = 0, maxSlip = 0, minLat = 0, maxLat = 0, startSpeed = cab.speed;
+            float prevHeading = float.NaN;
+            for (float t = 0; t < 6; t += dt)
+            {
+                var prev = cab.position;
+                // The driver points the nose: ±20° about the start heading, 1.5 s period (same input rule in both handlings).
+                float want = 20f * Mathf.Sin(2 * Mathf.PI * t / 1.5f), nose = Mathf.DeltaAngle(yaw0, cab.yaw);
+                cab.Tick(new HovercabInput { throttle = 1, steer = Mathf.Clamp((want - nose) / 10f, -1, 1) });
+                var d = cab.position - prev; d.y = 0;
+                float heading = Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg;
+                if (!float.IsNaN(prevHeading)) turned += Mathf.Abs(Mathf.DeltaAngle(prevHeading, heading)) * Mathf.Deg2Rad;
+                prevHeading = heading;
+                dist += d.magnitude;
+                maxSlip = Mathf.Max(maxSlip, Mathf.Abs(cab.slip));
+                float lat = Vector3.Dot(cab.position - start, right0);
+                minLat = Mathf.Min(minLat, lat); maxLat = Mathf.Max(maxLat, lat);
+            }
+            float radius = dist / Mathf.Max(1e-4f, turned);
+            int walls = cab.WallHits - walls0;
+            log.AppendLine($"{(drift ? "Original" : "Arcade  ")}: run-up end speed {startSpeed:0.00} m/s; slalom 6 s: {dist:0.0} m, travel turned {turned * Mathf.Rad2Deg:0} deg, " +
+                           $"mean radius {radius:0.00} m, lateral swing {minLat:0.00}..{maxLat:0.00} m, max slip {maxSlip:0.0} deg, end speed {cab.speed:0.00} m/s, " +
+                           $"wall contacts {walls}, end {cab.position.x:0.000},{cab.position.z:0.000}");
+            return (radius, walls, cab.position);
+        }
+
+        // ---------- Step 19: rear view, look back, chase camera ----------
+        /// <summary>-executeMethod Quarantine.Editor.DriveTest.QolRenderBatch -dataPath dir -outDir dir (with graphics): KCITY Spawn with
+        /// traffic, live readouts and radar; renders the rear inset in both HUDs, look back, and the chase camera. Look at the PNGs.</summary>
+        public static void QolRenderBatch()
+        {
+            var log = new StringBuilder();
+            bool pass = true;
+            try
+            {
+                string outDir = BatchArgs.Get("-outDir") ?? throw new ArgumentException("pass -outDir <dir>");
+                Directory.CreateDirectory(outDir);
+                var g = TrafficTest.Data();
+                var t = TrafficTest.Open("KCITY", g, out var rig);
+                if (!rig.cockpit.Load(g)) throw new InvalidOperationException("cockpit did not load");
+                rig.cab.ApplyTransform(1);
+                // A parked car 15 m behind the cab, so the rear inset and look back have something to show.
+                var parked = t.cars.FirstOrDefault(c => c.active);
+                if (parked != null) { parked.pos = parked.prevPos = rig.cab.position - rig.cab.Forward * 15 - Vector3.up * rig.cab.tuning.rideHeight; parked.fwd = parked.prevFwd = rig.cab.Forward; }
+                void Shot(string name)
+                {
+                    rig.PlaceCamera();
+                    t.SyncTransforms(); // no traffic tick: the cars hold still (the parked one stays put)
+                    t.FaceAll(rig.cam.transform.position);
+                    rig.cockpit.RefreshReadouts();
+                    Render(rig, Path.Combine(outDir, name), 1920, 1080, log);
+                    var r = rig.RearCamera;
+                    log.AppendLine($"  rear inset {(r != null && r.enabled ? $"on, viewport {r.rect}" : "off")}, cab sprite {(rig.CabSprite != null && rig.CabSprite.activeSelf ? "shown" : "hidden")}, radar dots {rig.cockpit.RadarDots.Count}");
+                }
+                rig.Settings.rearView = true;
+                rig.Settings.hud = HudMode.Original; Shot("rear_original_1920x1080.png");
+                pass &= rig.RearCamera != null && rig.RearCamera.enabled;
+                rig.Settings.hud = HudMode.Clean; Shot("rear_clean_1920x1080.png");
+                rig.LookingBack = true; rig.Settings.hud = HudMode.Original; Shot("lookback_original_1920x1080.png");
+                pass &= !rig.RearCamera.enabled;
+                rig.LookingBack = false;
+                rig.Settings.view = CameraView.Chase; Shot("chase_1920x1080.png");
+                pass &= rig.CabSprite != null && rig.CabSprite.activeSelf && !rig.RearCamera.enabled;
+                for (int i = 0; i < 35 * 3; i++) rig.cab.Tick(new HovercabInput { throttle = 1, steer = i > 70 ? 0.6f : 0 });
+                rig.cab.ApplyTransform(1);
+                Shot("chase_middrive_1920x1080.png");
+                rig.Settings.view = CameraView.Cockpit; Shot("cockpit_after_chase_1920x1080.png");
+                pass &= !rig.CabSprite.activeSelf;
+            }
+            catch (Exception e) { log.AppendLine("EXCEPTION " + e); pass = false; }
+            log.AppendLine(pass ? "QOL RENDER PASS" : "QOL RENDER FAIL");
+            Finish(log, pass);
+        }
+
         // ---------- Cockpit ----------
         /// <summary>-executeMethod Quarantine.Editor.DriveTest.CockpitRenderBatch -dataPath dir -outDir dir. Run with graphics.</summary>
         public static void CockpitRenderBatch()
@@ -183,6 +286,9 @@ namespace Quarantine.Editor
             cam.targetTexture = rt;
             rig.PlaceCamera();
             cam.Render();
+            var rear = rig.RearCamera;
+            if (rear != null && rear.enabled) // step 19 inset (frame, then the view), over its corner
+                foreach (var c in new[] { rig.RearFrame, rear }) { c.targetTexture = rt; c.Render(); c.targetTexture = null; }
             var prev = RenderTexture.active;
             RenderTexture.active = rt;
             var tex = new Texture2D(w, h, TextureFormat.RGB24, false);
@@ -239,7 +345,7 @@ namespace Quarantine.Editor
                     if (waitStart == 0) waitStart = EditorApplication.timeSinceStartup;
                     if (EditorApplication.timeSinceStartup - waitStart < 60) return;
                     lock (errors) errors.AppendLine("no PlayerRig after 60 s");
-                    stage = 2; start = 1; // fall through to the fail exit
+                    stage = 3; start = 1; // fall through to the fail exit
                 }
                 else if (waitStart > 0 && start == 0) Debug.Log($"Quarantine play mode: Player spawned {EditorApplication.timeSinceStartup - waitStart:0.0} s after entering play mode");
                 if (start == 0) start = EditorApplication.timeSinceStartup;
@@ -250,6 +356,7 @@ namespace Quarantine.Editor
                     rig.DebugHud = true; rig.MenuOpen = true;
                     rig.Settings.prefix = "QuarantineTest."; // never saved, but keep it off the user's key anyway
                     rig.Settings.renderScale = 1.5f; rig.Settings.mipmaps = false; rig.Settings.fog = true; rig.Settings.lighting = LightingPreset.Enhanced;
+                    rig.Settings.view = CameraView.Chase; rig.Settings.rearView = true; rig.Settings.handling = Handling.Original; // step 19
                     rig.ApplySettings();
                     rig.SetMode(PlayerRig.Mode.Fly, false);
                 }
@@ -262,9 +369,23 @@ namespace Quarantine.Editor
                     Debug.Log($"Quarantine play mode: cockpit loaded {rig.cockpit.Loaded}, cab at {rig.cab.position}, renderScale " +
                               $"{(UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline as UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset)?.renderScale}");
                 }
-                else if (stage == 2 && t > 3)
+                else if (stage == 2 && t > 2.5)
                 {
                     stage = 3;
+                    bool sprite = rig.CabSprite != null && rig.CabSprite.activeSelf;
+                    Debug.Log($"Quarantine play mode: chase view, cab sprite {(sprite ? "shown" : "missing")}");
+                    if (!sprite) lock (errors) errors.AppendLine("chase view: no cab sprite");
+                    rig.Settings.view = CameraView.Cockpit; // the rear inset camera renders from here on
+                }
+                else if (stage == 3 && t > 3.5)
+                {
+                    stage = 4;
+                    if (rig != null)
+                    {
+                        bool rear = rig.RearCamera != null && rig.RearCamera.enabled;
+                        Debug.Log($"Quarantine play mode: rear inset {(rear ? "on " + rig.RearCamera.rect : "missing")}");
+                        if (!rear) lock (errors) errors.AppendLine("rear inset camera not enabled");
+                    }
                     SessionState.EraseBool(Key);
                     EditorApplication.isPlaying = false;
                     string e; lock (errors) e = errors.ToString();
@@ -287,10 +408,16 @@ namespace Quarantine.Editor
                 s.width = 1280; s.height = 720; s.fullScreenMode = FullScreenMode.Windowed; s.vSync = false; s.frameCap = 90;
                 s.fov = 90; s.drawDistance = 1234; s.hud = HudMode.Clean; s.hudStretch = true; s.fog = true; s.fogDistance = 321;
                 s.mipmaps = false; s.renderScale = 1.5f; s.lighting = LightingPreset.Enhanced; s.traffic = false; s.pedestrians = false;
+                s.bounce = 0.08f; s.handling = Handling.Original; s.rearView = true; s.view = CameraView.Chase; s.subtitles = Subtitles.Large; // step 19
                 s.Save();
                 var r = GameSettings.Load(prefix);
                 string a = JsonUtility.ToJson(s), b = JsonUtility.ToJson(r);
                 pass = a == b && r.renderScale == 1.5f && r.hud == HudMode.Clean && !r.pedestrians;
+                bool step19 = r.bounce == 0.08f && r.handling == Handling.Original && r.rearView && r.view == CameraView.Chase && r.subtitles == Subtitles.Large;
+                var d = new GameSettings();
+                bool defaults = d.bounce == 0.25f && d.handling == Handling.Arcade && !d.rearView && d.view == CameraView.Cockpit && d.subtitles == Subtitles.Off;
+                log.AppendLine($"step 19 fields round trip {step19}, defaults keep the old behaviour {defaults}");
+                pass &= step19 && defaults;
                 bool userUntouched = PlayerPrefs.GetString(GameSettings.DefaultPrefix + "Settings", "") != a;
                 pass &= userUntouched;
                 log.AppendLine($"saved   {a}\nreloaded {b}\nuser prefs untouched: {userUntouched}");

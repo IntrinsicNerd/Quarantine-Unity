@@ -7,7 +7,7 @@ namespace Quarantine
     /// <summary>
     /// The Player prefab's brain: reads the QuarantineControls actions, drives the hovercab or the free-fly camera, places the
     /// camera, and owns the settings. F1 free-fly on/off (cab stays put), F2 cab ↔ free-fly (leaving fly drops the cab where
-    /// the camera is), F3 debug HUD, H original HUD ↔ clean, Esc settings menu.
+    /// the camera is), F3 debug HUD, H original HUD ↔ clean, Esc settings menu, V cockpit ↔ chase camera, B (hold) look back.
     /// </summary>
     public sealed class PlayerRig : MonoBehaviour
     {
@@ -32,7 +32,7 @@ namespace Quarantine
         public float FlySpeed { get; private set; }
         public event Action Changed; // mode / HUD toggles, so the UI can refresh
 
-        InputAction throttle, steer, move, look, upDown, fast, hop, scroll, toggleFly, toggleCab, toggleDebug, toggleHud, menu;
+        InputAction throttle, steer, move, look, upDown, fast, hop, scroll, toggleFly, toggleCab, toggleDebug, toggleHud, menu, lookBack, toggleView;
         float flyYaw, flyPitch;
         bool hopQueued;
 
@@ -58,6 +58,7 @@ namespace Quarantine
             throttle = A("Throttle"); steer = A("Steer"); move = A("Move"); look = A("Look"); upDown = A("UpDown");
             fast = A("Fast"); hop = A("Hop"); scroll = A("Scroll"); toggleFly = A("ToggleFly"); toggleCab = A("ToggleCab");
             toggleDebug = A("ToggleDebug"); toggleHud = A("ToggleHud"); menu = A("Menu");
+            lookBack = A("LookBack"); toggleView = A("ToggleView");
             map.Enable();
         }
 
@@ -100,7 +101,13 @@ namespace Quarantine
                 if (toggleFly.WasPressedThisFrame()) SetMode(mode == Mode.Fly ? Mode.Cab : Mode.Fly, false);
                 if (toggleCab.WasPressedThisFrame()) SetMode(mode == Mode.Fly ? Mode.Cab : Mode.Fly, true);
                 if (hop.WasPressedThisFrame()) hopQueued = true;
+                if (toggleView.WasPressedThisFrame())
+                {
+                    Settings.view = Settings.view == CameraView.Cockpit ? CameraView.Chase : CameraView.Cockpit;
+                    Settings.Save(); Changed?.Invoke();
+                }
             }
+            LookingBack = !MenuOpen && lookBack.IsPressed();
             Cursor.lockState = MenuOpen || !Application.isFocused ? CursorLockMode.None : CursorLockMode.Locked;
             Cursor.visible = MenuOpen;
 
@@ -111,6 +118,7 @@ namespace Quarantine
                 input.steer = steer.ReadValue<float>();
                 input.hop = hopQueued;
             }
+            ApplyCabSettings();
             if (cab.Advance(Time.deltaTime, input) > 0) hopQueued = false;
             if (mode == Mode.Fly && !MenuOpen) Fly(Time.unscaledDeltaTime);
         }
@@ -147,10 +155,50 @@ namespace Quarantine
 
         void LateUpdate() => PlaceCamera();
 
+        /// <summary>Step 19 settings the cab reads per tick (bounce, handling). Called every frame; tests call it after changing settings.</summary>
+        public void ApplyCabSettings()
+        {
+            cab.bounceOverride = Settings.bounce;
+            cab.drift = Settings.handling == Handling.Original;
+        }
+
+        /// <summary>Step 19: B held. The camera turns round (the dash and the rear inset hide meanwhile).</summary>
+        public bool LookingBack { get; set; }
+        /// <summary>Step 19 rear-view inset camera (null until the setting is first on).</summary>
+        public Camera RearCamera { get; private set; }
+        /// <summary>Draws only the inset's dark frame (clears a slightly larger rect, renders nothing).</summary>
+        public Camera RearFrame { get; private set; }
+        /// <summary>Step 19: the player's cab sprite, shown in the chase view only.</summary>
+        public GameObject CabSprite { get; private set; }
+        float chaseYaw = float.NaN;
+
+        /// <summary>Rear inset in dash pixels (top-down): the top of the windscreen under the cables, clear of every readout and
+        /// the radar (x 181-214, y 6-29) and left of the uzi (x 206+, y 72+). Our design.</summary>
+        public static readonly RectInt RearInsetDash = new RectInt(124, 54, 72, 24);
+        /// <summary>Rear inset in the Clean HUD: top centre, as a viewport rect.</summary>
+        public static readonly Rect RearInsetClean = Rect.MinMaxRect(0.38f, 0.85f, 0.62f, 0.97f);
+
         /// <summary>Camera pose and projection for the current mode. Public so batch renders can call it outside play mode.</summary>
         public void PlaceCamera()
         {
-            if (mode == Mode.Cab) cam.transform.SetPositionAndRotation(cab.transform.position, cab.transform.rotation); // eye = cab origin (driving.js:485-488)
+            bool chase = mode == Mode.Cab && Settings.view == CameraView.Chase;
+            if (mode == Mode.Cab && chase)
+            {
+                // Chase camera (our design): behind and above the cab, yaw lagging a little in play mode.
+                float target = cab.transform.eulerAngles.y + (LookingBack ? 180f : 0f);
+                chaseYaw = float.IsNaN(chaseYaw) || !Application.isPlaying || Mathf.Abs(Mathf.DeltaAngle(chaseYaw, target)) > 120f
+                    ? target : Mathf.LerpAngle(chaseYaw, target, 1f - Mathf.Exp(-6f * Time.deltaTime));
+                var back = Quaternion.Euler(0, chaseYaw, 0) * Vector3.back;
+                var focus = cab.transform.position + Vector3.up * 0.5f;
+                var eye = focus + back * cab.tuning.chaseDistance + Vector3.up * cab.tuning.chaseHeight;
+                cam.transform.SetPositionAndRotation(eye, Quaternion.LookRotation(focus - back * 4f - eye));
+            }
+            else if (mode == Mode.Cab)
+            {
+                chaseYaw = float.NaN;
+                cam.transform.SetPositionAndRotation(cab.transform.position, LookingBack ? cab.transform.rotation * Quaternion.Euler(0, 180, 0) : cab.transform.rotation); // eye = cab origin (driving.js:485-488)
+            }
+            PlaceCabSprite(chase);
             if (mode == Mode.Cab && damage != null && damage.Shake > 0 && Settings.screenShake)
             {
                 // Impact shake, our design: smooth noise, up to 0.2 m and 3° at a full-strength hit.
@@ -159,7 +207,7 @@ namespace Quarantine
                 cam.transform.SetPositionAndRotation(cam.transform.position + cam.transform.rotation * new Vector3(nx, ny, 0) * (0.4f * k),
                     cam.transform.rotation * Quaternion.Euler(ny * 6f * k, nx * 6f * k, nr * 6f * k));
             }
-            bool dash = mode == Mode.Cab && Settings.hud == HudMode.Original && cockpit.Loaded;
+            bool dash = mode == Mode.Cab && !chase && !LookingBack && Settings.hud == HudMode.Original && cockpit.Loaded;
             cockpit.stretch = Settings.hudStretch;
             cockpit.SetVisible(dash);
             cockpit.UpdateBox(cam.aspect);
@@ -174,6 +222,50 @@ namespace Quarantine
                 cam.projectionMatrix = p;
             }
             else cam.fieldOfView = Camera.HorizontalToVerticalFieldOfView(Mathf.Clamp(Settings.fov, 20f, 150f), 4f / 3f);
+            PlaceRearCamera(mode == Mode.Cab && !chase && !LookingBack && Settings.rearView, dash);
+        }
+
+        void PlaceCabSprite(bool show)
+        {
+            if (show && CabSprite == null && TryGetComponent<TrafficSystem>(out var traffic)) // null until traffic built its banks
+                CabSprite = traffic.MakePlayerCab(cab.transform, cab.tuning.rideHeight);
+            if (CabSprite != null && CabSprite.activeSelf != show) CabSprite.SetActive(show);
+            if (show && CabSprite != null) CabSprite.GetComponent<DirectionalBillboard>().Face(cam.transform.position);
+        }
+
+        void PlaceRearCamera(bool show, bool dash)
+        {
+            if (!show) { if (RearCamera != null) RearCamera.enabled = RearFrame.enabled = false; return; }
+            if (RearCamera == null)
+            {
+                Camera Make(string name)
+                {
+                    var go = new GameObject(name) { hideFlags = HideFlags.DontSave };
+                    go.transform.SetParent(transform, false);
+                    return go.AddComponent<Camera>();
+                }
+                RearFrame = Make("Rear View Frame");
+                RearFrame.clearFlags = CameraClearFlags.SolidColor;
+                RearFrame.backgroundColor = new Color(0.16f, 0.16f, 0.16f);
+                RearFrame.cullingMask = 0;
+                RearCamera = Make("Rear View Camera");
+            }
+            var f = RearFrame;
+            f.depth = cam.depth + 0.5f;
+            f.rect = dash ? cockpit.DashToViewport(new RectInt(RearInsetDash.x - 2, RearInsetDash.y - 2, RearInsetDash.width + 4, RearInsetDash.height + 4), cam.aspect)
+                          : Rect.MinMaxRect(RearInsetClean.xMin - 0.004f, RearInsetClean.yMin - 0.007f, RearInsetClean.xMax + 0.004f, RearInsetClean.yMax + 0.007f);
+            f.targetTexture = cam.targetTexture;
+            f.enabled = true;
+            var rc = RearCamera;
+            rc.CopyFrom(cam);
+            rc.ResetProjectionMatrix();
+            rc.cullingMask = cam.cullingMask & ~(1 << CockpitOverlay.OverlayLayer); // no dash inside the inset
+            rc.depth = cam.depth + 1;                      // drawn after the main view, over its corner
+            rc.fieldOfView = 30f;                          // our design: a narrow, mirror-like view
+            rc.rect = dash ? cockpit.DashToViewport(RearInsetDash, cam.aspect) : RearInsetClean;
+            rc.ResetAspect();
+            rc.transform.SetPositionAndRotation(cab.transform.position, cab.transform.rotation * Quaternion.Euler(0, 180, 0));
+            rc.enabled = true;
         }
 
         /// <summary>Batch/test hook: replaces the settings object (e.g. one loaded under a test prefix).</summary>
