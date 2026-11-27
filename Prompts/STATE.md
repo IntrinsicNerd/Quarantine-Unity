@@ -4,7 +4,7 @@ Current step: 19
 Updated: 2026-11-26
 
 ## Next action
-Wait for the user: steps 17 and 18 done. Next in order is 19 (Prompts/19_qol_toggles.md). The step 11 decomp branch ClC/step11-decomp-b79025 has its own Unity ports (enemy weapons, marker hazards, ped combat) that overlap steps 15/18: reconcile before any merge, only if the user asks. Play-mode batches run WITHOUT -quit; pass -dataPath 'C:\Games\Quarantine\Q'.
+Step 19 running (one lane). Then 23 (clean HUD + guidance), 22, 20. Decomp branch ClC/step11-decomp-b79025 overlaps 15/18: reconcile before any merge, only if the user asks.
 
 ## Open question
 (none blocking) S10-T06 texture upscaling skipped pending the client: optional in the prompt, needs a Real-ESRGAN download.
@@ -39,7 +39,7 @@ Wait for the user: steps 17 and 18 done. Next in order is 19 (Prompts/19_qol_tog
 | 16 | 16_map_and_radar.md | DONE | map in play + Esc/Tab unchecked |
 | 17 | 17_free_roam_fares.md | DONE | play-mode checks pending (see Human checks) |
 | 18 | 18_OPTIONAL_weapons_sandbox.md | DONE | user opted in 2026-11-27: after 17; includes hostile car guns |
-| 19 | 19_qol_toggles.md | TODO | |
+| 19 | 19_qol_toggles.md | IN PROGRESS | |
 | 20 | 20_fidelity_gaps.md | TODO | |
 | 21 | 21_music_jukebox.md | DONE | after 15; parallel with 16 |
 | 22 | 22_ai_profiles.md | TODO | after 23 |
@@ -112,3 +112,4 @@ session:ghidra-decomp (step 11 decompilation, own branch ClC/step11-decomp-b7902
 - 2026-11-27 main: **Step 17 DONE** (bb4d634). FareTest PASS in 5 districts, 615 xUnit, cockpit byte-identical (re-run by main); passenger screen + dash fare panel looked at. Pay/time rules from the unmerged decomp, marked unverified
 - 2026-11-27 main: step 18 planned (one lane). Contract: weapons (default off) + ammo settings
 - 2026-11-27 main: **Step 18 DONE** (465475a). WeaponTest PASS (6 weapons x car/ped/wall, respawns, wall gun, blimp, return fire Original 20 shots / Calm 0, 5-min soak no leaks, 0.12 ms/tick), cockpit byte-identical (re-run by main); uzi + explosion stills looked at
+- 2026-11-27 main: pushed through step 18. Step 19 planned (one lane)
