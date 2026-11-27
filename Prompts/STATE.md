@@ -4,7 +4,7 @@ Current step: 23
 Updated: 2026-11-26
 
 ## Next action
-Wait for the user: step 19 done. Next in order is 23 (Prompts/23_clean_hud_and_guidance.md), then 22, 20. Decomp branch ClC/step11-decomp-b79025 overlaps 15/18: reconcile before any merge, only if the user asks.
+Step 23 running (one lane). Then 22, 20. Decomp branch ClC/step11-decomp-b79025 overlaps 15/18: reconcile before any merge, only if the user asks.
 
 ## Open question
 (none blocking) S10-T06 texture upscaling skipped pending the client: optional in the prompt, needs a Real-ESRGAN download.
@@ -44,7 +44,7 @@ Wait for the user: step 19 done. Next in order is 23 (Prompts/23_clean_hud_and_g
 | 20 | 20_fidelity_gaps.md | TODO | |
 | 21 | 21_music_jukebox.md | DONE | after 15; parallel with 16 |
 | 22 | 22_ai_profiles.md | TODO | after 23 |
-| 23 | 23_clean_hud_and_guidance.md | TODO | after 16, 17, 19 |
+| 23 | 23_clean_hud_and_guidance.md | IN PROGRESS | after 16, 17, 19 |
 
 ## Board (current step)
 | ID | Task | Owns | Deps | Owner | Status | Acceptance |
@@ -115,3 +115,4 @@ session:ghidra-decomp (step 11 decompilation, own branch ClC/step11-decomp-b7902
 - 2026-11-27 main: **Step 18 DONE** (465475a). WeaponTest PASS (6 weapons x car/ped/wall, respawns, wall gun, blimp, return fire Original 20 shots / Calm 0, 5-min soak no leaks, 0.12 ms/tick), cockpit byte-identical (re-run by main); uzi + explosion stills looked at
 - 2026-11-27 main: pushed through step 18. Step 19 planned (one lane)
 - 2026-11-27 main: **Step 19 DONE** (2bf16a9). Settings, Slalom (Original path 1.26x wider; Arcade unchanged), CrashTest incl. bounce 25/15/8/0 % PASS, cockpit byte-identical (re-run by main); rear inset + chase renders looked at
+- 2026-11-27 main: Settings menu made tabbed (511b6be, user request); pushed. Step 23 planned (one lane)
