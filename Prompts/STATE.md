@@ -1,10 +1,10 @@
 # Quarantine Port — Run State
 STATUS: RUNNING            <!-- RUNNING | NEEDS_USER | DONE -->
 Current step: 22
-Updated: 2026-11-26
+Updated: 2026-11-27
 
 ## Next action
-Wait for the user: step 23 done. Next in order is 22 (Prompts/22_ai_profiles.md), then 20. Decomp branch ClC/step11-decomp-b79025 (now also a step-24 campaign foundation) overlaps 15/18: reconcile before any merge, only if the user asks.
+Step 22 running (one lane): Smart + Gentle profiles and Reactive heat on top of the merged Calm/Original. Then 20, then Phase C 25-28.
 
 ## Open question
 (none blocking) S10-T06 texture upscaling skipped pending the client: optional in the prompt, needs a Real-ESRGAN download.
@@ -33,7 +33,7 @@ Wait for the user: step 23 done. Next in order is 22 (Prompts/22_ai_profiles.md)
 | 09 | 09_pedestrians.md | DONE | include docs/BACKLOG.md Q6 ped types |
 | 10 | 10_polish_and_build.md | DONE | Unity 6000.6.10f1; T06 upscaling skipped pending client; user to listen to audio + click folder screen; player benchmark = -benchmark flag only (in-game button -> S10b-T05) |
 | 10b | 10b_enhanced_visuals.md | DONE | Original pixel-identical; taste review pending (docs/PROGRESS.md) |
-| 11 | 11_OPTIONAL_reverse_engineer_ai.md | SKIPPED (optional — user must opt in) | |
+| 11 | 11_OPTIONAL_reverse_engineer_ai.md | MOSTLY DONE | decomp merged (ed0700f); unknowns in docs/DECOMP_LOG.md; roadmap B1/B2 ported |
 | 12 | 12_free_roam_foundation.md | DONE | |
 | 13 | 13_collisions_and_damage.md | DONE | cockpit baseline updated on purpose; play-mode feel unchecked |
 | 14 | 14_pedestrian_hits.md | DONE | play-mode look/sound unchecked |
@@ -44,18 +44,23 @@ Wait for the user: step 23 done. Next in order is 22 (Prompts/22_ai_profiles.md)
 | 19 | 19_qol_toggles.md | DONE | |
 | 20 | 20_fidelity_gaps.md | TODO | |
 | 21 | 21_music_jukebox.md | DONE | after 15; parallel with 16 |
-| 22 | 22_ai_profiles.md | TODO | after 23 |
+| 22 | 22_ai_profiles.md | IN PROGRESS | Calm + Original came in with the decomp merge; Smart, Gentle, heat to do |
 | 23 | 23_clean_hud_and_guidance.md | DONE | WCITY ribbon fix: GuidanceTest PASS in all 5 districts | after 16, 17, 19 |
 
 ## Board (current step)
 | ID | Task | Owns | Deps | Owner | Status | Acceptance |
+| 24 | 24_campaign_foundation.md | DONE | built on the decomp branch, merged ed0700f |
+| 25 | 25_campaign_fares.md | TODO | |
+| 26 | 26_shops_and_bays.md | TODO | unify the two enemy projectile systems here |
+| 27 | 27_special_jobs.md | TODO | |
+| 28 | 28_story_saves_and_cutscenes.md | TODO | |
 |----|------|------|------|-------|--------|------------|
 | S16-T00 | Contract: settings, pause hooks, stubs | GameSettings, PlayerUI, PlayerRig | - | main | DONE (a5ca2ba) | compiles |
 | S16-T01 | Map screen + radar | MapScreen.cs, CockpitOverlay.cs, new Formats map/BAY code + tests, Editor/MapTest.cs, FORMATS.md | T00 | subagent:map | DONE (44a3a50) | step 16 tests |
 | S21-T01 | Music jukebox | MusicPlayer.cs, MusicPage.cs, Editor/MusicTest.cs | T00 | subagent:music | DONE (71e9465) | step 21 tests |
 
 ## Lanes / active workers
-session:ghidra-decomp (step 11 decompilation, own branch ClC/step11-decomp-b79025; logs in docs/DECOMP_LOG.md there)
+(decomp branch merged into main by the user, ed0700f; its sessions are idle)
 
 ## Log
 - 2026-11-23 17:15 main: runner initialized (git init, STATE.md, session-start block in CLAUDE.md)
@@ -119,3 +124,4 @@ session:ghidra-decomp (step 11 decompilation, own branch ClC/step11-decomp-b7902
 - 2026-11-27 main: Settings menu made tabbed (511b6be, user request); pushed. Step 23 planned (one lane)
 - 2026-11-27 main: **Step 23 DONE** (770106b). CleanHudTest PASS (26 shots, 3 resolutions x 2 modes), cockpit byte-identical, GuidanceTest PASS in 4 districts; WCITY fails on 3 of 69,249 ribbon points (cell-edge height mismatch, open). Re-run by main; HUD + guidance renders looked at
 - 2026-11-27 main: fixed the WCITY guidance ribbon (follows the cab's level). GuidanceTest PASS in all 5 districts; CleanHudTest, FareTest PASS
+- 2026-11-27 main: user merged the decomp branch (ed0700f: step 11, B1/B2, ped combat, step 24, prompts 25-28). Main re-verified: 633 xUnit, cockpit byte-identical, Guidance, Calm TrafficSoak, Original AiProfile soak (3 min, 10 cars max) PASS. Step 22 remainder dispatched
