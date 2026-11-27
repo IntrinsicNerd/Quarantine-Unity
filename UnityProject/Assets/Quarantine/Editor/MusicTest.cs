@@ -30,6 +30,8 @@ namespace Quarantine.Editor
                 if (Directory.Exists(dir)) Directory.Delete(dir, true);
                 Directory.CreateDirectory(dir);
                 string folder = Path.Combine(dir, "own"), cue = Path.Combine(dir, "fake.cue");
+                string F = "file:" + folder + Path.DirectorySeparatorChar; // keys are full paths
+                string K(string list) => list.Replace("file:", F); // K("cd:02,file:tone1.wav") -> full-path keys
                 Directory.CreateDirectory(folder);
                 for (int i = 1; i <= 4; i++) WriteTone(Path.Combine(folder, $"tone{i}.wav"), 220 * i);
                 File.WriteAllText(Path.Combine(folder, "notes.txt"), "not music");
@@ -39,19 +41,19 @@ namespace Quarantine.Editor
                     "  TRACK 02 AUDIO\n    INDEX 01 00:00:00\n  TRACK 03 AUDIO\n    INDEX 01 00:01:00\n  TRACK 04 AUDIO\n    INDEX 01 00:02:00\n");
 
                 // Library
-                var lib = MusicLibrary.Build(true, cue, true, folder, 1);
+                var lib = MusicLibrary.Build(true, cue, true, new[] { folder }, 1);
                 string keys = string.Join(",", lib.Tracks.Select(t => t.Key));
                 log.AppendLine("library: " + keys + "   status: " + lib.Status);
-                Check(keys == "cd:02,cd:03,cd:04,file:tone1.wav,file:tone2.wav,file:tone3.wav,file:tone4.wav", "combined library: 3 CD tracks then 4 files, .txt skipped");
+                Check(keys == K("cd:02,cd:03,cd:04,file:tone1.wav,file:tone2.wav,file:tone3.wav,file:tone4.wav"), "combined library: 3 CD tracks then 4 files, .txt skipped");
                 Check(Math.Abs(lib.Tracks[0].Seconds - 1) < 1e-6, $"CD track length {lib.Tracks[0].Seconds:0.###} s");
 
                 var s = new GameSettings();
-                s.musicExcluded.AddRange(new[] { "cd:03", "file:tone2.wav" });
+                s.musicExcluded.AddRange(new[] { "cd:03", K("file:tone2.wav") });
                 var playable = lib.Tracks.Where(t => !s.musicExcluded.Contains(t.Key)).Select(t => t.Key).ToList();
 
                 // In order (wraps, skips excluded)
                 string order = string.Join(",", Enumerable.Range(0, 7).Select(_ => lib.Next(s, false).Key));
-                Check(order == "cd:02,cd:04,file:tone1.wav,file:tone3.wav,file:tone4.wav,cd:02,cd:04", "in order: " + order);
+                Check(order == K("cd:02,cd:04,file:tone1.wav,file:tone3.wav,file:tone4.wav,cd:02,cd:04"), "in order: " + order);
 
                 // Shuffle: every playable track once per cycle, excluded never, no repeat across cycles (50 seeds x 20 cycles)
                 s.musicShuffle = true;
@@ -59,7 +61,7 @@ namespace Quarantine.Editor
                 string firstCycle = null;
                 for (int seed = 1; seed <= 50; seed++)
                 {
-                    var l = MusicLibrary.Build(true, cue, true, folder, seed);
+                    var l = MusicLibrary.Build(true, cue, true, new[] { folder }, seed);
                     string prev = null;
                     for (int c = 0; c < 20; c++)
                     {
@@ -79,36 +81,51 @@ namespace Quarantine.Editor
 
                 // Queue plays first and in order, then the normal order resumes
                 s.musicShuffle = false;
-                lib = MusicLibrary.Build(true, cue, true, folder, 1);
+                lib = MusicLibrary.Build(true, cue, true, new[] { folder }, 1);
                 lib.Next(s, false); // cd:02 playing
-                foreach (var k in new[] { "file:tone4.wav", "cd:04", "file:tone1.wav" }) lib.Queue.Add(lib.Tracks.First(t => t.Key == k));
+                foreach (var k in new[] { K("file:tone4.wav"), "cd:04", K("file:tone1.wav") }) lib.Queue.Add(lib.Tracks.First(t => t.Key == k));
                 string q = string.Join(",", Enumerable.Range(0, 4).Select(_ => lib.Next(s, false).Key));
-                Check(q == "file:tone4.wav,cd:04,file:tone1.wav,file:tone3.wav" && lib.Queue.Count == 0, "queue first, in order, then normal order: " + q);
+                Check(q == K("file:tone4.wav,cd:04,file:tone1.wav,file:tone3.wav") && lib.Queue.Count == 0, "queue first, in order, then normal order: " + q);
 
                 // Repeat one, previous
                 s.musicRepeatOne = true;
-                Check(lib.Next(s, false).Key == "file:tone3.wav", "repeat one: track end replays the current track");
-                Check(lib.Next(s, true).Key == "file:tone4.wav", "repeat one: C still moves on");
-                Check(lib.Previous()?.Key == "file:tone3.wav", "previous (X) goes back one");
+                Check(lib.Next(s, false).Key == K("file:tone3.wav"), "repeat one: track end replays the current track");
+                Check(lib.Next(s, true).Key == K("file:tone4.wav"), "repeat one: C still moves on");
+                Check(lib.Previous()?.Key == K("file:tone3.wav"), "previous (X) goes back one");
                 s.musicRepeatOne = false;
 
                 // Live source toggles rebuild the player's library, the queue carries over
                 go = new GameObject("MusicTest");
                 var player = go.AddComponent<MusicPlayer>();
-                s = new GameSettings { cdPath = cue, musicFolder = folder, musicOriginal = true, musicCustom = false };
+                s = new GameSettings { cdPath = cue, musicFolders = new List<MusicFolder> { new MusicFolder { path = folder } }, musicOriginal = true, musicCustom = false };
                 player.Sync(s);
                 int cdOnly = player.Library.Tracks.Count;
                 s.musicCustom = true; player.Sync(s);
                 int both = player.Library.Tracks.Count;
-                player.Enqueue(player.Library.Tracks.First(t => t.Key == "file:tone3.wav"));
+                player.Enqueue(player.Library.Tracks.First(t => t.Key == K("file:tone3.wav")));
                 s.musicOriginal = false; player.Sync(s);
                 int filesOnly = player.Library.Tracks.Count;
-                bool queueKept = player.Library.Queue.Count == 1 && player.Library.Queue[0].Key == "file:tone3.wav";
+                bool queueKept = player.Library.Queue.Count == 1 && player.Library.Queue[0].Key == K("file:tone3.wav");
                 s.musicCustom = false; player.Sync(s);
                 int none = player.Library.Tracks.Count;
                 Check(cdOnly == 3 && both == 7 && filesOnly == 4 && none == 0, $"live toggles rebuild: CD {cdOnly}, both {both}, files {filesOnly}, off {none}");
                 Check(queueKept, "queue survives a rebuild");
                 log.AppendLine("both off status: " + player.Status);
+
+                // Several custom folders: same file name in two albums, subfolders scanned, overlaps listed once, off = not played
+                string album2 = Path.Combine(dir, "album2");
+                Directory.CreateDirectory(album2);
+                WriteTone(Path.Combine(album2, "tone1.wav"), 1100);
+                int Files(params string[] fs) => MusicLibrary.Build(false, null, true, fs, 1).Tracks.Count;
+                int two = Files(folder, album2), parent = Files(dir), overlap = Files(dir, folder, album2);
+                Check(two == 5 && parent == 5 && overlap == 5, $"folders: two albums {two}, parent with subfolders {parent}, overlapping {overlap} (want 5 each)");
+                s.musicCustom = true; s.musicFolders.Add(new MusicFolder { path = album2 }); player.Sync(s);
+                int withAlbum = player.Library.Tracks.Count;
+                s.musicFolders[1].enabled = false; player.Sync(s);
+                int albumOff = player.Library.Tracks.Count;
+                s.musicFolders.RemoveAt(0); s.musicFolders[0].enabled = true; player.Sync(s);
+                int onlyAlbum = player.Library.Tracks.Count;
+                Check(withAlbum == 5 && albumOff == 4 && onlyAlbum == 1, $"folder toggle/remove rebuild live: both {withAlbum}, album off {albumOff}, first removed {onlyAlbum}");
 
                 pass &= SettingsRoundTrip(log);
                 pass &= RealCd(log);
@@ -149,7 +166,13 @@ namespace Quarantine.Editor
                     pass &= ok;
                     log.AppendLine((ok ? "ok   " : "FAIL ") + $"migration musicSource={src} -> original {m.musicOriginal}, custom {m.musicCustom}");
                 }
-                bool untouched = !PlayerPrefs.GetString(GameSettings.DefaultPrefix + "Settings", "").Contains("my song.ogg");
+                // Saved with the single musicFolder field: it becomes the first entry of the folder list
+                PlayerPrefs.SetString(prefix + "Settings", "{\"musicOriginal\":true,\"musicCustom\":true,\"musicFolder\":\"D:\\\\Music\"}");
+                var mf = GameSettings.Load(prefix);
+                bool movedOk = mf.musicFolders.Count == 1 && mf.musicFolders[0].path == @"D:\Music" && mf.musicFolders[0].enabled && mf.musicFolder == "";
+                pass &= movedOk;
+                log.AppendLine((movedOk ? "ok   " : "FAIL ") + $"migration musicFolder -> musicFolders [{string.Join(",", mf.musicFolders.Select(f => f.path))}]");
+                bool untouched =!PlayerPrefs.GetString(GameSettings.DefaultPrefix + "Settings", "").Contains("my song.ogg");
                 pass &= untouched;
                 log.AppendLine((untouched ? "ok   " : "FAIL ") + "user prefs untouched");
             }

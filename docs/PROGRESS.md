@@ -10,7 +10,7 @@
 
 ## Step 21: music jukebox — DONE (2026-11-26)
 **Done**
-- `MusicLibrary` (plain C# in `MusicPlayer.cs`): one library of CD tracks (`cd:02`…) then own-folder files (`file:name.ogg`), built from the two toggles. Order: queue first, then Repeat one / In order / Shuffle. Shuffle is a Fisher-Yates cycle over the playable tracks; a new cycle never starts with the track that just played. Exclusions (`musicExcluded`) are skipped everywhere. Previous (X) walks a play history.
+- `MusicLibrary` (plain C# in `MusicPlayer.cs`): one library of CD tracks (`cd:02`…) then custom-folder files (`file:<full path>`), built from the two toggles. Order: queue first, then Repeat one / In order / Shuffle. Shuffle is a Fisher-Yates cycle over the playable tracks; a new cycle never starts with the track that just played. Exclusions (`musicExcluded`) are skipped everywhere. Previous (X) walks a play history.
 - `MusicPlayer`: rebuilds the library live when a toggle, the CD path or the folder changes, keeping the queue and the current track (by key). C = next, X = previous. If everything is excluded it stays silent and looks again every second.
 - `MusicPage` (pause menu ▸ Music): now playing, status, queue (Remove per entry, Clear queue), and every track with source, title, length, and Exclude/Include, Play now, Queue. It refreshes while shown.
 
@@ -21,7 +21,8 @@
 **Not verified / known limits**
 - Nothing tried in Play mode: nobody has heard it play or used the page. The library is built and the real BIN is read, but CD streaming through an AudioClip, and file loading, were not run in this step.
 - Own files show length `?:??` until they have played once (reading the length needs a decode).
-- The Music page is reachable from the pause menu only. The prompt also asks for it in Settings, which is PlayerUI (another lane).
+- Main added a "Music track list" button to the in-game Settings page (59e418d).
+- **Follow-up (user request, 2026-11-27): several custom folders.** `musicFolders` is a list of folders, each with an on/off toggle and Remove, plus "Add folder…" (the Windows picker from the Boot screen, one folder per pick) or a typed path. It is shown in Settings ▸ Audio and on the Music page. Each folder is scanned with its subfolders, so you can pick single albums or a whole collection. Overlapping folders are listed once. File keys are now full paths (two albums can both have "01 Intro.mp3"). The old single `musicFolder` moves into the list on load. MusicTest PASS with new checks: two albums 5, parent with subfolders 5, overlap 5; toggle/remove rebuild live 5/4/1; folder migration. The picker itself was not clicked in a test.
 
 ## Step 15: hostile traffic and hazards — DONE (2026-11-26)
 **Done**

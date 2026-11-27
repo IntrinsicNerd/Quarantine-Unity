@@ -103,13 +103,13 @@ namespace Quarantine
         // Music jukebox (step 21): both on = one combined library, both off = no music
         public bool musicOriginal = true, musicCustom = false;
         public bool musicShuffle = false, musicRepeatOne = false;
-        public List<string> musicExcluded = new List<string>(); // track keys ("cd:02", "file:name.ogg"), never played
+        public List<string> musicExcluded = new List<string>(); // track keys ("cd:02", "file:<full path>"), never played
+        public List<MusicFolder> musicFolders = new List<MusicFolder>(); // custom music: any number of folders (albums), each scanned with its subfolders
         // Map and radar (step 16)
         public float radarRange = 150f;        // m, dash radar radius
         [Tooltip("CD image: a .cue file or the folder holding it (BIN/CUE with audio tracks). Empty = %QUARANTINE_CD_DIR%.")]
         public string cdPath = "";
-        [Tooltip("Folder of your own .ogg/.wav/.mp3 files.")]
-        public string musicFolder = "";
+        public string musicFolder = ""; // legacy single folder (before musicFolders): moved into the list on Load
 
         [NonSerialized] public string prefix = DefaultPrefix;
 
@@ -129,6 +129,11 @@ namespace Quarantine
                     JsonUtility.FromJsonOverwrite(json, s);
                     if (!json.Contains("\"musicOriginal\"")) // saved before step 21: map the old single source onto the toggles
                     { s.musicOriginal = s.musicSource == MusicSource.CD; s.musicCustom = s.musicSource == MusicSource.Folder; }
+                    if (!string.IsNullOrWhiteSpace(s.musicFolder))
+                    {
+                        if (!s.musicFolders.Exists(f => f.path == s.musicFolder)) s.musicFolders.Add(new MusicFolder { path = s.musicFolder });
+                        s.musicFolder = "";
+                    }
                 }
                 catch (Exception e) { Debug.LogWarning("Quarantine: settings reset, could not read them: " + e.Message); }
             }
@@ -182,4 +187,7 @@ namespace Quarantine
             Applied?.Invoke(this, cam);
         }
     }
+
+    /// <summary>One custom music folder (step 21): an album or a whole collection; off = kept in the list but not played.</summary>
+    [Serializable] public sealed class MusicFolder { public string path = ""; public bool enabled = true; }
 }

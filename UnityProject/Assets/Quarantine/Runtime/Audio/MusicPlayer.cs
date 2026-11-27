@@ -14,7 +14,7 @@ namespace Quarantine
 
     /// <summary>
     /// Step 21 jukebox library and play order, plain C# so MusicTest drives it without audio. The library is the CD's audio
-    /// tracks (keys "cd:02") then the own folder's files ("file:name.ogg"). Order: queue first, then Repeat one / In order /
+    /// tracks (keys "cd:02") then the custom folders' files ("file:<full path>"). Order: queue first, then Repeat one / In order /
     /// Shuffle (each playable track once per cycle, never the same track twice in a row across cycles).
     /// </summary>
     public sealed class MusicLibrary
@@ -39,7 +39,7 @@ namespace Quarantine
 
         public MusicLibrary(int seed = 0) { rng = seed == 0 ? new System.Random() : new System.Random(seed); }
 
-        public static MusicLibrary Build(bool cd, string cue, bool custom, string folder, int seed = 0)
+        public static MusicLibrary Build(bool cd, string cue, bool custom, IEnumerable<string> folders, int seed = 0)
         {
             var lib = new MusicLibrary(seed);
             var status = new List<string>();
@@ -60,14 +60,22 @@ namespace Quarantine
             }
             if (custom)
             {
-                int n = 0;
-                if (!string.IsNullOrWhiteSpace(folder) && Directory.Exists(folder))
-                    foreach (var f in Directory.GetFiles(folder!).Where(f => MusicPlayer.AudioTypeOf(f) != AudioType.UNKNOWN).OrderBy(f => f, StringComparer.OrdinalIgnoreCase))
-                    {
-                        lib.Tracks.Add(new Track { Key = "file:" + Path.GetFileName(f), Title = Path.GetFileNameWithoutExtension(f), Source = "File", File = f });
-                        n++;
-                    }
-                status.Add(n > 0 ? $"folder: {n} files" : $"no .ogg/.wav/.mp3 files in '{folder}'");
+                // Keyed by full path: two albums can both have "01 Intro.mp3". Nested or repeated folders are listed once.
+                var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                int dirs = 0, missing = 0;
+                foreach (var folder in folders ?? Enumerable.Empty<string>())
+                {
+                    if (string.IsNullOrWhiteSpace(folder) || !Directory.Exists(folder)) { missing++; continue; }
+                    dirs++;
+                    string[] files;
+                    try { files = Directory.GetFiles(Path.GetFullPath(folder), "*", SearchOption.AllDirectories); }
+                    catch (Exception e) { status.Add($"'{folder}': {e.Message}"); continue; }
+                    foreach (var f in files.Where(f => MusicPlayer.AudioTypeOf(f) != AudioType.UNKNOWN).OrderBy(f => f, StringComparer.OrdinalIgnoreCase))
+                        if (seen.Add(f))
+                            lib.Tracks.Add(new Track { Key = "file:" + f, Title = Path.GetFileNameWithoutExtension(f), Source = "File", File = f });
+                }
+                status.Add(seen.Count > 0 ? $"custom: {seen.Count} files in {dirs} folder(s)" : dirs == 0 ? "custom: no folders (Settings > Audio > Add folder)" : "custom: no .ogg/.wav/.mp3 files in the folders");
+                if (missing > 0) status.Add($"{missing} folder(s) not found");
             }
             lib.Status = status.Count > 0 ? string.Join("; ", status) : "off (both music sources are off)";
             return lib;
@@ -192,12 +200,13 @@ namespace Quarantine
         /// <summary>Rebuilds the library live when a source toggle or path changed. Public so MusicTest can drive it.</summary>
         public void Sync(GameSettings s)
         {
-            string key = $"{s.musicOriginal}|{s.cdPath}|{s.musicCustom}|{s.musicFolder}";
+            var folders = s.musicFolders.Where(f => f.enabled).Select(f => f.path).ToList();
+            string key = $"{s.musicOriginal}|{s.cdPath}|{s.musicCustom}|{string.Join("|", folders)}";
             if (key == loadedKey) return;
             loadedKey = key;
             string cue = s.musicOriginal ? FindCue(s.cdPath) : null; // only on a change: it lists a folder
             var old = Library;
-            Library = MusicLibrary.Build(s.musicOriginal, cue, s.musicCustom, s.musicFolder);
+            Library = MusicLibrary.Build(s.musicOriginal, cue, s.musicCustom, folders);
             Library.CarryOver(old);
             Version++;
             var cur = Library.Current;

@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -14,6 +15,7 @@ namespace Quarantine
             var now = new Label(); now.style.color = Color.white; now.style.whiteSpace = WhiteSpace.Normal;
             var list = new VisualElement();
             panel.Add(now);
+            panel.Add(FolderList(s, changed));
             panel.Add(list);
             panel.Add(Menus.Button("Back", back));
             if (player == null) { now.text = "no music player on this rig"; return panel; }
@@ -58,6 +60,47 @@ namespace Quarantine
                 if (drawn != player.Version) Redraw();
             }).Every(250);
             return panel;
+        }
+
+        /// <summary>Custom music folders: each one on/off or removed, plus Add folder (Windows picker, one folder per pick, or a typed path).
+        /// On the Settings page and the Music page; redraws itself when the other page changed the list.</summary>
+        public static VisualElement FolderList(GameSettings s, Action changed)
+        {
+            var box = new VisualElement();
+            string drawn = null;
+            string Sig() => string.Join("|", s.musicFolders.Select(f => f.enabled + f.path));
+            void Add(string p)
+            {
+                p = p?.Trim().Trim('"');
+                if (string.IsNullOrEmpty(p) || s.musicFolders.Any(f => string.Equals(f.path, p, StringComparison.OrdinalIgnoreCase))) return;
+                s.musicFolders.Add(new MusicFolder { path = p });
+                s.musicCustom = true; // adding music means you want to hear it
+                changed();
+            }
+            void Redraw()
+            {
+                drawn = Sig();
+                box.Clear();
+                Header(box, "Custom music folders (subfolders included)" + (s.musicFolders.Count == 0 ? ": none yet" : ""));
+                foreach (var f in s.musicFolders.ToList())
+                {
+                    var on = new Toggle { value = f.enabled }; on.style.marginRight = 6;
+                    on.RegisterValueChangedCallback(e => { f.enabled = e.newValue; changed(); });
+                    var row = Row(f.path + (System.IO.Directory.Exists(f.path) ? "" : "   [not found]"), Small("Remove", () => { s.musicFolders.Remove(f); changed(); }));
+                    row.Insert(0, on);
+                    if (!f.enabled) row.style.opacity = 0.5f;
+                    box.Add(row);
+                }
+                var typed = new TextField(); typed.style.flexGrow = 1;
+                var addRow = new VisualElement(); addRow.style.flexDirection = FlexDirection.Row; addRow.style.alignItems = Align.Center;
+                addRow.Add(Small("Add folder…", () => Add(QuarantineBoot.PickFolder("Pick a music folder (an album, or a folder of albums)"))));
+                addRow.Add(typed);
+                addRow.Add(Small("Add typed path", () => Add(typed.value)));
+                box.Add(addRow);
+            }
+            Redraw();
+            box.schedule.Execute(() => { if (drawn != Sig()) Redraw(); }).Every(200);
+            return box;
         }
 
         static string Name(MusicLibrary.Track t) =>

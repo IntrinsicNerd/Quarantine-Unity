@@ -211,7 +211,7 @@ namespace Quarantine
             panel.Add(Toggle("Shuffle", s.musicShuffle, v => { s.musicShuffle = v; Changed(); }));
             panel.Add(Toggle("Repeat one track", s.musicRepeatOne, v => { s.musicRepeatOne = v; Changed(); }));
             panel.Add(Text("CD image (.cue or its folder; empty = QUARANTINE_CD_DIR)", s.cdPath, v => { s.cdPath = v; Changed(); }));
-            panel.Add(Text("Own music folder (.ogg/.wav/.mp3)", s.musicFolder, v => { s.musicFolder = v; Changed(); }));
+            panel.Add(MusicPage.FolderList(s, Changed));
 
             if (benchmark != null)
             {
