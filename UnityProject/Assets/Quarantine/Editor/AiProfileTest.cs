@@ -85,5 +85,76 @@ namespace Quarantine.Editor
                            $"stuck respawns {t.StuckRespawns}, ped spawn fails walk/trig/nodes/crosswalk {(peds != null ? string.Join("/", peds.OriginalSpawnFails) : "-")} → {(ok ? "PASS" : "FAIL")}");
             return ok;
         }
+
+        /// <summary>Roadmap B1 batch: Original cars fire their ENEMY.ENC weapons. -executeMethod
+        /// Quarantine.Editor.AiProfileTest.WeaponsSoakBatch -dataPath dir [-minutes 3] [-out log]. The cab drives the lanes at
+        /// 20 m/s (invulnerable). Fails if a district fires nothing, no shot hits the cab anywhere, a hit does damage other than
+        /// the district's words, Calm fires, or weapons off fires.</summary>
+        public static void WeaponsSoakBatch()
+        {
+            var log = new StringBuilder();
+            bool pass = true;
+            float minutes = float.TryParse(BatchArgs.Get("-minutes"), out var m) ? m : 3;
+            int hits = 0;
+            try
+            {
+                var g = TrafficTest.Data();
+                foreach (var stem in Districts) pass &= Weapons(stem, g, minutes, log, ref hits);
+            }
+            catch (Exception e) { log.AppendLine("EXCEPTION " + e); pass = false; }
+            if (hits == 0) { log.AppendLine("no shot hit the cab in any district"); pass = false; }
+            log.AppendLine(pass ? "WEAPONS SOAK PASS" : "WEAPONS SOAK FAIL");
+            TrafficTest.Finish(log, pass);
+        }
+
+        static bool Weapons(string stem, GameData g, float minutes, StringBuilder log, ref int totalHits)
+        {
+            var t = TrafficTest.Open(stem, g, out var rig);
+            var cab = rig.cab;
+            if (!cab.TryGetComponent(out CabDamage dmg)) dmg = cab.gameObject.AddComponent<CabDamage>();
+            dmg.rig = rig; rig.damage = dmg; dmg.Bind();
+            if (!rig.TryGetComponent(out HazardSystem h)) h = rig.gameObject.AddComponent<HazardSystem>();
+            h.rig = rig; h.Init(g);
+            var s = rig.Settings;
+            s.damageMultiplier = 0; s.hostileShare = 0; s.hazards = Hazards.Off; s.enemyWeapons = true;
+            var enemy = EnemyTables.Load(g.PathOf("ENEMY.ENC"));
+            var words = new System.Collections.Generic.HashSet<int>();
+            foreach (int w in new[] { EnemyTables.BulletDamage, EnemyTables.ExplosionDamage, EnemyTables.MissileDamage, EnemyTables.SpinShotDamage })
+                words.Add(enemy.Damage(Textures.Districts[Array.FindIndex(Textures.Districts, d => d.Stem == stem)].Index, w));
+            float dt = 1f / t.tuning.tickRate;
+            int ticks = Mathf.RoundToInt(minutes * 60 / dt), calmTicks = Mathf.RoundToInt(30 / dt), offTicks = calmTicks;
+            var rnd = new System.Random(12);
+            int edge = t.RandomLaneEdge(rnd); float pos = 0; const float cabSpeed = 20;
+            int calmShots = 0, offShots = 0, badDamage = 0;
+            int lastHits = 0, lastPoints = 0;
+            for (int k = 1; k <= ticks + calmTicks + offTicks; k++)
+            {
+                bool calm = k > ticks && k <= ticks + calmTicks, off = k > ticks + calmTicks;
+                s.carAi = calm ? AiProfile.Calm : AiProfile.Original;
+                s.enemyWeapons = !off;
+                pos += cabSpeed * dt;
+                while (pos >= t.LaneEdgeLength(edge)) { pos -= t.LaneEdgeLength(edge); int n = t.NextLaneEdge(edge); edge = n >= 0 ? n : t.RandomLaneEdge(rnd); }
+                var cp = t.Eval(edge, pos, out var cf);
+                cab.Teleport(cp + Vector3.up * 2, Mathf.Atan2(cf.x, cf.z) * Mathf.Rad2Deg); cab.speed = cabSpeed;
+                rig.PlaceCamera();
+                int before = t.FrontShots + t.RearShots;
+                t.Tick(dt, rig.cam);
+                h.Tick(dt);
+                int fired = t.FrontShots + t.RearShots - before;
+                if (calm) calmShots += fired;
+                if (off) offShots += fired;
+                if (h.EnemyHits > lastHits)
+                {
+                    int per = (h.EnemyDamagePoints - lastPoints) / (h.EnemyHits - lastHits);
+                    if (h.EnemyHits - lastHits == 1 && !words.Contains(per)) badDamage++;
+                    lastHits = h.EnemyHits; lastPoints = h.EnemyDamagePoints;
+                }
+            }
+            totalHits += h.EnemyHits;
+            bool ok = t.FrontShots + t.RearShots > 0 && calmShots == 0 && offShots == 0 && badDamage == 0;
+            log.AppendLine($"{stem}: front shots {t.FrontShots}, rear {t.RearShots}, projectiles {h.EnemyShots}, hits {h.EnemyHits} ({h.EnemyDamagePoints} points), " +
+                           $"flat-out ticks {t.FlatOutTicks}, Calm shots {calmShots}, weapons-off shots {offShots}, bad damage {badDamage}, damage words {string.Join("/", words)} → {(ok ? "PASS" : "FAIL")}");
+            return ok;
+        }
     }
 }

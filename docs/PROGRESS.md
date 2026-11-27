@@ -1,5 +1,11 @@
 # Progress
 
+## Roadmap B1: Original enemy weapons — DONE (2026-11-26, branch ClC/step11-decomp-b79025)
+- **Formats:** `EnemyTables.Weapons` (front gun and rear weapon per variant) and `Damage` (per-district damage words); `OriginalAi.AttackFor`, `Decide` (the fire zones), and the weapon constants. Tests: `Enemy_weapons_and_damage_match_the_decoded_values`, `Attack_modes_and_fire_zones`.
+- **Unity:** Original cars roll their weapons at spawn, use the decoded attack modes, and fire bullets, rockets, missiles, homing missiles, spin shots and mines (`TrafficSystem.OriginalAttack`, `HazardSystem` `EnemyShots.cs`). New setting "Enemy weapons (Original)"; the step 15 hostile share is now "Extra hostile drivers" with an Off option.
+- **Verified:** xUnit tests; `AiProfileTest.WeaponsSoakBatch` PASS in all 5 districts (2 min each: 3–14 shots, 1–10 cab hits per district, damage always the district word; Calm and weapons-off fire nothing). HazardTest, HostileTest and AiProfileTest still PASS. HostileTest now checks "cars were live at some point" instead of "live at the end" (the Original window can be empty for a moment).
+- **Unverified:** how it feels in play; the volley/bomb-trail patterns, homing turn rate, hit radius and bounce are our design (TRAFFIC.md lists them).
+
 ## Step 11: reverse engineering (decompilation) — PARTLY DONE (2026-11-26, branch ClC/step11-decomp-b79025)
 **Done** (details and addresses in `docs/DECOMP_LOG.md`, porting summaries in `docs/TRAFFIC.md`)
 - Ghidra 12.1.4 + LX loader project with Seabrook's names. About 110 more functions named over the Ghidra MCP; none of the project files are committed.

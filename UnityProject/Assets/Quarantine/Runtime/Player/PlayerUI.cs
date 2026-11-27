@@ -176,12 +176,13 @@ namespace Quarantine
             var pedAi = new DropdownField("Pedestrian AI", aiNames, Mathf.Clamp((int)s.pedAi, 0, 1));
             pedAi.RegisterValueChangedCallback(ev => { s.pedAi = (AiProfile)aiNames.IndexOf(ev.newValue); Changed(); });
             panel.Add(pedAi);
-            var shareNames = new System.Collections.Generic.List<string> { "10%", "30%", "50%", "100%" };
-            float[] shareValues = { 0.1f, 0.3f, 0.5f, 1f };
+            var shareNames = new System.Collections.Generic.List<string> { "Off", "10%", "30%", "50%", "100%" };
+            float[] shareValues = { 0, 0.1f, 0.3f, 0.5f, 1f };
             int shareIndex = System.Array.IndexOf(shareValues, s.hostileShare);
-            var share = new DropdownField("Hostile drivers (Original)", shareNames, shareIndex >= 0 ? shareIndex : 1);
+            var share = new DropdownField("Extra hostile drivers (Original, our design)", shareNames, shareIndex >= 0 ? shareIndex : 2);
             share.RegisterValueChangedCallback(ev => { s.hostileShare = shareValues[shareNames.IndexOf(ev.newValue)]; Changed(); });
             panel.Add(share);
+            panel.Add(Toggle("Enemy weapons (Original)", s.enemyWeapons, v => { s.enemyWeapons = v; Changed(); }));
             var hazNames = new System.Collections.Generic.List<string> { "Auto (by Car AI)", "Off", "Mines only", "Mines + guns" };
             var haz = new DropdownField("Hazards", hazNames, (int)s.hazards);
             haz.RegisterValueChangedCallback(ev => { s.hazards = (Hazards)hazNames.IndexOf(ev.newValue); Changed(); });

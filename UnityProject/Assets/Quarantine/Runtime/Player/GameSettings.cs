@@ -96,6 +96,7 @@ namespace Quarantine
         public Aggression aggression = Aggression.Calm;
         public float hostileShare = 0.3f;       // share of hostile drivers in Original
         public Hazards hazards = Hazards.Auto;
+        public bool enemyWeapons = true;        // roadmap B1: Original cars fire their ENEMY.ENC weapons
         public Hazards EffectiveHazards => hazards != Hazards.Auto ? hazards : carAi == AiProfile.Original ? Hazards.MinesAndGuns : Hazards.Off;
         // AI profiles (step 22): "Traffic aggression" became Car AI.
         public AiProfile carAi = AiProfile.Calm, pedAi = AiProfile.Calm;

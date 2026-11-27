@@ -79,4 +79,41 @@ public class OriginalAiTests
         Assert.Equal(0, t.NextKind(2, ref pc, onRoad: true));        // PCITY kinds 3, 4 are off-road only, 5 and 6 never
         Assert.Equal(3, t.NextKind(2, ref pc, onRoad: false));
     }
+    [GameDataFact]
+    public void Enemy_weapons_and_damage_match_the_decoded_values()
+    {
+        var t = EnemyTables.Load(TestData.PathOf("ENEMY.ENC"));
+        int Kind(int d, string bank) { for (int k = 0; k < EnemyTables.Kinds; k++) { int vt = t.VehicleType(d, k); if (vt != EnemyTables.NoType && OriginalAi.TypeBanks[vt] == bank) return k; } return -1; }
+        // CITY CAB1SPR: only variant 2 carries a rear rocket.
+        int cab = Kind(0, "CAB1SPR");
+        Assert.Equal((OriginalAi.FrontGun.None, OriginalAi.RearWeapon.None), t.Weapons(0, cab, 0));
+        Assert.Equal((OriginalAi.FrontGun.None, OriginalAi.RearWeapon.Rocket), t.Weapons(0, cab, 2));
+        // WCITY CUBVSPR: volley + mine on every variant.
+        int cub = Kind(4, "CUBVSPR1");
+        for (int v = 0; v < 4; v++) Assert.Equal((OriginalAi.FrontGun.Volley, OriginalAi.RearWeapon.Mine), t.Weapons(4, cub, v));
+        // JCITY MAKOCAM: homing missiles on variants 2-3.
+        Assert.Equal(OriginalAi.FrontGun.Homing, t.Weapons(3, Kind(3, "MAKOCAM"), 3).Front);
+        Assert.Equal((9, 40, 80), (t.Damage(0, EnemyTables.BulletDamage), t.Damage(0, EnemyTables.ExplosionDamage), t.Damage(0, EnemyTables.MissileDamage)));
+        Assert.Equal(45, t.Damage(4, EnemyTables.MissileDamage));
+        Assert.Equal(0, t.Damage(2, EnemyTables.DroppedMineDamage));
+    }
+
+    [Fact]
+    public void Attack_modes_and_fire_zones()
+    {
+        Assert.Equal(OriginalAi.Attack.RamAndMine, OriginalAi.AttackFor(18));  // YZBKSPR
+        Assert.Equal(OriginalAi.Attack.RivalCab, OriginalAi.AttackFor(8));     // CAB1SPR
+        Assert.Equal(OriginalAi.Attack.Opportunist, OriginalAi.AttackFor(5));  // MAKOCAM
+        var op = OriginalAi.Attack.Opportunist;
+        Assert.Equal(OriginalAi.Shot.Front, OriginalAi.Decide(op, 10, 1, 2, out _));   // head-on at 20 m
+        Assert.Equal(OriginalAi.Shot.Front, OriginalAi.Decide(op, -10, 1, 0, out _));  // tailing at 20 m
+        Assert.Equal(OriginalAi.Shot.None, OriginalAi.Decide(op, 10, 3, 2, out _));    // not lined up
+        Assert.Equal(OriginalAi.Shot.None, OriginalAi.Decide(op, 30, 0, 2, out _));    // too far
+        Assert.Equal(OriginalAi.Shot.Rear, OriginalAi.Decide(op, 5, 4, 0, out _));     // driving ahead of the cab
+        Assert.Equal(OriginalAi.Shot.None, OriginalAi.Decide(op, 10, 0, 1, out _));    // crossing
+        var ram = OriginalAi.Attack.RamAndMine;
+        Assert.Equal(OriginalAi.Shot.None, OriginalAi.Decide(ram, -20, 2, 0, out bool flat)); Assert.True(flat);
+        Assert.Equal(OriginalAi.Shot.Rear, OriginalAi.Decide(ram, 40, 2, 0, out flat)); Assert.True(flat);
+        Assert.Equal(OriginalAi.Shot.None, OriginalAi.Decide(OriginalAi.Attack.RivalCab, 10, 0, 2, out flat)); Assert.False(flat);
+    }
 }

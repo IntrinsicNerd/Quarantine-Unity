@@ -109,6 +109,63 @@ namespace Quarantine.Formats
         }
 
         static int Exits(int mask) => (mask & 1) + (mask >> 1 & 1) + (mask >> 2 & 1) + (mask >> 3 & 1);
+
+        // ---------- Vehicle weapons and attack modes (docs/DECOMP_LOG.md "Vehicle weapons and attack modes") ----------
+
+        /// <summary>Front gun types (+0x5C, 0x227D8): 1 volley, 2 rocket, 3 missile, 6 homing missile. Others: none.</summary>
+        public enum FrontGun { None = 0, Volley = 1, Rocket = 2, Missile = 3, Homing = 6 }
+        /// <summary>Rear weapon types (+0x5E, 0x2265C): 1 bomb trail, 2 spin and fire, 3 rocket, 4 missile, 5 dropped mine.</summary>
+        public enum RearWeapon { None = 0, BombTrail = 1, Spin = 2, Rocket = 3, Missile = 4, Mine = 5 }
+        /// <summary>Attack modes (+0x64) the type picks in mode 0 (0x467E0). Mode 1 (tail and shoot) is never assigned.</summary>
+        public enum Attack { Opportunist = 3, RamAndMine = 2, RivalCab = 7 }
+        public enum Shot { None, Front, Rear }
+
+        /// <summary>0x467E0: types 2, 4, 14, 15, 18 ram and mine, type 8 (CAB1SPR) is the rival cab, the rest opportunists.
+        /// shortcut: BOSSGUY (type 1) is an opportunist here; the original gives it a bomb trail when close (0x22C20).</summary>
+        public static Attack AttackFor(int vehicleType) =>
+            vehicleType == 2 || vehicleType == 4 || vehicleType == 14 || vehicleType == 15 || vehicleType == 18 ? Attack.RamAndMine :
+            vehicleType == 8 ? Attack.RivalCab : Attack.Opportunist;
+
+        /// <summary>DS:F830: 80 timer units (6.7 s) between shots; after a rear missile only 5 units.</summary>
+        public const float FireCooldownSeconds = 80 * TimerUnitSeconds, RearMissileCooldownSeconds = 5 * TimerUnitSeconds;
+        /// <summary>One relation step (actor_relation_to_player: cab-frame units / 32) in engine units.</summary>
+        public const float RelationStep = 32;
+        /// <summary>Projectile speeds in speed values: bullet 64 (1.5 s life), rocket 48 losing 1 per frame, missile 96
+        /// (100 frames), homing missile 32, spin shot 48–55 (±4°).</summary>
+        public const int BulletSpeed = 64, RocketSpeed = 48, MissileSpeed = 96, HomingSpeed = 32, SpinShotSpeed = 48, SpinShotSpread = 8;
+        public const float BulletLifeSeconds = 18 * TimerUnitSeconds;
+        public const int MissileLifeFrames = 100;
+        /// <summary>A dropped mine lies 100 timer units (8.3 s).</summary>
+        public const float DroppedMineSeconds = 100 * TimerUnitSeconds;
+
+        /// <summary>
+        /// What a car does about the cab this frame (0x2259C opportunist, 0x1A8EC ram and mine, 0x46F28 rival cab), from the
+        /// car's place in the cab's frame in relation steps: <paramref name="depth"/> &gt; 0 = in front of the cab,
+        /// <paramref name="lateral"/> sideways; <paramref name="heading"/> = the car's heading minus the cab's, snapped to
+        /// 90° (0 same way, 2 oncoming, 1/3 crossing). "Ahead"/"behind" = within 10 steps laterally and 0–63 deep.
+        /// <paramref name="flatOut"/>: drive at the cruise cap (rams from behind). U-turns are not returned.
+        /// </summary>
+        public static Shot Decide(Attack mode, float depth, float lateral, int heading, out bool flatOut)
+        {
+            flatOut = false;
+            float lat = Math.Abs(lateral);
+            bool near = lat <= 10 && Math.Abs(depth) <= 63, ahead = near && depth >= 0, behind = near && depth < 0;
+            bool same = (heading & 3) == 0, oncoming = (heading & 3) == 2;
+            switch (mode)
+            {
+                case Attack.Opportunist:
+                    if (lat <= 2 && (ahead && oncoming || behind && same) && Math.Abs(depth) >= 6 && Math.Abs(depth) <= 24) return Shot.Front;
+                    if (ahead && same && depth >= 3 && depth <= 18 && lat <= 4) return Shot.Rear;
+                    return Shot.None;
+                case Attack.RamAndMine:
+                    if (behind && same) { flatOut = true; return Shot.None; }
+                    if (ahead && same) { flatOut = true; return depth <= 65 && lat <= 3 ? Shot.Rear : Shot.None; }
+                    return Shot.None;
+                default: // rival cab: never fires
+                    flatOut = behind && same;
+                    return Shot.None;
+            }
+        }
     }
 
     /// <summary>ENEMY.ENC (read by 0x45748 as plain 16-bit words): the vehicle kinds per district and their stats.</summary>
@@ -156,6 +213,26 @@ namespace Quarantine.Formats
             int o = 245 + district * 224 + (kind * Variants + variant) * 8;
             return new Kind((short)w[o], (short)w[o + 1], (short)w[o + 2], (short)w[o + 3]);
         }
+
+        /// <summary>Words 4 and 5 of a kind record: the front gun and rear weapon of that variant.</summary>
+        public (OriginalAi.FrontGun Front, OriginalAi.RearWeapon Rear) Weapons(int district, int kind, int variant)
+        {
+            Check(district, kind);
+            if (variant < 0 || variant >= Variants) throw new ArgumentOutOfRangeException(nameof(variant));
+            int o = 245 + district * 224 + (kind * Variants + variant) * 8;
+            return ((OriginalAi.FrontGun)(short)w[o + 4], (OriginalAi.RearWeapon)(short)w[o + 5]);
+        }
+
+        /// <summary>Damage word <paramref name="word"/> of a district (0xA9160: words 195 + 10·district): 0 bullet,
+        /// 3 explosion (rocket, map mine), 4 missile, 5 spin-attack shot, 7 wall-gun tracer, 8 marker turret, 9 dropped mine.
+        /// In the cab's 400-point scale.</summary>
+        public int Damage(int district, int word)
+        {
+            if (district < 0 || district >= Districts) throw new ArgumentOutOfRangeException(nameof(district));
+            if (word < 0 || word >= 10) throw new ArgumentOutOfRangeException(nameof(word));
+            return (short)w[195 + 10 * district + word];
+        }
+        public const int BulletDamage = 0, ExplosionDamage = 3, MissileDamage = 4, SpinShotDamage = 5, DroppedMineDamage = 9;
 
         /// <summary>0x17A18: the next kind after <paramref name="cursor"/> (round robin over 0–6) that exists and may spawn on a
         /// road (<paramref name="onRoad"/>) or off it. Updates the cursor; -1 when the district has no such kind.</summary>

@@ -470,3 +470,24 @@ On Seabrook's 400-point cab scale, a missile in CITY takes 20 % of the cab's int
 - A side hit damages the cab by mass × speed.
 
 **Port plan:** the Original car profile should replace step 15's hostile share with these rules: per-kind weapons from ENEMY.ENC, the three attitudes, the fire zones and cooldown, and the per-district damage. Step 15's mine, tracer and explosion objects can be reused.
+
+## Original weapons in Unity (roadmap B1, 2026-11-26)
+In the **Original** car profile every car spawned from ENEMY.ENC gets its variant's front gun and rear weapon and its type's attack mode. Settings ▸ "Enemy weapons (Original)" turns the firing off (default on). The step 15 hostile drivers are now an extra on top, "Extra hostile drivers (Original, our design)", which has a new Off option.
+
+Code: `OriginalAi.Decide`/`AttackFor` and `EnemyTables.Weapons`/`Damage` (Formats); `TrafficSystem.OriginalAttack`/`Fire`; projectiles in `HazardSystem` (`EnemyShots.cs`).
+
+**As decoded:**
+- the fire zones per mode (opportunist head-on/tailing front gun at 12–48 m within 4 m, rear weapon ahead at 6–36 m), the ram-and-mine and rival-cab flat-out rule;
+- the 6.7 s cooldown (5/12 s after a rear missile), the 10–15 s rest after a volley or spin, and 1–3 s after a bomb trail;
+- speeds and lives: bullet 48 m/s for 1.5 s, rocket 36 m/s losing 1 speed value per frame, missile 72 m/s for 100 frames, homing 24 m/s, spin shot 36–41 m/s ±4°;
+- damage per district from ENEMY.ENC (bullet word 0, rocket word 3, missile word 4, spin shot word 5, dropped mine word 9 = 0), on the 400-point cab scale;
+- dropped mines lie 8.3 s and bounce the cab up; rockets bounce it up too.
+
+**Our design / shortcuts (marked `shortcut:` in the code):**
+- volley and bomb trail: 5 bullets 0.1 s apart (the pattern tables `DS:5B60`/`DS:5C34` are not decoded);
+- the homing turn rate (90°/s), the hit radius (2.5 m) and the bounce (6 m/s up);
+- "flat out" uses our `chaseSpeed`; no U-turns (lane cars only turn at junctions);
+- the spin itself is not animated, only its backward shot;
+- rockets and missiles use the tracer sprite and explode without area damage;
+- BOSSGUY is an opportunist (the original's close-range bomb trail is skipped); car-car bounces are not ported (step 13's bumps stay).
+- Test: `AiProfileTest.WeaponsSoakBatch`.

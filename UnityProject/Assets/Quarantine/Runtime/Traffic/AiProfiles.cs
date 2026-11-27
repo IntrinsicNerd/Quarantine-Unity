@@ -26,12 +26,14 @@ namespace Quarantine
         public float crossroadsStopChance;
         /// <summary>Step 15 hostile drivers (our design, from the review) may be rolled.</summary>
         public bool hostile;
+        /// <summary>Roadmap B1: the decoded attack modes and ENEMY.ENC weapons per kind (fire gated by GameSettings.enemyWeapons).</summary>
+        public bool originalAttack;
 
         public static readonly CarAiProfile Calm = new CarAiProfile { id = AiProfile.Calm, straightWeight = 2, turnWeight = 1, uTurnWeight = 0.05f };
         public static readonly CarAiProfile Original = new CarAiProfile
         {
             id = AiProfile.Original, originalWindow = true, enemyEnc = true, straightWeight = 1, turnWeight = 1, uTurnWeight = 0.001f,
-            crossroadsStopChance = OriginalAi.CrossroadsStopChance, hostile = true,
+            crossroadsStopChance = OriginalAi.CrossroadsStopChance, hostile = true, originalAttack = true,
         };
 
         public static CarAiProfile For(AiProfile p) => p == AiProfile.Original ? Original : Calm;

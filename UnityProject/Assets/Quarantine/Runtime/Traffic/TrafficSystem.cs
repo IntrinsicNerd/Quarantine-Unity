@@ -65,6 +65,14 @@ namespace Quarantine
             /// <summary>Original profile: the crossroads cell this car last decided about, and whether it is braking to a stop there.</summary>
             public int stopCell = -1;
             public bool stopping;
+            /// <summary>Roadmap B1, Original profile: ENEMY.ENC kind (-1 = none, Calm), its weapons and attack mode, the time
+            /// to the next shot, and a running burst (volley forward / bomb trail backward).</summary>
+            public int kind = -1;
+            public OriginalAi.FrontGun front;
+            public OriginalAi.RearWeapon rear;
+            public OriginalAi.Attack attack;
+            public float fireCool, burstTimer;
+            public int burstLeft, burstDir;
         }
 
         /// <summary>The car AI profile in effect (step 22), from GameSettings.carAi each tick.</summary>
@@ -74,6 +82,10 @@ namespace Quarantine
         /// GameSettings.EffectiveHazards is not Off.</summary>
         public static event Action<Vector3> MineDropped;
         public int MinesDropped { get; private set; }
+        /// <summary>B1: shots started by Original cars (front, rear), and ticks a ram-and-mine or rival car went flat out.</summary>
+        public int FrontShots { get; private set; }
+        public int RearShots { get; private set; }
+        public int FlatOutTicks { get; private set; }
         public int HostileHits { get; private set; }
 
         // Step 13 impacts, OUR DESIGN: equal masses, half the closing speed goes into each body; the along-lane part changes the
@@ -425,6 +437,7 @@ namespace Quarantine
             car.stopCell = -1; car.stopping = false;
             RollHostile(car);
             SetSpeeds(car, kind, variant);
+            RollWeapons(car, kind, variant);
             car.speed = Mathf.Min(car.cruise, MaxSpeed(e));
             car.pos = car.prevPos = p; car.fwd = car.prevFwd = fwd;
             car.active = true;
@@ -670,6 +683,7 @@ namespace Quarantine
             float remain = edgeLen[c.edge] - c.s;
             float cruise = c.cruise, sideWant = 0, sideRate = t.hostileSideSpeed.x;
             bool chasing = c.hostile && Hostile(c, dt, ref cruise, ref sideWant, ref sideRate);
+            if (c.kind >= 0 && Profile.originalAttack && OriginalAttack(c, dt, ref cruise) && !c.hostile) chasing = true;
             float target = Mathf.Min(cruise, MaxSpeed(c.edge));
             if (c.next >= 0)
             {
@@ -875,6 +889,97 @@ namespace Quarantine
             c.sideVel = (next - c.side) / dt;
             c.side = next;
             c.pos += right * next;
+        }
+
+        // ---------- Original enemy weapons (roadmap B1; docs/TRAFFIC.md "Original weapons") ----------
+        void RollWeapons(Car c, int kind, int variant)
+        {
+            c.kind = kind; c.burstLeft = 0; c.fireCool = 0;
+            if (kind < 0 || enemy == null) { c.front = 0; c.rear = 0; return; }
+            (c.front, c.rear) = enemy.Weapons(districtIndex, kind, variant);
+            c.attack = OriginalAi.AttackFor(enemy.VehicleType(districtIndex, kind));
+        }
+
+        bool WeaponsOn => Settings != null && Settings.enemyWeapons && HazardSystem.Instance != null;
+
+        /// <summary>The decoded attack modes: where the cab is in this car's relation zone decides whether it goes flat out
+        /// (ram and mine, rival cab) and which weapon it fires, at most once per 6.7 s. Returns true when flat out behind the
+        /// cab (it means to ram, so the cab-follow brake is skipped). shortcut: the U-turns of the ram and rival modes are
+        /// not done (lane cars only turn at junctions); add them if the lane graph gets mid-edge U-turns.</summary>
+        bool OriginalAttack(Car c, float dt, ref float cruise)
+        {
+            var cab = rig != null ? rig.cab : null;
+            if (cab == null || cab.tuning == null) return false;
+            c.fireCool -= dt;
+            if (c.burstLeft > 0) TickBurst(c, dt);
+            var rel = c.pos - cab.position;
+            if (Mathf.Abs(rel.y + cab.tuning.rideHeight) > 3f) return false;
+            var f = cab.Forward;
+            float step = QuarantineWorld.Metres(OriginalAi.RelationStep);
+            float depth = (rel.x * f.x + rel.z * f.z) / step, lat = (rel.x * f.z - rel.z * f.x) / step;
+            float cabYaw = Mathf.Atan2(f.x, f.z) * Mathf.Rad2Deg, carYaw = Mathf.Atan2(c.fwd.x, c.fwd.z) * Mathf.Rad2Deg;
+            int heading = Mathf.RoundToInt(Mathf.DeltaAngle(cabYaw, carYaw) / 90f) & 3;
+            var shot = OriginalAi.Decide(c.attack, depth, lat, heading, out bool flat);
+            // shortcut: "flat out" is our chaseSpeed; the original's cruise cap per car is not decoded.
+            if (flat && !c.hostile) { cruise = Mathf.Max(cruise, tuning.chaseSpeed); FlatOutTicks++; }
+            if (shot != OriginalAi.Shot.None && c.fireCool <= 0 && c.burstLeft == 0 && WeaponsOn) Fire(c, shot == OriginalAi.Shot.Front);
+            return flat && depth < 0;
+        }
+
+        Vector3 Muzzle(Car c, int dir) => c.pos + c.fwd * (dir * (carLength / 2 + 1)) + Vector3.up * (tuning.hover + tuning.colliderSize.y / 2);
+        float Roll(float a, float b) => Mathf.Lerp(a, b, (float)hostileRng.NextDouble());
+        int Damage(int word) => enemy.Damage(districtIndex, word);
+
+        void Fire(Car c, bool front)
+        {
+            float cool = OriginalAi.FireCooldownSeconds;
+            if (front)
+            {
+                var from = Muzzle(c, 1);
+                switch (c.front)
+                {
+                    case OriginalAi.FrontGun.Volley: StartBurst(c, 1); cool = Mathf.Max(cool, Roll(10, 15)); break;
+                    case OriginalAi.FrontGun.Rocket: HazardSystem.FireEnemy(HazardSystem.ShotKind.Rocket, from, c.fwd, OriginalAi.RocketSpeed, Damage(EnemyTables.ExplosionDamage)); break;
+                    case OriginalAi.FrontGun.Missile: HazardSystem.FireEnemy(HazardSystem.ShotKind.Missile, from, c.fwd, OriginalAi.MissileSpeed, Damage(EnemyTables.MissileDamage)); break;
+                    case OriginalAi.FrontGun.Homing: HazardSystem.FireEnemy(HazardSystem.ShotKind.Homing, from, c.fwd, OriginalAi.HomingSpeed, Damage(EnemyTables.MissileDamage)); break;
+                    default: return; // unarmed: no cooldown
+                }
+                FrontShots++;
+            }
+            else
+            {
+                var from = Muzzle(c, -1);
+                switch (c.rear)
+                {
+                    case OriginalAi.RearWeapon.BombTrail: StartBurst(c, -1); cool = Mathf.Max(cool, Roll(1, 3)); break;
+                    case OriginalAi.RearWeapon.Spin:
+                        // Only on straights. shortcut: the 15-frame spin itself is not drawn; just the backward shot of frame 8.
+                        if (edgeTurn[c.edge] != TurnKind.Straight) return;
+                        var back = Quaternion.Euler(0, Roll(-4, 4), 0) * -c.fwd;
+                        HazardSystem.FireEnemy(HazardSystem.ShotKind.Bullet, from, back, OriginalAi.SpinShotSpeed + hostileRng.Next(OriginalAi.SpinShotSpread), Damage(EnemyTables.SpinShotDamage));
+                        cool = Mathf.Max(cool, Roll(10, 15)); break;
+                    case OriginalAi.RearWeapon.Rocket: HazardSystem.FireEnemy(HazardSystem.ShotKind.Rocket, from, -c.fwd, OriginalAi.RocketSpeed, Damage(EnemyTables.ExplosionDamage)); break;
+                    case OriginalAi.RearWeapon.Missile: HazardSystem.FireEnemy(HazardSystem.ShotKind.Missile, from, -c.fwd, OriginalAi.MissileSpeed, Damage(EnemyTables.MissileDamage)); cool = OriginalAi.RearMissileCooldownSeconds; break;
+                    case OriginalAi.RearWeapon.Mine: HazardSystem.DropEnemyMine(c.pos - c.fwd * (carLength / 2 + 1), Damage(EnemyTables.DroppedMineDamage)); break;
+                    default: return;
+                }
+                RearShots++;
+            }
+            c.fireCool = cool;
+        }
+
+        // OUR DESIGN: the volley and bomb-trail patterns (DS:5B60, DS:5C34) are not decoded; a burst is 5 bullets 0.1 s apart.
+        const int BurstShots = 5; const float BurstGap = 0.1f;
+        void StartBurst(Car c, int dir) { c.burstLeft = BurstShots; c.burstDir = dir; c.burstTimer = 0; }
+
+        void TickBurst(Car c, float dt)
+        {
+            c.burstTimer -= dt;
+            if (c.burstTimer > 0) return;
+            c.burstTimer = BurstGap; c.burstLeft--;
+            if (!WeaponsOn) return;
+            var dir = Quaternion.Euler(0, Roll(-1, 1), 0) * (c.fwd * c.burstDir);
+            HazardSystem.FireEnemy(HazardSystem.ShotKind.Bullet, Muzzle(c, c.burstDir), dir, OriginalAi.BulletSpeed, Damage(EnemyTables.BulletDamage));
         }
 
         void DropMine(Car c)

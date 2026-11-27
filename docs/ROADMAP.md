@@ -52,7 +52,7 @@ Started 2026-11-26 on branch `ClC/step11-decomp-b79025` (Ghidra MCP working). St
 - To do: `JUNK.SET`; GAME.ENC words 1–4 (Unknown). The rest of GAME.ENC is decoded (fares, shops).
 
 **Porting the decoded rules (Free Roam)**
-- **B1: Original enemy weapons** (after step 22's Original profile; size M). In the Original car profile, replace step 15's hostile share with the decoded rules:
+- **B1: Original enemy weapons** — **DONE 2026-11-26** (see `docs/TRAFFIC.md` ▸ "Original weapons in Unity" for what is decoded and what is our design). Original plan: In the Original car profile, replace step 15's hostile share with the decoded rules:
   - per-kind front/rear weapons from ENEMY.ENC (variant rolled at spawn);
   - the attack attitudes by vehicle type (opportunist, ram and mine, rival cab);
   - the fire zones and the 6.7 s cooldown;

@@ -16,7 +16,7 @@ namespace Quarantine
     /// the cab within <see cref="gunRange"/> with line of sight and fires tracers with <see cref="hitChance"/>), gun damage,
     /// the explosion size and the 400-point health scale. Obeys GameSettings.EffectiveHazards live. Everything is pooled.
     /// </summary>
-    public sealed class HazardSystem : MonoBehaviour
+    public sealed partial class HazardSystem : MonoBehaviour
     {
         public PlayerRig rig;
         [Tooltip("Gun reach in metres (our design; 2.5 cells).")] public float gunRange = 80f;
@@ -37,7 +37,9 @@ namespace Quarantine
 
         public static HazardSystem Instance { get; private set; }
 
-        public sealed class Mine { public GameObject go; public DirectionalBillboard bb; public bool active; public int cell = -1; public Vector3 pos; public float blast = -1; }
+        public sealed class Mine { public GameObject go; public DirectionalBillboard bb; public bool active; public int cell = -1; public Vector3 pos; public float blast = -1;
+            /// <summary>Enemy-dropped (B1): seconds left (-1 = forever), damage points (-1 = the map mine's), bounces the cab up.</summary>
+            public float life = -1; public int points = -1; public bool bounce; }
         public sealed class Gun { public GameObject go; public DirectionalBillboard bb; public bool active; public int cell; public Vector3 pos; public float restYaw, yaw, cool; public int shots; }
         public sealed class Tracer { public GameObject go; public DirectionalBillboard bb; public bool active, hit; public Vector3 pos, dir; public float left; }
 
@@ -168,10 +170,10 @@ namespace Quarantine
                 else if (mode == Hazards.Mines) foreach (var g in guns) ReleaseGun(g);
                 shown = mode; cabX = int.MinValue; // rescan
             }
-            if (mode == Hazards.Off) return;
             var cab = rig.cab.position;
             CellOf(cab, out int cx, out int cy);
-            if (cx != cabX || cy != cabY) Rescan(cx, cy, mode);
+            // Enemy weapons (B1) run whatever the hazard mode: only the map hazards are gated by it.
+            if (mode != Hazards.Off && (cx != cabX || cy != cabY)) Rescan(cx, cy, mode);
             var damage = rig.damage;
             bool wrecked = damage != null && damage.IsWrecked;
             float floorY = cab.y - rig.cab.tuning.rideHeight;
@@ -186,6 +188,7 @@ namespace Quarantine
                     if (f >= blastBank.Frames) Release(m); else m.bb.fixedFrame = f;
                     continue;
                 }
+                if (m.life > 0 && (m.life -= dt) <= 0) { Release(m); continue; }
                 if (m.cell < 0) // dropped: retire outside the window like the rest
                 {
                     CellOf(m.pos, out int mx, out int my);
@@ -209,6 +212,7 @@ namespace Quarantine
                 if (t.hit && damage != null && !damage.IsWrecked) { damage.ApplyDamage(gunDamage, 0.15f); ShotsHit++; }
                 t.active = false; t.go.SetActive(false);
             }
+            TickShots(dt, wrecked);
         }
 
         void Rescan(int cx, int cy, Hazards mode)
@@ -270,7 +274,7 @@ namespace Quarantine
 
         void Arm(Mine m, Vector3 pos)
         {
-            m.pos = pos; m.blast = -1; m.active = true;
+            m.pos = pos; m.blast = -1; m.active = true; m.life = -1; m.points = -1; m.bounce = false;
             m.bb.Init(mineBank, 0, material);
             m.bb.fixedFrame = 0;
             m.go.transform.SetPositionAndRotation(pos, Quaternion.identity);
@@ -304,7 +308,9 @@ namespace Quarantine
             // The cab is the camera: show the blast a few metres ahead of the nose, on the mine's floor (as CabDamage does).
             var at = cab + rig.cab.Forward * 4f; at.y = m.pos.y;
             m.go.transform.position = at;
-            if (rig.damage != null) rig.damage.ApplyDamage(MineDamagePercent, 0.8f);
+            int points = m.points >= 0 ? m.points : MineDamagePoints;
+            if (rig.damage != null && points > 0) rig.damage.ApplyDamage(points * 100f / CabHealthPoints, 0.8f);
+            if (m.bounce) Bounce();
             var clip = blastClips[rng.Next(blastClips.Length)] ?? blastClips[0] ?? blastClips[1];
             if (clip != null && source != null) source.PlayOneShot(clip, 1f);
         }
@@ -401,6 +407,7 @@ namespace Quarantine
             foreach (var m in mines) Release(m);
             foreach (var g in guns) ReleaseGun(g);
             foreach (var t in tracers) { t.active = false; t.go.SetActive(false); }
+            ReleaseShots();
             mineAt.Clear(); gunAt.Clear();
         }
 
@@ -410,6 +417,7 @@ namespace Quarantine
             foreach (var m in mines) if (m.active) m.bb.Face(cam);
             foreach (var g in guns) if (g.active) g.bb.Face(cam);
             foreach (var t in tracers) if (t.active) t.bb.Face(cam);
+            foreach (var p in shots) if (p.active) p.bb.Face(cam);
         }
     }
 }
