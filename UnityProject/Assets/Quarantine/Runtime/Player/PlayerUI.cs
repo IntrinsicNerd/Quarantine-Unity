@@ -192,6 +192,8 @@ namespace Quarantine
             panel.Add(haz);
             panel.Add(Toggle("Fares (stop by a waving pedestrian)", s.fares, v => { s.fares = v; Changed(); }));
             panel.Add(Toggle("Fare timer (tip for being fast; never fails)", s.fareTimer, v => { s.fareTimer = v; Changed(); }));
+            panel.Add(Toggle("Weapons", s.weapons, v => { s.weapons = v; Changed(); }));
+            panel.Add(Enum("Ammo", s.ammo, v => { s.ammo = v; Changed(); }));
 
             Section("World");
             panel.Add(Toggle("Traffic", s.traffic, v => { s.traffic = v; Changed(); }));

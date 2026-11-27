@@ -21,6 +21,7 @@ namespace Quarantine
     public enum Aggression { Calm, Original }
     /// <summary>Step 15. Auto = Mines + guns in Original aggression, Off in Calm.</summary>
     public enum Hazards { Auto, Off, Mines, MinesAndGuns }
+    public enum Ammo { Limited, Unlimited }
 
     /// <summary>Step 10b per-effect toggles. Contract shared by the post/retro lane and the lighting/materials lane:
     /// read <see cref="GameSettings.enhanced"/> in a <see cref="GameSettings.Applied"/> handler; never write here from effect code.</summary>
@@ -110,6 +111,9 @@ namespace Quarantine
         // Free Roam fares (step 17): no story, nothing fails
         public bool fares = true;              // off = hailers do not wave and nobody gets in
         public bool fareTimer = false;         // on = a timer with a tip for arriving fast
+        // Weapons sandbox (step 18): guessed stats until the originals are decoded
+        public bool weapons = false;
+        public Ammo ammo = Ammo.Limited;
         [Tooltip("CD image: a .cue file or the folder holding it (BIN/CUE with audio tracks). Empty = %QUARANTINE_CD_DIR%.")]
         public string cdPath = "";
         public string musicFolder = ""; // legacy single folder (before musicFolders): moved into the list on Load

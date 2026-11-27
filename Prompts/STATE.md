@@ -37,7 +37,7 @@ Plan step 18 (Prompts/18_OPTIONAL_weapons_sandbox.md), user opted in; includes h
 | 15 | 15_hostile_traffic_and_hazards.md | DONE | |
 | 16 | 16_map_and_radar.md | DONE | map in play + Esc/Tab unchecked |
 | 17 | 17_free_roam_fares.md | DONE | play-mode checks pending (see Human checks) |
-| 18 | 18_OPTIONAL_weapons_sandbox.md | TODO | user opted in 2026-11-27: after 17; includes hostile car guns |
+| 18 | 18_OPTIONAL_weapons_sandbox.md | IN PROGRESS | user opted in 2026-11-27: after 17; includes hostile car guns |
 | 19 | 19_qol_toggles.md | TODO | |
 | 20 | 20_fidelity_gaps.md | TODO | |
 | 21 | 21_music_jukebox.md | DONE | after 15; parallel with 16 |
@@ -109,3 +109,4 @@ session:ghidra-decomp (step 11 decompilation, own branch ClC/step11-decomp-b7902
 - 2026-11-26 main: pushed step 15. Steps 16 + 21 planned as parallel lanes (T00 contract a5ca2ba; map and music dispatched)
 - 2026-11-26 main: **Steps 16 + 21 DONE**. Map transform verified from the EXE table + road fit; MapBatch, RadarBatch, MusicTest PASS, 609 xUnit, cockpit byte-identical (all re-run by main)
 - 2026-11-27 main: **Step 17 DONE** (bb4d634). FareTest PASS in 5 districts, 615 xUnit, cockpit byte-identical (re-run by main); passenger screen + dash fare panel looked at. Pay/time rules from the unmerged decomp, marked unverified
+- 2026-11-27 main: step 18 planned (one lane). Contract: weapons (default off) + ammo settings
