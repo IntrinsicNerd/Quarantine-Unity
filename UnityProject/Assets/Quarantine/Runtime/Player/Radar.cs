@@ -13,7 +13,7 @@ namespace Quarantine
     {
         public const int CentreX = 197, CentreY = 18, RadiusPx = 11, ScreenIndex = 0x4F;
 
-        public struct Dot { public Vector2Int px; public bool ped, target; }
+        public struct Dot { public Vector2Int px; public bool ped, target; public Vector2 n; } // n: step 23 Clean HUD radar, cab frame / range (x right, y ahead; the target clamped to 1)
 
         /// <summary>Fills <paramref name="dots"/> with every active car and pedestrian within the rig's radar range, in dash pixels.</summary>
         public static void Collect(PlayerRig rig, List<Dot> dots)
@@ -29,7 +29,7 @@ namespace Quarantine
                 var d = p - c; d.y = 0;
                 if (d.sqrMagnitude > range * range) return;
                 var l = q * d * (RadiusPx / range);
-                dots.Add(new Dot { px = new Vector2Int(CentreX + Mathf.RoundToInt(l.x), CentreY - Mathf.RoundToInt(l.z)), ped = ped });
+                dots.Add(new Dot { px = new Vector2Int(CentreX + Mathf.RoundToInt(l.x), CentreY - Mathf.RoundToInt(l.z)), ped = ped, n = new Vector2(l.x, l.z) / RadiusPx });
             }
             // Step 17: the fare destination, always shown: pinned to the screen's edge when beyond the range (our design).
             var fare = rig.GetComponent<FareSystem>();
@@ -37,8 +37,9 @@ namespace Quarantine
             {
                 var d = fare.Destination - c; d.y = 0;
                 var l = q * d * (RadiusPx / range);
+                var n = new Vector2(l.x, l.z) / RadiusPx; if (n.magnitude > 1) n.Normalize();
                 if (l.magnitude > RadiusPx - 1) l = l.normalized * (RadiusPx - 1);
-                dots.Add(new Dot { px = new Vector2Int(CentreX + Mathf.RoundToInt(l.x), CentreY - Mathf.RoundToInt(l.z)), target = true });
+                dots.Add(new Dot { px = new Vector2Int(CentreX + Mathf.RoundToInt(l.x), CentreY - Mathf.RoundToInt(l.z)), target = true, n = n });
             }
             foreach (var car in traffic.cars) if (car.active) Add(car.pos, false);
             if (traffic.peds != null) foreach (var p in traffic.peds.peds) if (p.active) Add(p.pos, true);

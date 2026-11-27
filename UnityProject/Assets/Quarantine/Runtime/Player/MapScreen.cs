@@ -110,6 +110,7 @@ namespace Quarantine
                 box = new[] { $"{fare.DistanceKm:0.00}KM", "$" + fare.Price, timed ? $"{left2 / 60:00}:{left2 % 60:00}" : "" };
             }
             var px = view.Compose(left, top, zoom, cab, 180.0 - yaw, passenger ? Array.Empty<string>() : Lines, "$" + DashReadouts.Money, target, box);
+            if (onMap && !passenger) DrawRoute(px, left, top, target);
             overlay?.Invoke(px);
             if (Frame != null && lastPx != null && px.AsSpan().SequenceEqual(lastPx)) return;
             lastPx = px;
@@ -124,6 +125,47 @@ namespace Quarantine
                 }
             Frame.SetPixels32(rgba);
             Frame.Apply(false, false);
+        }
+
+        /// <summary>Pixels of the last drawn route (step 23 test hook).</summary>
+        public int RoutePixels { get; private set; }
+        int routeInk = -1;
+
+        /// <summary>Step 23: the whole guidance route as a 1-px line in the nearest palette colour to cyan (our pick), under the cab
+        /// and destination icons (it skips their 7-px surroundings, since <see cref="MapView.Compose"/> has already stamped them).</summary>
+        void DrawRoute(byte[] px, int left, int top, (double X, double Y)? target)
+        {
+            RoutePixels = 0;
+            var g = Guidance.Instance;
+            if (g == null || !g.HasTarget || !g.Valid) return;
+            if (routeInk < 0)
+            {
+                var pal = view.Palette; int best = int.MaxValue;
+                for (int i = 1; i < 256; i++) { int dr = pal.R(i) - 60, dg = pal.G(i) - 240, db = pal.B(i) - 255, d = dr * dr + dg * dg + db * db; if (d < best) { best = d; routeInk = i; } }
+            }
+            var cabPx = view.CabScreen;
+            (int x, int y)? tgt = target.HasValue ? ((int)Math.Floor((target.Value.X - left) * zoom), (int)Math.Floor((target.Value.Y - top) * zoom)) : ((int, int)?)null;
+            bool Near((int x, int y)? c, int x, int y) => c.HasValue && Math.Abs(c.Value.x - x) <= 7 && Math.Abs(c.Value.y - y) <= 7;
+            (int x, int y) Screen(Vector3 p)
+            {
+                var e = DistrictLayout.UnityToEngine(new NVec3(p.x, p.y, p.z) * QuarantineWorld.EngineUnitsPerMetre);
+                var m = display.ToMapFitted(district, e.X, e.Y);
+                return ((int)Math.Floor((m.X - left) * zoom), (int)Math.Floor((m.Y - top) * zoom));
+            }
+            var a = Screen(g.Points[0]);
+            for (int i = 1; i < g.Points.Count; i++)
+            {
+                var b = Screen(g.Points[i]);
+                int n = Math.Max(Math.Abs(b.x - a.x), Math.Abs(b.y - a.y));
+                for (int k = 0; k <= n; k++)
+                {
+                    int x = n == 0 ? a.x : a.x + (b.x - a.x) * k / n, y = n == 0 ? a.y : a.y + (b.y - a.y) * k / n;
+                    if (x < 0 || y < 0 || x >= MapView.ScreenW || y >= MapView.ViewH || Near(cabPx, x, y) || Near(tgt, x, y)) continue;
+                    int o = y * MapView.ScreenW + x;
+                    if (px[o] != routeInk) { px[o] = (byte)routeInk; RoutePixels++; }
+                }
+                a = b;
+            }
         }
 
         /// <summary>The road cell nearest to (cx, cy), searching square rings out to 6 cells; null if none.</summary>
