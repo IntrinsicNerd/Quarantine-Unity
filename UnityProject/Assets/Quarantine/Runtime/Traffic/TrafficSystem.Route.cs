@@ -57,6 +57,24 @@ namespace Quarantine
             return float.IsNaN(closest) ? p.y : closest;
         }
 
+        /// <summary>The road surface under p that is closest in height to <paramref name="near"/> (the previous ribbon point), so the
+        /// ribbon follows one level instead of jumping to a deck where a lane height sits between two levels (WCITY x = 2928: a
+        /// −5.25 deck edge over a −9.25 street). Only floors within 3 m of <paramref name="near"/> count; else <see cref="SurfaceY(Vector3)"/>.</summary>
+        public float SurfaceY(Vector3 p, float near)
+        {
+            int mask = rig != null && rig.cab != null ? rig.cab.mask : Physics.DefaultRaycastLayers;
+            var o = new Vector3(p.x, Mathf.Max(p.y, near) + 4f, p.z); float left = 14f + Mathf.Abs(p.y - near), best = float.NaN;
+            for (int k = 0; k < 12 && left > 0; k++)
+            {
+                if (!Physics.Raycast(o, Vector3.down, out var hit, left, mask, QueryTriggerInteraction.Ignore)) break;
+                float y = hit.point.y;
+                if (hit.normal.y > 0.7f && hit.collider is MeshCollider && !hit.collider.transform.IsChildOf(transform)
+                    && Mathf.Abs(y - near) <= 3f && (float.IsNaN(best) || Mathf.Abs(y - near) < Mathf.Abs(best - near))) best = y;
+                o.y -= hit.distance + 0.01f; left -= hit.distance + 0.01f;
+            }
+            return float.IsNaN(best) ? SurfaceY(p) : best;
+        }
+
         sbyte[] blocked; // per edge: 0 unknown, 1 clear, 2 blocked
         readonly RaycastHit[] routeHits = new RaycastHit[8];
 

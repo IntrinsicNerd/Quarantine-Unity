@@ -45,7 +45,7 @@ Wait for the user: step 23 done. Next in order is 22 (Prompts/22_ai_profiles.md)
 | 20 | 20_fidelity_gaps.md | TODO | |
 | 21 | 21_music_jukebox.md | DONE | after 15; parallel with 16 |
 | 22 | 22_ai_profiles.md | TODO | after 23 |
-| 23 | 23_clean_hud_and_guidance.md | DONE | GuidanceTest: WCITY 3/69,249 ribbon points read 4.1 m above the test floor at a cell edge (open) | after 16, 17, 19 |
+| 23 | 23_clean_hud_and_guidance.md | DONE | WCITY ribbon fix: GuidanceTest PASS in all 5 districts | after 16, 17, 19 |
 
 ## Board (current step)
 | ID | Task | Owns | Deps | Owner | Status | Acceptance |
@@ -118,3 +118,4 @@ session:ghidra-decomp (step 11 decompilation, own branch ClC/step11-decomp-b7902
 - 2026-11-27 main: **Step 19 DONE** (2bf16a9). Settings, Slalom (Original path 1.26x wider; Arcade unchanged), CrashTest incl. bounce 25/15/8/0 % PASS, cockpit byte-identical (re-run by main); rear inset + chase renders looked at
 - 2026-11-27 main: Settings menu made tabbed (511b6be, user request); pushed. Step 23 planned (one lane)
 - 2026-11-27 main: **Step 23 DONE** (770106b). CleanHudTest PASS (26 shots, 3 resolutions x 2 modes), cockpit byte-identical, GuidanceTest PASS in 4 districts; WCITY fails on 3 of 69,249 ribbon points (cell-edge height mismatch, open). Re-run by main; HUD + guidance renders looked at
+- 2026-11-27 main: fixed the WCITY guidance ribbon (follows the cab's level). GuidanceTest PASS in all 5 districts; CleanHudTest, FareTest PASS

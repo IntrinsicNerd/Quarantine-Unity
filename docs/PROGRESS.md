@@ -29,6 +29,8 @@
 - The lane graph itself crosses walls in a few CITY and WCITY spots and has wrong heights on some ramps and decks (pre-existing; cars use it too). Guidance avoids those edges where it can, but it does not fix the graph.
 - A* with first-use wall checks can take ~100 ms for a cross-district route (KCITY). That's a one-off hitch on pickup and on going off the route.
 
+- **Fix (2026-11-27): WCITY ribbon points.** Where a route point's lane height sat between two levels (WCITY x = 2928: a −5.25 deck edge over the −9.25 street), the ribbon took the deck. The ribbon now follows one level from the cab's floor: each point takes the floor nearest the previous point (`TrafficSystem.SurfaceY(p, near)`). GuidanceTest now PASSES in all 5 districts: 0 points under the floor, 0 more than 0.5 m above it, 0 through a wall. CleanHudTest and FareTest still PASS.
+
 ## Step 19: quality-of-life toggles — DONE (2026-11-27)
 **Done** (every default keeps the behaviour before step 19; status of every BACKLOG item: `docs/BACKLOG.md` "Status after step 19")
 - **Wall bounce** (Q1): Settings ▸ Gameplay ▸ Wall bounce, Original 25 % (default) / 15 / 8 / Soft 0 %. `HovercabController.bounceOverride`, set by `PlayerRig.ApplyCabSettings` every frame.

@@ -119,6 +119,7 @@ namespace Quarantine
 
         /// <summary>The road surface height under p (<see cref="TrafficSystem.SurfaceY"/>).</summary>
         public float SurfaceY(Vector3 p) => traffic != null ? traffic.SurfaceY(p) : p.y;
+        public float SurfaceY(Vector3 p, float near) => traffic != null ? traffic.SurfaceY(p, near) : p.y;
 
         /// <summary>The route point <paramref name="d"/> metres along it (clamped to its ends).</summary>
         public Vector3 PointAt(float d)
@@ -198,7 +199,9 @@ namespace Quarantine
             into.Add(PointAt(Progress));
             for (int i = seg + 1; i < Points.Count && cum[i] < end; i++) if (cum[i] > Progress + 0.2f) into.Add(Points[i]);
             into.Add(PointAt(end));
-            for (int i = 0; i < into.Count; i++) into[i] = new Vector3(into[i].x, SurfaceY(into[i]) + RibbonLift, into[i].z);
+            // Follow one level from the cab's floor: each point takes the floor nearest the previous one (lane heights can sit between decks).
+            float near = CabFloor.y;
+            for (int i = 0; i < into.Count; i++) { near = SurfaceY(into[i], near); into[i] = new Vector3(into[i].x, near + RibbonLift, into[i].z); }
         }
 
         readonly List<Vector3> centre = new List<Vector3>();
@@ -217,7 +220,7 @@ namespace Quarantine
                 float a = Mathf.Clamp01(run / 4f) * Mathf.Clamp01((total - run) / 40f + (total < RibbonLength - 1 ? 1 : 0));
                 byte core = (byte)(230 * a), edge = (byte)(70 * a);
                 Vector3 L = centre[i] - side, R = centre[i] + side;
-                L.y = SurfaceY(L - Vector3.up * RibbonLift) + RibbonLift; R.y = SurfaceY(R - Vector3.up * RibbonLift) + RibbonLift; // kerbs, ramps
+                float c = centre[i].y - RibbonLift; L.y = SurfaceY(L - Vector3.up * RibbonLift, c) + RibbonLift; R.y = SurfaceY(R - Vector3.up * RibbonLift, c) + RibbonLift; // kerbs, ramps
                 rv.Add(L); rc.Add(new Color32(40, 230, 255, edge));
                 rv.Add(centre[i]);        rc.Add(new Color32(170, 255, 255, core));
                 rv.Add(R); rc.Add(new Color32(40, 230, 255, edge));
