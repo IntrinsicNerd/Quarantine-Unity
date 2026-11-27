@@ -217,6 +217,13 @@ namespace Quarantine.Editor
             ui.Show(PlayerUI.Page.Settings);
             foreach (var o in Frames(5)) yield return o;
             Save(rig.cam, uiRt, Path.Combine(dir, "settings.png"), log);
+            foreach (var name in new[] { "Gameplay", "Audio" }) // the settings tabs: press one like a pad/keyboard submit
+            {
+                var tab = ui.GetComponent<UIDocument>().rootVisualElement.Q("settings-menu").Query<Button>().Where(b => b.text == name).First();
+                using (var ev = NavigationSubmitEvent.GetPooled()) { ev.target = tab; tab.SendEvent(ev); }
+                foreach (var o in Frames(5)) yield return o;
+                Save(rig.cam, uiRt, Path.Combine(dir, $"settings_{name.ToLowerInvariant()}.png"), log);
+            }
 
             FreeRoam.QuitToTitle();
             GameObject title = null;
