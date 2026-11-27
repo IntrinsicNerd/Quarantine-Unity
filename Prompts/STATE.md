@@ -1,10 +1,10 @@
 # Quarantine Port — Run State
 STATUS: RUNNING            <!-- RUNNING | NEEDS_USER | DONE -->
-Current step: 16
+Current step: 17
 Updated: 2026-11-26
 
 ## Next action
-Plan step 16 (Prompts/16_map_and_radar.md), with step 21 (music jukebox) alongside as a parallel lane. Play-mode batches run WITHOUT -quit; pass -dataPath 'C:\Games\Quarantine\Q'.
+Plan step 17 (Prompts/17_free_roam_fares.md). Play-mode batches run WITHOUT -quit; pass -dataPath 'C:\Games\Quarantine\Q'.
 
 ## Open question
 (none blocking) S10-T06 texture upscaling skipped pending the client: optional in the prompt, needs a Real-ESRGAN download.
@@ -29,12 +29,12 @@ Plan step 16 (Prompts/16_map_and_radar.md), with step 21 (music jukebox) alongsi
 | 13 | 13_collisions_and_damage.md | DONE | cockpit baseline updated on purpose; play-mode feel unchecked |
 | 14 | 14_pedestrian_hits.md | DONE | play-mode look/sound unchecked |
 | 15 | 15_hostile_traffic_and_hazards.md | DONE | |
-| 16 | 16_map_and_radar.md | IN PROGRESS | |
+| 16 | 16_map_and_radar.md | DONE | map in play + Esc/Tab unchecked |
 | 17 | 17_free_roam_fares.md | TODO | |
 | 18 | 18_OPTIONAL_weapons_sandbox.md | SKIPPED (optional — user must opt in) | |
 | 19 | 19_qol_toggles.md | TODO | |
 | 20 | 20_fidelity_gaps.md | TODO | |
-| 21 | 21_music_jukebox.md | IN PROGRESS | after 15; parallel with 16 |
+| 21 | 21_music_jukebox.md | DONE | after 15; parallel with 16 |
 | 22 | 22_ai_profiles.md | TODO | after 23 |
 | 23 | 23_clean_hud_and_guidance.md | TODO | after 16, 17, 19 |
 
@@ -42,8 +42,8 @@ Plan step 16 (Prompts/16_map_and_radar.md), with step 21 (music jukebox) alongsi
 | ID | Task | Owns | Deps | Owner | Status | Acceptance |
 |----|------|------|------|-------|--------|------------|
 | S16-T00 | Contract: settings, pause hooks, stubs | GameSettings, PlayerUI, PlayerRig | - | main | DONE (a5ca2ba) | compiles |
-| S16-T01 | Map screen + radar | MapScreen.cs, CockpitOverlay.cs, new Formats map/BAY code + tests, Editor/MapTest.cs, FORMATS.md | T00 | subagent:map | IN PROGRESS | step 16 tests |
-| S21-T01 | Music jukebox | MusicPlayer.cs, MusicPage.cs, Editor/MusicTest.cs | T00 | subagent:music | IN PROGRESS | step 21 tests |
+| S16-T01 | Map screen + radar | MapScreen.cs, CockpitOverlay.cs, new Formats map/BAY code + tests, Editor/MapTest.cs, FORMATS.md | T00 | subagent:map | DONE (44a3a50) | step 16 tests |
+| S21-T01 | Music jukebox | MusicPlayer.cs, MusicPage.cs, Editor/MusicTest.cs | T00 | subagent:music | DONE (71e9465) | step 21 tests |
 
 ## Lanes / active workers
 session:ghidra-decomp (step 11 decompilation, own branch ClC/step11-decomp-b79025; logs in docs/DECOMP_LOG.md there)
@@ -101,3 +101,4 @@ session:ghidra-decomp (step 11 decompilation, own branch ClC/step11-decomp-b7902
 - 2026-11-26 main: roadmap steps 21-23 added (music jukebox, AI profiles, clean HUD + guidance); step 11 decomp started in its own session/branch
 - 2026-11-26 main: **Step 15 DONE** (hostile + hazards). HostileTest + HazardTest PASS (re-run by main), Calm soak identical to before, PSNR inf
 - 2026-11-26 main: pushed step 15. Steps 16 + 21 planned as parallel lanes (T00 contract a5ca2ba; map and music dispatched)
+- 2026-11-26 main: **Steps 16 + 21 DONE**. Map transform verified from the EXE table + road fit; MapBatch, RadarBatch, MusicTest PASS, 609 xUnit, cockpit byte-identical (all re-run by main)
