@@ -14,7 +14,7 @@ namespace Quarantine
     public enum DisplayFilter { None, CRT, VGA }
     public enum TimeOfDay { Day, Dusk, Night }
     /// <summary>Step 12. Free Roam: every district open, no missions. A later Campaign adds its own rules; gameplay features read this.</summary>
-    public enum GameMode { FreeRoam }
+    public enum GameMode { FreeRoam, Campaign }
     /// <summary>Step 14. Reduced = corpse frame only, no gibs or splat.</summary>
     public enum Gore { Full, Reduced }
     /// <summary>Step 15 (BACKLOG Q4). Calm = the step 08 AI; Original = a share of drivers chase, ram and drop mines.</summary>
@@ -99,7 +99,10 @@ namespace Quarantine
         public float hostileShare = 0.3f;       // share of hostile drivers in Original
         public Hazards hazards = Hazards.Auto;
         public bool enemyWeapons = true;        // roadmap B1: Original cars fire their ENEMY.ENC weapons
-        public bool markerActors = true;        // roadmap B2: MAP-marker cars and pedestrians in the Original car profile
+        public bool markerActors = true;
+        /// <summary>Step 24 (our design, user request): the exit gate refuses every code until the district's password has
+        /// been unlocked in play (its last job won, step 27). Off = any code works, as in the original.</summary>
+        public bool requireEarnedPasswords = false;        // roadmap B2: MAP-marker cars and pedestrians in the Original car profile
         public Hazards EffectiveHazards => hazards != Hazards.Auto ? hazards : carAi == AiProfile.Original ? Hazards.MinesAndGuns : Hazards.Off;
         // AI profiles (step 22): "Traffic aggression" became Car AI.
         public AiProfile carAi = AiProfile.Calm, pedAi = AiProfile.Calm;

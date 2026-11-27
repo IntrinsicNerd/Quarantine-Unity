@@ -97,7 +97,7 @@ namespace Quarantine
         {
             if (Instance == this) Instance = null;
             if (subscribed) TrafficSystem.MineDropped -= DropMine;
-            foreach (var b in new[] { mineBank, blastBank, gunBank, tracerBank }) if (b != null) Destroy(b.Texture);
+            foreach (var b in new[] { mineBank, blastBank, gunBank, tracerBank, popupBank, bomberBank, wreckBank }) if (b != null) Destroy(b.Texture); // incl. the B2 marker-hazard banks
             if (material != null) Destroy(material);
             foreach (var c in blastClips) if (c != null) Destroy(c);
             if (gunClip != null) Destroy(gunClip);

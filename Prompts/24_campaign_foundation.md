@@ -27,7 +27,7 @@ Read `CLAUDE.md`, `docs/ROADMAP.md` (Phase C), and `docs/DECOMP_LOG.md` sections
 ## 3. The exit gate (bay type 4)
 - Bays are wall faces: `check_enter_bay` (`0x26514`) matches the texture bank/image of the wall the cab last touched against the district's bay table (`DS:625C`: bank, image, type; 99 ends). Port the table reading into Formats (with a test that it lists the decoded bays per district), and a Unity `BayTrigger` that raises bay type 1/3/4 when the cab touches such a wall.
 - Bay type 4 opens the exit password screen (`run_exit_password_screen` `0x12D04`):
-  - up to 40 characters, case-sensitive, compared with the district's string (`DS:413C`);
+  - up to 40 characters, compared with the district's string (`DS:413C`) as a prefix match, upper-cased (the screen only types capitals);
   - 3 tries: "INCORRECT...2 ATTEMPTS LEFT", "THIS IS YOUR FINAL ATTEMPT", then the screen closes;
   - Escape aborts;
   - right: "ACCESS TUNNEL OPENED" (WCITY: "EXTERNAL ACCESS GRANTED"), then the tunnel.

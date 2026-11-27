@@ -46,7 +46,7 @@ namespace Quarantine
             pause.Add(Menus.Button("Resume (Esc)", () => { rig.MenuOpen = false; Refresh(); }));
             pause.Add(Menus.Button("Map (Tab / M)", () => { rig.MenuOpen = false; Refresh(); rig.GetComponent<MapScreen>()?.Open(); }));
             pause.Add(Menus.Button("Music", () => Show(Page.Music)));
-            pause.Add(Menus.Button("Change district", () => Show(Page.Districts)));
+            if (!CampaignState.Active) pause.Add(Menus.Button("Change district", () => Show(Page.Districts))); // the campaign moves on by the exit gates
             pause.Add(Menus.Button("Settings", () => Show(Page.Settings)));
             pause.Add(Menus.Button("Quit to title", FreeRoam.QuitToTitle));
             root.Add(pause);
@@ -204,6 +204,8 @@ namespace Quarantine
             panel.Add(Toggle("Fare timer (tip for being fast; never fails)", s.fareTimer, v => { s.fareTimer = v; Changed(); }));
             panel.Add(Toggle("Weapons", s.weapons, v => { s.weapons = v; Changed(); }));
             panel.Add(Enum("Ammo", s.ammo, v => { s.ammo = v; Changed(); }));
+
+            panel.Add(Toggle("Campaign: passwords must be earned", s.requireEarnedPasswords, v => { s.requireEarnedPasswords = v; Changed(); }));
 
             Section("World");
             panel.Add(Toggle("Traffic", s.traffic, v => { s.traffic = v; Changed(); }));

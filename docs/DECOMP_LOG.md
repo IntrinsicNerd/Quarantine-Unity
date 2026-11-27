@@ -491,7 +491,7 @@ Builds on Seabrook's `level_exit` functions (the password text input and compare
 - Request 2 is the city map (a fare boarding or delivering). Request 4 is leaving the tunnel (below).
 
 **The exit gate** (`run_exit_password_screen` `0x12D04`, `exit_password_screen_tick` `0x12F94`, `process_exit_password_input` `0x1317C`, `compare_exit_password` `0x13374`):
-- It plays `BAYLINK.KPG` and asks for a password of up to 40 characters. The check is case-sensitive against the district's entry in `DS:413C`.
+- It plays `BAYLINK.KPG` and asks for a password of up to 40 characters. The check compares against the district's entry in `DS:413C` (corrected 2026-11-27: it is a prefix match, and the screen only types capitals; see "the tunnel exit, the exit screen texts").
 - **Wrong:** "INCORRECT...2 ATTEMPTS LEFT", then "THIS IS YOUR FINAL ATTEMPT". The third failure throws you out of the screen; the code shows no other penalty. **Escape** aborts.
 - **Right:** "ACCESS TUNNEL OPENED", or in WCITY "EXTERNAL ACCESS GRANTED". Then `enter_access_tunnel` (`0x2C750`) runs:
   - it saves the current district in `DS:313E`;
@@ -746,6 +746,48 @@ Confidence: Verified (decompile) unless marked. The sweep table is checked again
   - Word 1 (32) is read into a local and never stored.
   - Words 2–4 (54, 19, 80) go to `DS:38D2`, `DS:38E0` and `DS:38D4`. Those addresses are only ever **written**: by `load_game_enc` and by `0x326A8` (Likely the new-game reset). Ghidra finds no read, including through the neighbouring addresses.
   - So all four are unused (Likely; a read through a computed pointer can't be ruled out completely).
+
+## 2026-11-27: the tunnel exit, the exit screen texts and the bay banks (for step 24)
+Confidence: Verified unless marked. `CampaignTests` checks the tables against SKIPIT.EXE.
+
+**Block scripts.**
+- The BSP walker calls a per-face script byte through the table `DS:A96C + 4·script` (the call `0x3FE93`). Script 0 is empty, and 20 entries follow.
+- `reset_district_state_table` (`0x45340`) fills `DS:A4EC[district·128 + block + 1]` from the district's (block, script) list at `DS:AE20[district]` and clears the counters `DS:A1570[block]`. The lists are:
+  - CITY (99, 2) (96, 7) (23, 4) (24, 4);
+  - KCITY (54, 4) (55, 4);
+  - PCITY none;
+  - JCITY (97, 10) (23, 4) (24, 4);
+  - WCITY (23, 4) (24, 4) (64, 5);
+  - SCITY (7, 6).
+- The stepper near `0x41100` advances the counters of the listed blocks every `F792` frames.
+
+**The tunnel exit** is script 6 (`0x3FCE0`; SCITY's block 7):
+- It reads the cab's cell (`read_current_district_cell`). Unless the cab's own block (`DS:37B0`) is 8, it resets block 7's counter to 0.
+- Once the counter passes 0x94, it raises request 4 (`DS:380C`), "leave the tunnel".
+- So the cab must stay in a block-8 cell for 149 stepper ticks, about 7.4 s at 20 fps (Likely: the stepper rate).
+- SCITY has block-8 cells near every tunnel start.
+
+**The exit screen's texts** (`DS:411C`, 8 pointers):
+| Index | Text |
+|---|---|
+| 0 | welcome |
+| 1 | the password prompt |
+| 2 | aborted |
+| 3 | tunnel opened |
+| 4 | 2 attempts left |
+| 5 | final attempt |
+| 6 | "TAMPERING DETECTED...SECURITY ALERTED" |
+| 7 | external access granted |
+
+- After message 6 (the third wrong password) the screen closes.
+- **The compare** (`compare_exit_password` `0x13374`) walks the password and returns true once every one of its characters matches the typed buffer. So anything typed after a correct password still passes. The key table at `DS:4160` (digits, then QWERTY rows) only produces capitals, digits and space, so the case can't matter.
+- **No numeric codes:** neither SKIPIT.EXE (CD) nor `Q.EXE` (the Dec-1994 DOS build) has them; both hold the same five text passwords. The numeric "international" codes the user found online come from a build we don't have, so they are accepted as extras and marked unverified (`Campaign.AlsoAccepted`).
+- The passwords follow as pointers 8–12 (`DS:413C`). The texts are space-padded, and they are read at run time, never stored.
+
+**Bay banks.** The bay table's bank number is the index into the EXE's own wall-bank list. That is our `DistrictInfo.Banks` / `MeshFace.Bank`, not a 1-based WALL number.
+- Matching the table that way gives one exit-gate cell per district: CITY (25, 12), KCITY (121, 6), PCITY (18, 9), JCITY (26, 56), and in WCITY (12, 36) and (65, 37).
+- It also gives a handful of repair and weapons bay cells.
+- The 1-based reading would match hundreds of ordinary walls.
 
 ## How to close the unknowns
 | Unknown | Method | Who | Cost |

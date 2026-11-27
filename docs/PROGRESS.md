@@ -1,5 +1,35 @@
 # Progress
 
+## Step 24: campaign foundation — DONE (2026-11-27, branch ClC/step11-decomp-b79025)
+- **Decoded** (DECOMP_LOG "the tunnel exit, the exit screen texts and the bay banks"):
+  - the block-script table;
+  - the tunnel exit: stay in a SCITY block-8 cell for 149 stepper ticks;
+  - the exit screen's 8 texts, including "TAMPERING DETECTED" on the third try;
+  - the bay bank numbering (the EXE's own bank index: one exit-gate cell per district).
+- **Corrected:** the password check is a prefix match, and the screen only types capitals. It is not an exact, case-sensitive compare.
+- **Formats** (`Campaign.cs`):
+  - the order, tunnel starts, job counts, bay table, texts and passwords (all read from SKIPIT.EXE, never stored);
+  - `ExitGate` (3 tries, abort, the "passwords must be earned" lock) and `TunnelExitCounter`.
+
+  Tests: `CampaignTests` (EXE tables, an exit gate per district, block-8 cells near every tunnel start).
+- **Extra codes (user request):**
+  - every district also takes one numeric international code from a list the user found online (levels 2–5 and End = the exits of KCITY, PCITY, CITY, JCITY, WCITY);
+  - WCITY also takes "KEMO CITY IS A NICE PLACE TO VISIT" and the "KEMO SITY" easter egg (BACKLOG B3/G8).
+
+  The numeric codes are **unverified**: neither known build (CD SKIPIT.EXE, DOS Q.EXE) contains them.
+- **Unity:**
+  - `CampaignState` (district, cash, job progress, cooldown, passwords known, inventory slots; mirrored to PlayerPrefs for Continue);
+  - `CampaignDirector` on the Player:
+    - bays are wall faces matched by texture; touching or passing through one raises its type;
+    - the exit password screen (IMGUI, texts from the EXE);
+    - the SCITY tunnel at the decoded start cell, then the exit to the next district, or an ending stub after WCITY;
+    - an F8 debug panel.
+  - Title: "New campaign" and "Continue campaign". The pause menu hides "Change district" in a campaign.
+  - Settings ▸ Gameplay: "Campaign: passwords must be earned" (off by default). When on, every code is refused until the district's password is unlocked in play (step 27; the debug panel can grant it).
+- **Verified:** `CampaignTest.FoundationBatch` PASS (play mode, with graphics, no `-quit`; the harness turns on `runInBackground` and clears the editor's Error Pause). New campaign → KCITY with 10 cash. In every district, driving into the exit bay wall opens the screen; three wrong tries close it; with "passwords must be earned" on, the real password is refused until unlocked. The right password lands at the decoded tunnel start (KCITY (58,7), PCITY (85,4), CITY (3,1), JCITY (90,2), WCITY (118,3)). Parking on a block-8 cell leaves for PCITY → CITY → JCITY → WCITY → the ending stub. Free Roam afterwards has no director; 0 errors.
+- Regressions: `FreeRoamTest.SwitchBatch` PASS (identical counts between rounds; slowest switch 4.49 s), after two harness fixes it needed too (Error Pause, `runInBackground`). It also caught a texture leak from roadmap B2 (the turret, wreck and bomber banks were never freed): fixed. `FareTest` PASS; Formats 633 PASS.
+- **Unverified:** the look of the exit screen (IMGUI, not the original's BAYLINK.KPG art); the ending is a stub until step 28.
+
 ## Phase C started: main merged, step prompts 24–28 written (2026-11-27, branch ClC/step11-decomp-b79025)
 - **Merged main** (steps 16, 17, 18, 21) into the decomp branch. The overlap with roadmap B1/B2 is resolved:
   - **Car fields:** one set of fire/burst fields on `Car`, plus step 18's `hp`.

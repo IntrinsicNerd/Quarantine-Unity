@@ -62,6 +62,10 @@ namespace Quarantine.Editor
         static void Step()
         {
             if (!EditorApplication.isPlaying) return;
+            // The editor's own Search-indexer exception trips Error Pause, and the project's runInBackground is off: either
+            // stalls play mode while the editor is unfocused (CampaignTest hit both).
+            if (EditorApplication.isPaused) EditorApplication.isPaused = false;
+            Application.runInBackground = true;
             if (routine == null)
             {
                 string mode = SessionState.GetString(ModeKey, "");
