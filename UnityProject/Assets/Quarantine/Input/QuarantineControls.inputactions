@@ -13,7 +13,9 @@
 {"name":"ToggleHud","type":"Button","id":"7a1c0000-0000-4000-8000-000000000014","expectedControlType":"Button","processors":"","interactions":"","initialStateCheck":false},
 {"name":"Menu","type":"Button","id":"7a1c0000-0000-4000-8000-000000000015","expectedControlType":"Button","processors":"","interactions":"","initialStateCheck":false},
 {"name":"Fire","type":"Button","id":"7a1c0000-0000-4000-8000-000000000059","expectedControlType":"Button","processors":"","interactions":"","initialStateCheck":false},
-{"name":"NextWeapon","type":"Button","id":"7a1c0000-0000-4000-8000-000000000060","expectedControlType":"Button","processors":"","interactions":"","initialStateCheck":false}
+{"name":"NextWeapon","type":"Button","id":"7a1c0000-0000-4000-8000-000000000060","expectedControlType":"Button","processors":"","interactions":"","initialStateCheck":false},
+{"name":"LookBack","type":"Button","id":"7a1c0000-0000-4000-8000-000000000066","expectedControlType":"Button","processors":"","interactions":"","initialStateCheck":false},
+{"name":"ToggleView","type":"Button","id":"7a1c0000-0000-4000-8000-000000000067","expectedControlType":"Button","processors":"","interactions":"","initialStateCheck":false}
 ],"bindings":[
 {"name":"WS","id":"7a1c0000-0000-4000-8000-000000000016","path":"1DAxis","interactions":"","processors":"","groups":"","action":"Throttle","isComposite":true,"isPartOfComposite":false},
 {"name":"negative","id":"7a1c0000-0000-4000-8000-000000000017","path":"<Keyboard>/s","interactions":"","processors":"","groups":"","action":"Throttle","isComposite":false,"isPartOfComposite":true},
@@ -62,5 +64,9 @@
 {"name":"","id":"7a1c0000-0000-4000-8000-000000000062","path":"<Mouse>/leftButton","interactions":"","processors":"","groups":"","action":"Fire","isComposite":false,"isPartOfComposite":false},
 {"name":"","id":"7a1c0000-0000-4000-8000-000000000063","path":"<Gamepad>/buttonWest","interactions":"","processors":"","groups":"","action":"Fire","isComposite":false,"isPartOfComposite":false},
 {"name":"","id":"7a1c0000-0000-4000-8000-000000000064","path":"<Keyboard>/leftAlt","interactions":"","processors":"","groups":"","action":"NextWeapon","isComposite":false,"isPartOfComposite":false},
-{"name":"","id":"7a1c0000-0000-4000-8000-000000000065","path":"<Gamepad>/buttonEast","interactions":"","processors":"","groups":"","action":"NextWeapon","isComposite":false,"isPartOfComposite":false}
+{"name":"","id":"7a1c0000-0000-4000-8000-000000000065","path":"<Gamepad>/buttonEast","interactions":"","processors":"","groups":"","action":"NextWeapon","isComposite":false,"isPartOfComposite":false},
+{"name":"","id":"7a1c0000-0000-4000-8000-000000000068","path":"<Keyboard>/b","interactions":"","processors":"","groups":"","action":"LookBack","isComposite":false,"isPartOfComposite":false},
+{"name":"","id":"7a1c0000-0000-4000-8000-000000000069","path":"<Gamepad>/rightStickPress","interactions":"","processors":"","groups":"","action":"LookBack","isComposite":false,"isPartOfComposite":false},
+{"name":"","id":"7a1c0000-0000-4000-8000-000000000070","path":"<Keyboard>/v","interactions":"","processors":"","groups":"","action":"ToggleView","isComposite":false,"isPartOfComposite":false},
+{"name":"","id":"7a1c0000-0000-4000-8000-000000000071","path":"<Gamepad>/dpad/up","interactions":"","processors":"","groups":"","action":"ToggleView","isComposite":false,"isPartOfComposite":false}
 ]}],"controlSchemes":[]}

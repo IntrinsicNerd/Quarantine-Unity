@@ -124,16 +124,22 @@ namespace Quarantine
         public static ScrollView Panel(string name, string title, float width = 360)
         {
             var panel = new ScrollView { name = name };
+            Style(panel, width);
+            var l = new Label(title);
+            l.style.fontSize = 20; l.style.unityFontStyleAndWeight = FontStyle.Bold; l.style.color = Color.white; l.style.marginBottom = 6;
+            panel.Add(l);
+            return panel;
+        }
+
+        /// <summary>The menu box look: centred, dark, padded.</summary>
+        public static void Style(VisualElement panel, float width)
+        {
             panel.style.position = Position.Absolute;
             panel.style.left = new Length(50, LengthUnit.Percent); panel.style.top = new Length(50, LengthUnit.Percent);
             panel.style.translate = new Translate(new Length(-50, LengthUnit.Percent), new Length(-50, LengthUnit.Percent));
             panel.style.width = width; panel.style.maxHeight = new Length(90, LengthUnit.Percent);
             panel.style.backgroundColor = new Color(0.08f, 0.06f, 0.12f, 0.94f);
             panel.style.paddingLeft = panel.style.paddingRight = panel.style.paddingTop = panel.style.paddingBottom = 12;
-            var l = new Label(title);
-            l.style.fontSize = 20; l.style.unityFontStyleAndWeight = FontStyle.Bold; l.style.color = Color.white; l.style.marginBottom = 6;
-            panel.Add(l);
-            return panel;
         }
 
         public static Button Button(string text, Action click)

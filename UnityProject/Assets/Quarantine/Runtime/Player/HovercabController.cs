@@ -40,6 +40,12 @@ namespace Quarantine
         public int WallHits { get; private set; }
         /// <summary>Horizontal push (m/s) from a car impact, swept like a move and decaying (our design, step 13).</summary>
         public Vector3 shove;
+        /// <summary>Step 19 (BACKLOG Q1): head-on rebound; below 0 = <see cref="HovercabTuning.bounce"/>. PlayerRig sets it from the settings.</summary>
+        [System.NonSerialized] public float bounceOverride = -1;
+        /// <summary>Step 19 (BACKLOG Q2): Handling = Original. The travel direction lags the nose by <see cref="slip"/>.</summary>
+        [System.NonSerialized] public bool drift;
+        /// <summary>Degrees the nose is ahead of the travel direction (0 unless <see cref="drift"/>).</summary>
+        public float slip;
         /// <summary>Every impact: the other collider, the contact normal (horizontal, pointing at the cab) and the cab's
         /// velocity relative to the other (m/s). Closing speed = -dot(relativeVelocity, normal). Walls and cars (both ways)
         /// all come through here: CabDamage takes damage from it, TrafficSystem knocks the car.</summary>
@@ -64,7 +70,7 @@ namespace Quarantine
                 pos.y = hit.point.y + tuning.rideHeight;
             position = previousPosition = pos;
             yaw = previousYaw = yawDeg;
-            speed = steering = verticalSpeed = 0;
+            speed = steering = verticalSpeed = slip = 0;
             shove = Vector3.zero;
             hopState = 0;
             accumulator = 0;
@@ -107,6 +113,7 @@ namespace Quarantine
             {
                 int band = Mathf.Clamp(Mathf.FloorToInt(speed / t.thrustBand), 0, t.thrust.Length - 1);
                 float impulse = t.thrust[band] * input.throttle * dt;
+                if (drift) impulse *= Mathf.Cos(slip * Mathf.Deg2Rad); // thrust along the nose only (driving.js:378 alignment)
                 speed += speed < 0 ? 2 * impulse : impulse;
             }
             else if (input.throttle < -0.01f) speed -= t.brake * -input.throttle * dt;
@@ -126,8 +133,17 @@ namespace Quarantine
             float step = speed * dt;
             float newYaw = yaw + step * steering * t.yawDegPerMetre;
             if (BodyBlocked(position, newYaw)) newYaw = yaw; // turning would swing the body into a wall
+            if (drift)
+            {
+                // Original handling (step 19): the nose turns as usual, the travel direction catches up at the grip rate.
+                slip += Mathf.DeltaAngle(yaw, newYaw);
+                slip = Mathf.MoveTowards(slip, 0, (input.throttle < -0.01f ? t.driftBrakeGrip : t.driftGrip) * dt);
+                if (Mathf.Abs(speed) <= t.driftMinSpeed) slip = 0;
+                slip = Mathf.Clamp(slip, -t.driftMaxSlip, t.driftMaxSlip);
+            }
+            else slip = 0;
             yaw = Mathf.Repeat(newYaw, 360f);
-            Move(Forward * step);
+            Move(Quaternion.Euler(0, yaw - slip, 0) * Vector3.forward * step);
             if (shove.sqrMagnitude > 1e-4f)
             {
                 // Car impact push (our design): swept so it never pushes the body through a wall; a wall stops it.
@@ -191,7 +207,8 @@ namespace Quarantine
             // Head-on: travel within headOnAngle of the wall normal (driving.js:457-469) → bounce back.
             if (-into > Mathf.Cos(tuning.headOnAngle * Mathf.Deg2Rad))
             {
-                speed = -speed * tuning.bounce;
+                speed = -speed * (bounceOverride >= 0 ? bounceOverride : tuning.bounce);
+                slip = 0; // driving.js:469 ends the skid on a head-on hit
                 return;
             }
             // Glancing: slide the rest of the step along the wall, turning slightly toward it (driving.js:471-475).

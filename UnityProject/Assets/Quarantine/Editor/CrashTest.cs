@@ -139,6 +139,31 @@ namespace Quarantine.Editor
             }
             ok &= Monotonic("wall", wallLoss, log);
 
+            // ---------- Step 19: the Wall bounce setting (BACKLOG Q1) ----------
+            float[] bounces = { 0.25f, 0.15f, 0.08f, 0f };
+            var rebound = new float[bounces.Length];
+            for (int bi = 0; bi < bounces.Length; bi++)
+            {
+                rig.Settings.bounce = bounces[bi];
+                rig.ApplyCabSettings();
+                cab.Teleport(wallStart, wallYaw);
+                Physics.SyncTransforms();
+                dmg.Integrity = 100;
+                cab.speed = 30;
+                int before = cab.WallHits; float impact = 0;
+                void OnHit(Collider c, Vector3 n, Vector3 rel) => impact = rel.magnitude; // speed at the moment of contact
+                cab.Impact += OnHit;
+                for (int k = 0; k < 35 && cab.WallHits == before; k++) cab.Tick(default);
+                cab.Impact -= OnHit;
+                rebound[bi] = cab.speed; // right after the hit tick
+                bool good = cab.WallHits != before && Mathf.Abs(rebound[bi] + impact * bounces[bi]) < 1e-3f;
+                log.AppendLine($"  bounce {bounces[bi]:0.00}: impact {impact:0.00} m/s → rebound {rebound[bi]:0.00} m/s (expected {-impact * bounces[bi]:0.00}) → {(good ? "PASS" : "FAIL")}");
+                ok &= good;
+            }
+            for (int bi = 1; bi < bounces.Length; bi++) ok &= Mathf.Abs(rebound[bi]) < Mathf.Abs(rebound[bi - 1]);
+            rig.Settings.bounce = 0.25f;
+            cab.bounceOverride = -1; // the rest of the test runs as before step 19
+
             // ---------- Wreck and respawn ----------
             rig.Settings.damageMultiplier = 2;
             WallHit(cab, dmg, wallStart, wallYaw, 68, log, out bool hitOk);

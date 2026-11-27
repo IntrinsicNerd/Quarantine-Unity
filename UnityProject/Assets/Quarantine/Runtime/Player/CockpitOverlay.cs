@@ -260,7 +260,7 @@ namespace Quarantine
             mesh.SetVertices(new[] { new Vector3(-1, -1, 0), new Vector3(-1, 1, 0), new Vector3(1, 1, 0), new Vector3(1, -1, 0) });
             mesh.SetTriangles(new[] { 0, 1, 2, 0, 2, 3 }, 0);
             mesh.bounds = new Bounds(Vector3.zero, Vector3.one * 2);
-            quad = new GameObject("Cockpit Overlay") { hideFlags = HideFlags.DontSave };
+            quad = new GameObject("Cockpit Overlay") { hideFlags = HideFlags.DontSave, layer = OverlayLayer };
             quad.transform.SetParent(transform, false);
             quad.transform.localPosition = Vector3.forward * 1f; // only for culling: the shader ignores the transform
             quad.AddComponent<MeshFilter>().sharedMesh = mesh;
@@ -268,6 +268,17 @@ namespace Quarantine
             r.sharedMaterial = material;
             r.shadowCastingMode = ShadowCastingMode.Off; r.receiveShadows = false;
             r.lightProbeUsage = LightProbeUsage.Off; r.reflectionProbeUsage = ReflectionProbeUsage.Off;
+        }
+
+        /// <summary>The quad's layer (built-in "UI"): the step 19 rear camera leaves it out, the player camera draws every layer.</summary>
+        public const int OverlayLayer = 5;
+
+        /// <summary>A rectangle in the dash's 320×200 pixels (top-down) as a camera viewport rect for a screen of this aspect.</summary>
+        public Rect DashToViewport(RectInt r, float screenAspect)
+        {
+            float hw = BoxHalfWidth(screenAspect);
+            float X(int x) => (1 + (x / 160f - 1) * hw) / 2;
+            return Rect.MinMaxRect(X(r.xMin), 1 - r.yMax / 200f, X(r.xMax), 1 - r.yMin / 200f);
         }
 
         /// <summary>Half-width of the dash in NDC for a screen of this aspect.</summary>

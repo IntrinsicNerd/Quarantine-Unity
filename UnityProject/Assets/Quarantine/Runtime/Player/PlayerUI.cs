@@ -19,7 +19,7 @@ namespace Quarantine
         TrafficSystem traffic;
         float fpsTimer; int fpsFrames; float fps;
         WeaponSystem weapons;
-        const string Hint = "Esc pause · Tab/M map · F1 fly · F2 cab↔fly · F3 debug · F4 lanes · H HUD · C/X next/prev track · Ctrl/LMB fire · Alt next weapon";
+        const string Hint = "Esc pause · Tab/M map · F1 fly · F2 cab↔fly · F3 debug · F4 lanes · H HUD · C/X next/prev track · Ctrl/LMB fire · Alt next weapon · B look back · V cockpit/chase";
 
         void Start() // not OnEnable: PlayerRig.Awake must have loaded the settings first
         {
@@ -51,7 +51,7 @@ namespace Quarantine
             pause.Add(Menus.Button("Quit to title", FreeRoam.QuitToTitle));
             root.Add(pause);
             menu = BuildSettings(rig.Settings, () => { rig.ApplySettings(); rig.Settings.Save(); }, traffic, () => RunBenchmark(), () => Show(Page.Pause));
-            menu.Insert(menu.childCount - 1, Menus.Button("Music track list", () => Show(Page.Music))); // before Back; in-game only (needs the MusicPlayer)
+            menu.Q("settings-tab-Audio").Add(Menus.Button("Music track list", () => Show(Page.Music))); // in-game only (needs the MusicPlayer)
             root.Add(menu);
             rig.Changed += Refresh;
             Refresh();
@@ -97,12 +97,40 @@ namespace Quarantine
 
         /// <summary>The settings panel (pause menu and title screen). <paramref name="changed"/> applies and saves; a null
         /// <paramref name="benchmark"/> (title screen, no district loaded) hides the benchmark button.</summary>
-        public static ScrollView BuildSettings(GameSettings s, System.Action changed, TrafficSystem traffic, System.Action benchmark, System.Action back)
+        public static VisualElement BuildSettings(GameSettings s, System.Action changed, TrafficSystem traffic, System.Action benchmark, System.Action back)
         {
-            var panel = Menus.Panel("settings-menu", "Settings", 520);
+            // Tabbed: a fixed title + tab bar, one scrolling page per section, Back at the bottom. Each Section() starts a new tab
+            // and everything added after it goes on that tab's page (named "settings-tab-<Section>").
+            var root = new VisualElement { name = "settings-menu" };
+            Menus.Style(root, 720);
+            root.style.height = new Length(85, LengthUnit.Percent);
+            var title = new Label("Settings"); title.style.fontSize = 20; title.style.unityFontStyleAndWeight = FontStyle.Bold; title.style.color = Color.white;
+            root.Add(title);
+            var bar = new VisualElement(); bar.style.flexDirection = FlexDirection.Row; bar.style.flexWrap = Wrap.Wrap; bar.style.marginTop = 6; bar.style.marginBottom = 6;
+            root.Add(bar);
+            var pages = new System.Collections.Generic.List<(Button tab, ScrollView page)>();
+            void Select(int i)
+            {
+                lastTab = i;
+                for (int k = 0; k < pages.Count; k++)
+                {
+                    bool on = k == i;
+                    pages[k].page.style.display = on ? DisplayStyle.Flex : DisplayStyle.None;
+                    pages[k].tab.style.backgroundColor = on ? new Color(1f, 0.85f, 0.3f) : new Color(0.25f, 0.22f, 0.32f);
+                    pages[k].tab.style.color = on ? Color.black : Color.white;
+                }
+            }
+            VisualElement panel = null;
 
             void Changed() => changed();
-            void Section(string text) { var l = new Label(text); l.style.marginTop = 10; l.style.color = new Color(1f, 0.85f, 0.3f); panel.Add(l); }
+            void Section(string text)
+            {
+                var page = new ScrollView { name = "settings-tab-" + text }; page.style.flexGrow = 1;
+                int i = pages.Count;
+                var tab = new Button(() => Select(i)) { text = text }; tab.style.height = 28; tab.style.fontSize = 13; tab.style.marginRight = 2;
+                bar.Add(tab); root.Add(page); pages.Add((tab, page));
+                panel = page;
+            }
 
             Section("Display");
             var res = Screen.resolutions.Select(r => $"{r.width}x{r.height}").Distinct().Reverse().ToList();
@@ -121,6 +149,8 @@ namespace Quarantine
             panel.Add(Enum("HUD", s.hud, v => { s.hud = v; Changed(); }));
             panel.Add(Toggle("Stretch dashboard to screen width", s.hudStretch, v => { s.hudStretch = v; Changed(); }));
             panel.Add(Slider("Dash radar range (m)", s.radarRange, 50, 500, v => { s.radarRange = v; Changed(); }));
+            panel.Add(Enum("Camera view (V)", s.view, v => { s.view = v; Changed(); }));
+            panel.Add(Toggle("Rear-view inset (cockpit view; B = look back)", s.rearView, v => { s.rearView = v; Changed(); }));
 
             Section("Graphics");
             panel.Add(Toggle("Fog", s.fog, v => { s.fog = v; Changed(); }));
@@ -170,6 +200,14 @@ namespace Quarantine
             var dmg = new DropdownField("Cab durability", dmgNames, dmgIndex >= 0 ? dmgIndex : 1);
             dmg.RegisterValueChangedCallback(ev => { s.damageMultiplier = dmgValues[dmgNames.IndexOf(ev.newValue)]; Changed(); });
             panel.Add(dmg);
+            // Step 19 (BACKLOG Q1, Q2).
+            var bounceNames = new System.Collections.Generic.List<string> { "Original (25%)", "Medium (15%)", "Low (8%)", "Soft (0%)" };
+            float[] bounceValues = { 0.25f, 0.15f, 0.08f, 0f };
+            int bounceIndex = System.Array.IndexOf(bounceValues, s.bounce);
+            var bounce = new DropdownField("Wall bounce", bounceNames, bounceIndex >= 0 ? bounceIndex : 0);
+            bounce.RegisterValueChangedCallback(ev => { s.bounce = bounceValues[bounceNames.IndexOf(ev.newValue)]; Changed(); });
+            panel.Add(bounce);
+            panel.Add(Enum("Handling (Original = hover drift)", s.handling, v => { s.handling = v; Changed(); }));
             panel.Add(Toggle("Screen shake on impacts", s.screenShake, v => { s.screenShake = v; Changed(); }));
             panel.Add(Toggle("Dash flashes (low integrity)", s.flashes, v => { s.flashes = v; Changed(); }));
             panel.Add(Toggle("Pedestrian hits", s.pedHits, v => { s.pedHits = v; Changed(); }));
@@ -202,6 +240,7 @@ namespace Quarantine
             panel.Add(haz);
             panel.Add(Toggle("Fares (stop by a waving pedestrian)", s.fares, v => { s.fares = v; Changed(); }));
             panel.Add(Toggle("Fare timer (tip for being fast; never fails)", s.fareTimer, v => { s.fareTimer = v; Changed(); }));
+            panel.Add(Enum("Fare subtitles (large text)", s.subtitles, v => { s.subtitles = v; Changed(); }));
             panel.Add(Toggle("Weapons", s.weapons, v => { s.weapons = v; Changed(); }));
             panel.Add(Enum("Ammo", s.ammo, v => { s.ammo = v; Changed(); }));
 
@@ -234,9 +273,12 @@ namespace Quarantine
                 Section("Benchmark");
                 panel.Add(new Button(benchmark) { text = "Run benchmark (20 s spin with the current settings)" });
             }
-            panel.Add(Menus.Button("Back", back));
-            return panel;
+            root.Add(Menus.Button("Back", back));
+            Select(Mathf.Clamp(lastTab, 0, pages.Count - 1));
+            return root;
         }
+
+        static int lastTab; // reopen Settings on the tab you left
 
         /// <summary>Settings ▸ Run benchmark: closes the menu and runs <see cref="BenchmarkRunner"/> with the current settings;
         /// the result stays on screen (bottom left) and is appended to the runner's usual output file.</summary>
@@ -318,7 +360,7 @@ namespace Quarantine
             sb.AppendLine($"unity ({p.x:0.00}, {p.y:0.00}, {p.z:0.00}) m");
             sb.AppendLine($"engine ({e.X:0}, {e.Y:0}, {e.Z:0})");
             if (rig.mode == PlayerRig.Mode.Cab)
-                sb.Append($"speed {rig.cab.speed:0.0} m/s ({rig.cab.speed * 3.6f:0} km/h)   steer {rig.cab.steering:0.00}   hover {rig.cab.position.y - rig.cab.SupportY + rig.cab.tuning.rideHeight:0.00} m{(rig.cab.Airborne ? "   airborne" : "")}");
+                sb.Append($"speed {rig.cab.speed:0.0} m/s ({rig.cab.speed * 3.6f:0} km/h)   steer {rig.cab.steering:0.00}   hover {rig.cab.position.y - rig.cab.SupportY + rig.cab.tuning.rideHeight:0.00} m{(rig.cab.Airborne ? "   airborne" : "")}{(rig.cab.drift ? $"   drift {rig.cab.slip:0}°" : "")}");
             else
                 sb.Append($"fly speed {rig.FlySpeed:0.#} m/s (scroll to change, Shift ×{rig.cab.tuning.flyFastMultiplier:0})");
             if (traffic != null)

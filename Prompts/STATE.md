@@ -1,10 +1,10 @@
 # Quarantine Port — Run State
 STATUS: RUNNING            <!-- RUNNING | NEEDS_USER | DONE -->
-Current step: 19
+Current step: 23
 Updated: 2026-11-26
 
 ## Next action
-Wait for the user: steps 17 and 18 done. Next in order is 19 (Prompts/19_qol_toggles.md). The step 11 decomp branch ClC/step11-decomp-b79025 has its own Unity ports (enemy weapons, marker hazards, ped combat) that overlap steps 15/18: reconcile before any merge, only if the user asks. Play-mode batches run WITHOUT -quit; pass -dataPath 'C:\Games\Quarantine\Q'.
+Step 23 running (one lane). Then 22, 20. Decomp branch ClC/step11-decomp-b79025 overlaps 15/18: reconcile before any merge, only if the user asks.
 
 ## Open question
 (none blocking) S10-T06 texture upscaling skipped pending the client: optional in the prompt, needs a Real-ESRGAN download.
@@ -15,6 +15,7 @@ Wait for the user: steps 17 and 18 done. Next in order is 19 (Prompts/19_qol_tog
 - **Step 21 jukebox:** CD music plays in game; Shuffle / In order / Repeat one; C next, X previous; Music page (pause menu and Settings > Music track list): Exclude, Play now, Queue, Remove, Clear queue; custom folders: Add folder picker, typed path, on/off toggle, Remove, subfolders picked up; own-file lengths show after one play.
 - **Step 17 fares:** stop by a waving ped and the passenger screen opens (any key/click or 8 s closes it; Esc must not leave the pause menu open); while riding the dash shows DROP OFF, the km count falls, the diamond arrow and the radar white dot point the right way; Tab shows the cross and DIST/FARE/TIME; stopping at the destination shows the thanks screen and pays; fare timer counts down and tips; Fares off = no new wavers and a ride in progress is dropped; is stopping at <=0.6 m/s too strict, and do 8 m pick-up / 16 m drop-off feel right?
 - **Step 18 weapons:** Weapons On: Ctrl / left mouse fire, Alt cycles, hint shows weapon + ammo; uzi hand and flash look right; each weapon's feel, sound and size (flame, plasma); shot car explodes and a new one turns up; wall gun and blimp can be shot down (missile within ~10 deg of a blimp); Original with Weapons off: hostile cars fire volleys/missiles and integrity drops, Calm fires nothing; Limited ammo runs out and refills after a wreck. Risk: hostile fire may feel rare and the hood gun/uzi weak (30 hits per car).
+- **Step 19 QoL:** Handling Original: steer hard and brake into turns, slide feels right and not too strong (F3 shows drift angle); wall bounce head-on at Original vs Soft; rear-view inset in both HUD modes, your window size and stretched dash, covers nothing needed; hold B to look back (keyboard and pad); V chase camera follows through turns/drift and the cab sprite looks right from all angles; fare subtitles on Large are readable (never rendered in a batch: IMGUI); hint line ends with "B look back / V cockpit/chase".
 - Older: step 13-15 play-mode feel partly checked; wall guns not yet seen.
 
 ## Steps
@@ -39,11 +40,11 @@ Wait for the user: steps 17 and 18 done. Next in order is 19 (Prompts/19_qol_tog
 | 16 | 16_map_and_radar.md | DONE | map in play + Esc/Tab unchecked |
 | 17 | 17_free_roam_fares.md | DONE | play-mode checks pending (see Human checks) |
 | 18 | 18_OPTIONAL_weapons_sandbox.md | DONE | user opted in 2026-11-27: after 17; includes hostile car guns |
-| 19 | 19_qol_toggles.md | TODO | |
+| 19 | 19_qol_toggles.md | DONE | |
 | 20 | 20_fidelity_gaps.md | TODO | |
 | 21 | 21_music_jukebox.md | DONE | after 15; parallel with 16 |
 | 22 | 22_ai_profiles.md | TODO | after 23 |
-| 23 | 23_clean_hud_and_guidance.md | TODO | after 16, 17, 19 |
+| 23 | 23_clean_hud_and_guidance.md | IN PROGRESS | after 16, 17, 19 |
 
 ## Board (current step)
 | ID | Task | Owns | Deps | Owner | Status | Acceptance |
@@ -112,3 +113,6 @@ session:ghidra-decomp (step 11 decompilation, own branch ClC/step11-decomp-b7902
 - 2026-11-27 main: **Step 17 DONE** (bb4d634). FareTest PASS in 5 districts, 615 xUnit, cockpit byte-identical (re-run by main); passenger screen + dash fare panel looked at. Pay/time rules from the unmerged decomp, marked unverified
 - 2026-11-27 main: step 18 planned (one lane). Contract: weapons (default off) + ammo settings
 - 2026-11-27 main: **Step 18 DONE** (465475a). WeaponTest PASS (6 weapons x car/ped/wall, respawns, wall gun, blimp, return fire Original 20 shots / Calm 0, 5-min soak no leaks, 0.12 ms/tick), cockpit byte-identical (re-run by main); uzi + explosion stills looked at
+- 2026-11-27 main: pushed through step 18. Step 19 planned (one lane)
+- 2026-11-27 main: **Step 19 DONE** (2bf16a9). Settings, Slalom (Original path 1.26x wider; Arcade unchanged), CrashTest incl. bounce 25/15/8/0 % PASS, cockpit byte-identical (re-run by main); rear inset + chase renders looked at
+- 2026-11-27 main: Settings menu made tabbed (511b6be, user request); pushed. Step 23 planned (one lane)

@@ -22,6 +22,12 @@ namespace Quarantine
     /// <summary>Step 15. Auto = Mines + guns in Original aggression, Off in Calm.</summary>
     public enum Hazards { Auto, Off, Mines, MinesAndGuns }
     public enum Ammo { Limited, Unlimited }
+    /// <summary>Step 19 (BACKLOG Q2). Arcade = the step 07 grip (default, the user likes it); Original = the cab drifts.</summary>
+    public enum Handling { Arcade, Original }
+    /// <summary>Step 19. Chase = third person behind the cab sprite (CAB1SPR).</summary>
+    public enum CameraView { Cockpit, Chase }
+    /// <summary>Step 19: the fare line again as large text under the passenger screen. Off = only the original's pixel font.</summary>
+    public enum Subtitles { Off, Small, Medium, Large }
 
     /// <summary>Step 10b per-effect toggles. Contract shared by the post/retro lane and the lighting/materials lane:
     /// read <see cref="GameSettings.enhanced"/> in a <see cref="GameSettings.Applied"/> handler; never write here from effect code.</summary>
@@ -123,6 +129,12 @@ namespace Quarantine
         // Weapons sandbox (step 18): guessed stats until the originals are decoded
         public bool weapons = false;
         public Ammo ammo = Ammo.Limited;
+        // Quality-of-life toggles (step 19). Defaults keep the behaviour before step 19.
+        public float bounce = 0.25f;           // head-on wall rebound (BACKLOG Q1): 0.25 = the original (driving.js:467) … 0 = soft
+        public Handling handling = Handling.Arcade;
+        public bool rearView = false;          // rear camera inset (cockpit view only); B = hold to look back
+        public CameraView view = CameraView.Cockpit; // V switches
+        public Subtitles subtitles = Subtitles.Off;
         [Tooltip("CD image: a .cue file or the folder holding it (BIN/CUE with audio tracks). Empty = %QUARANTINE_CD_DIR%.")]
         public string cdPath = "";
         public string musicFolder = ""; // legacy single folder (before musicFolders): moved into the list on Load
