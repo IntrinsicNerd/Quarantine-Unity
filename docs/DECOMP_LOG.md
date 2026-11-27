@@ -416,7 +416,7 @@ Damage and ammo are in GAME.ENC (see "Cab weapons"). The descriptions give flavo
 | 3 | Slot 18 (no text) | 20 | 25 | Hit box 24×32, moves along the heading (`0x2452C`). |
 | 4 front | Headlight MG 22 cal | 1 | 150 | While fire is held: 1 ammo per 8 frames, muzzle flash on. The hit itself is handled elsewhere (Unknown). |
 | 4 | Headlight MG 33 cal | 0 | 3 | Fires the selected shell type (`DS:15DC`, from row 5) alternately from the left and right gun (`0x235EB`, table `DS:7010`). |
-| 5 shells | 20 mm / 10 gauge / 60 mm | 1 / 2 / 3 | 250 / 300 / 350 | Ammo types for the MG 33 (Likely); row 5 is never fired directly. |
+| 5 shells | 20 mm / 10 gauge / 60 mm | 1 / 2 / 3 | 250 / 300 / 350 | The **roof gun**, fired with Space (see "closing the remaining unknowns"). |
 
 - Hood, missile and mine shots use sound 7 or 19; the flamethrower uses 29; the photon spinner 22.
 - Damage scale: cars have 10–56 hit points (ENEMY.ENC). So a spike mine (50) kills almost anything, and the 22-cal gun (1) needs 10–50 hits.
@@ -526,6 +526,85 @@ Builds on Seabrook's `level_exit` functions (the password text input and compare
 - Bay tables `DS:625C` per district (not dumped).
 - What the third failed password does beyond closing the screen.
 - How SCITY's own map is used (traffic is off there: `actor_scanner_5phase` skips district 5).
+
+## 2026-11-26: closing the remaining unknowns
+These results correct or complete the earlier sections. Confidence: Verified unless marked.
+
+**Driving keys** (`handle_driving_action_keys` `0x2CB64`). The key flags are an array indexed by scan code at `DS:11458`; the base is anchored by Seabrook's note that Enter (1Ch) is the horn.
+
+| Key | Scan code | Action |
+|---|---|---|
+| Ctrl | 1Dh | Fire the selected weapon (hold) |
+| Alt | 38h | Select the next fitted weapon row 0–4 (`0x2D4CC`) |
+| Space | 39h | Fire the **roof gun**: the row-5 shell weapon, a burst of 4–6 rounds, one burst at a time (`0x26D40` → handler `0x26F28`) |
+| Tab | 0Fh | **Nitro**: speed 700 for 40 frames, uses one nitro from the repair shop (sound 30) |
+| Z | 2Ch | Hover hop (`start_player_hover(32)`) |
+| E | 12h | **Drop**: in a bomb, box or delivery job (states 2, 3, 7) it throws the package or bomb (`job_drop_package`). With any other passenger aboard it **throws the passenger out** (the fare is lost). With no passenger it is `0x2EB28` (Unknown) |
+| M | 32h | City map (not in SCITY or after a game over) |
+| Enter | 1Ch | Horn (sound 15; SB) |
+| C | 2Eh | Next CD track |
+| T | 14h | During a destroy-targets job (state 1): `0x2FE20` (Likely: show the targets) |
+| Q / W | 10h / 11h | `0x3D224` / `0x3D274` (Unknown; they also reset `DS:33EC`) |
+| P | 19h | Pause (Likely) |
+| Esc | 01h | Quit request (`DS:393C`) |
+| F10 | 44h | Sound 34 (Unknown) |
+
+**Corrections to "cab weapons":**
+- Row 5 (the 20 mm, 10 gauge and 60 mm shells) is the **roof gun on Space**, separate from the Ctrl weapon. It is not ammo for the 33-cal gun.
+- The row-4 guns fire with Ctrl like the other rows.
+
+**Corrections to "bays":**
+- A bay is a **wall face**. `check_enter_bay` matches the texture bank and image that the cab's wall contact last hit (`DS:3914`/`DS:3908`, written by `trace_district_wall_contact`) against the district's bay table (`DS:625C`: bank, image, type; 99 ends it).
+- **Bay types** (= the shop-type codes): 1 = repair shop, 3 = weapons shop, 4 = exit gate. Types 10–14 (district links) appear in no shipped table, and SCITY's table is empty.
+
+  | District | Repair shop | Weapons shop | Exit |
+  |---|---|---|---|
+  | CITY | bank 5 images 2–3 | bank 12 images 6–7 | bank 5 images 4–5 |
+  | KCITY | 5/2–3 | 10/6–7 | 10/9–10 |
+  | PCITY | 3/8–9 | 2/6–7 | 3/10–11 |
+  | JCITY | 3/0–1 | 2/8–9 | 2/10–11 |
+  | WCITY | 1/2–3 | 1/6–7 | 1/4–5 |
+
+- **Tunnel exit:** request 4 is raised when the cab's block has a value above 0x94 in the per-block state table `DS:A1570`. That table is filled per district by `reset_district_state_table` from the list at `DS:AE20`. Likely: SCITY's tunnel-end blocks carry these values.
+
+**Weapon damage, completed:**
+- The ENEMY.ENC damage words are used as follows:
+  - word 0: enemy bullets;
+  - word 3: explosions (rockets, map mines);
+  - word 4: enemy missiles;
+  - word 5: the spin-attack shots (`0x21E90`);
+  - word 7: wall-gun tracers (`0x4D488`);
+  - word 8: the marker-50/53 turrets (`0x4F17F`);
+  - word 9: dropped mines (0).
+  
+  Each is read as a dword shifted right 16, i.e. the next word.
+- **Bumper bombs** (`0x23DF0`) set the hit points of any car or pedestrian they touch to 0: an instant kill (hit kind 7 for cars, 2 for pedestrians).
+- **Remote bomber** (`0x29CC8`): after its flight the bombs drop. For 3 frames, `DS:3894` = 1 kills every non-wreck actor inside a 1024-unit (64 m) box around the bomb (`0x20164`).
+- **Photon spinner** (`0x296AC`): steps an animation table (`DS:423E`). At step 7 it launches a beam (`0x354B4`) at speed 240, and `0x243AC(1)` applies the effect. The effect itself is Unknown (Likely an area kill like the bomber).
+- **Attack mode 1** (tail and shoot) is **never assigned**: every writer of `+0x64` sets 0, 2, 3 or 4. Likely dead code.
+
+**Job kinds 6 and 9 (Likely):**
+- **RING O TREES** (kind 6): a spawner (`0x20DD4`) drops up to 60 gang members from the sky, one every 5/12–9/12 s. They land and turn into armed thugs. The job is won after **30 kills** (`DS:390C` = 30, lowered by each kill of a counted actor). The success text ("YOU ROPED THEM DOGIES") fits.
+- **DUMP A LUMP** (kind 9): a spawner (`0x4F524`) places **15 objects** (marker-54 actors: collision class 7, 1 hp, persistent) at fixed park positions (`DS:C6C2` + 0x4700/0x2B00). Destroy them all.
+
+**Remaining markers and types (Likely):**
+- **Marker 39** (`0x4CF98`): a road trap. While the cab is in the same 3-cell (4 cells when fast) square, it throws a grenade (`0x4D2A0`) every 1.7 s.
+- **Markers 51/55** (`0x4DD90`): a missile post. Every 2.5 s it fires an enemy missile toward the cab's side (east or west), sweeping 8 angles.
+- **Marker 54** (`0x4E430`): the PCITY "lump" object above.
+- **Type 11:** the hoverboy rival (job kind 8).
+- **Type 12** (`0x203B8`): a timed bomb on the ground; when its timer ends it does 12 damage to the cab within 200 units.
+- **Type 13** (`0x206B8`): a dropped thug landing; it then becomes type 8.
+- **Type 14** (`0x20830`): falls under gravity, then becomes a type-1 wreck.
+- **Type 15** (`0x2096C`): sinks below the floor and is retired.
+
+**Still Unknown after this pass:**
+- The photon spinner's damage; the 22-cal gun's hit code; the missiles' flight speeds and turn rates.
+- Keys Q, W, F10 and E with no passenger.
+- The hoverboy rival's behaviour.
+- The volley and bomb-trail pattern tables (`DS:5B60`, `DS:5C34`).
+- What v5 means in delivery job records.
+- The original's frame rate.
+- Run-time confirmation of anything.
 
 ## How to close the unknowns
 | Unknown | Method | Who | Cost |
