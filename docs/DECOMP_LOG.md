@@ -530,7 +530,7 @@ Builds on Seabrook's `level_exit` functions (the password text input and compare
 ## 2026-11-26: closing the remaining unknowns
 These results correct or complete the earlier sections. Confidence: Verified unless marked.
 
-**Driving keys** (`handle_driving_action_keys` `0x2CB64`). The key flags are an array indexed by scan code at `DS:11458`; the base is anchored by Seabrook's note that Enter (1Ch) is the horn.
+**Driving keys** (`handle_driving_action_keys` `0x2CB64`). The key flags are an array indexed by scan code at `DS:1458`; the base is anchored by Seabrook's note that Enter (1Ch) is the horn.
 
 | Key | Scan code | Action |
 |---|---|---|
