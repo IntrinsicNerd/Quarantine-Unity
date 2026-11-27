@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
@@ -98,7 +99,13 @@ namespace Quarantine
         public Hazards EffectiveHazards => hazards != Hazards.Auto ? hazards : aggression == Aggression.Original ? Hazards.MinesAndGuns : Hazards.Off;
         // Audio
         public float masterVolume = 1f, effectsVolume = 0.8f, musicVolume = 0.6f;
-        public MusicSource musicSource = MusicSource.CD;
+        public MusicSource musicSource = MusicSource.CD; // legacy (before step 21): migrated into the two toggles on Load
+        // Music jukebox (step 21): both on = one combined library, both off = no music
+        public bool musicOriginal = true, musicCustom = false;
+        public bool musicShuffle = false, musicRepeatOne = false;
+        public List<string> musicExcluded = new List<string>(); // track keys ("cd:02", "file:name.ogg"), never played
+        // Map and radar (step 16)
+        public float radarRange = 150f;        // m, dash radar radius
         [Tooltip("CD image: a .cue file or the folder holding it (BIN/CUE with audio tracks). Empty = %QUARANTINE_CD_DIR%.")]
         public string cdPath = "";
         [Tooltip("Folder of your own .ogg/.wav/.mp3 files.")]
@@ -117,7 +124,12 @@ namespace Quarantine
             string json = PlayerPrefs.GetString(prefix + "Settings", "");
             if (json.Length > 0)
             {
-                try { JsonUtility.FromJsonOverwrite(json, s); }
+                try
+                {
+                    JsonUtility.FromJsonOverwrite(json, s);
+                    if (!json.Contains("\"musicOriginal\"")) // saved before step 21: map the old single source onto the toggles
+                    { s.musicOriginal = s.musicSource == MusicSource.CD; s.musicCustom = s.musicSource == MusicSource.Folder; }
+                }
                 catch (Exception e) { Debug.LogWarning("Quarantine: settings reset, could not read them: " + e.Message); }
             }
             s.prefix = prefix;
