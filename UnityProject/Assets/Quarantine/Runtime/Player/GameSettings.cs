@@ -135,6 +135,10 @@ namespace Quarantine
         public bool rearView = false;          // rear camera inset (cockpit view only); B = hold to look back
         public CameraView view = CameraView.Cockpit; // V switches
         public Subtitles subtitles = Subtitles.Off;
+        // Clean HUD and route guidance (step 23)
+        public float hudScale = 1f, hudOpacity = 0.9f;
+        public CleanHudElements hudShow = new CleanHudElements();
+        public GuidanceStyle guidance = GuidanceStyle.Off; // off by default
         [Tooltip("CD image: a .cue file or the folder holding it (BIN/CUE with audio tracks). Empty = %QUARANTINE_CD_DIR%.")]
         public string cdPath = "";
         public string musicFolder = ""; // legacy single folder (before musicFolders): moved into the list on Load
@@ -216,6 +220,9 @@ namespace Quarantine
             Applied?.Invoke(this, cam);
         }
     }
+
+    /// <summary>Step 23: which Clean HUD elements are shown (all on by default).</summary>
+    [Serializable] public sealed class CleanHudElements { public bool integrity = true, speed = true, compass = true, money = true, clock = true, fare = true, weapon = true, radar = true, warning = true; }
 
     /// <summary>One custom music folder (step 21): an album or a whole collection; off = kept in the list but not played.</summary>
     [Serializable] public sealed class MusicFolder { public string path = ""; public bool enabled = true; }

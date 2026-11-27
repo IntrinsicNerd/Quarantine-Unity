@@ -1,13 +1,22 @@
 // Vertex-coloured unlit lines for debug overlays (lane graph). No game data.
+// Step 23: blend / depth / cull are properties (defaults = the old fixed state), so the guidance ribbon and arrow reuse it.
 Shader "Quarantine/DebugLines"
 {
+    Properties
+    {
+        [HideInInspector] _SrcBlend ("Src blend", Float) = 1     // One
+        [HideInInspector] _DstBlend ("Dst blend", Float) = 0     // Zero
+        [HideInInspector] _ZTest ("ZTest", Float) = 4            // LessEqual
+        [HideInInspector] _Cull ("Cull", Float) = 0              // Off
+    }
     SubShader
     {
         Tags { "RenderPipeline" = "UniversalPipeline" "Queue" = "Overlay" "RenderType" = "Opaque" }
         Pass
         {
             Tags { "LightMode" = "UniversalForward" }
-            ZWrite Off ZTest LEqual Cull Off
+            Blend [_SrcBlend] [_DstBlend]
+            ZWrite Off ZTest [_ZTest] Cull [_Cull]
             HLSLPROGRAM
             #pragma vertex vert
             #pragma fragment frag

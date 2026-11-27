@@ -19,12 +19,16 @@ namespace Quarantine
         TrafficSystem traffic;
         float fpsTimer; int fpsFrames; float fps;
         WeaponSystem weapons;
+        /// <summary>Step 23 Clean HUD overlay.</summary>
+        public CleanHud Hud { get; private set; }
         const string Hint = "Esc pause · Tab/M map · F1 fly · F2 cab↔fly · F3 debug · F4 lanes · H HUD · C/X next/prev track · Ctrl/LMB fire · Alt next weapon · B look back · V cockpit/chase";
 
         void Start() // not OnEnable: PlayerRig.Awake must have loaded the settings first
         {
             var root = GetComponent<UIDocument>().rootVisualElement;
             root.Clear();
+            Hud = new CleanHud(rig); // step 23, first so every menu draws over it
+            root.Add(Hud.Root);
             debug = new Label { name = "debug-hud" };
             debug.style.position = Position.Absolute; debug.style.left = 8; debug.style.top = 8;
             debug.style.color = Color.white; debug.style.backgroundColor = new Color(0, 0, 0, 0.6f);
@@ -151,6 +155,22 @@ namespace Quarantine
             panel.Add(Slider("Dash radar range (m)", s.radarRange, 50, 500, v => { s.radarRange = v; Changed(); }));
             panel.Add(Enum("Camera view (V)", s.view, v => { s.view = v; Changed(); }));
             panel.Add(Toggle("Rear-view inset (cockpit view; B = look back)", s.rearView, v => { s.rearView = v; Changed(); }));
+
+            // Step 23: the Clean HUD (shown when the dash is not) and route guidance.
+            Section("HUD");
+            panel.Add(Enum("Route guidance (to the fare destination)", s.guidance, v => { s.guidance = v; Changed(); }));
+            panel.Add(Slider("Clean HUD scale", s.hudScale, 0.5f, 2f, v => { s.hudScale = v; Changed(); }));
+            panel.Add(Slider("Clean HUD opacity", s.hudOpacity, 0.2f, 1f, v => { s.hudOpacity = v; Changed(); }));
+            var hs = s.hudShow;
+            panel.Add(Toggle("Integrity bar", hs.integrity, v => { hs.integrity = v; Changed(); }));
+            panel.Add(Toggle("Low-integrity warning", hs.warning, v => { hs.warning = v; Changed(); }));
+            panel.Add(Toggle("Radar", hs.radar, v => { hs.radar = v; Changed(); }));
+            panel.Add(Toggle("Compass heading", hs.compass, v => { hs.compass = v; Changed(); }));
+            panel.Add(Toggle("Clock", hs.clock, v => { hs.clock = v; Changed(); }));
+            panel.Add(Toggle("Speed", hs.speed, v => { hs.speed = v; Changed(); }));
+            panel.Add(Toggle("Money", hs.money, v => { hs.money = v; Changed(); }));
+            panel.Add(Toggle("Fare state", hs.fare, v => { hs.fare = v; Changed(); }));
+            panel.Add(Toggle("Weapon and ammo", hs.weapon, v => { hs.weapon = v; Changed(); }));
 
             Section("Graphics");
             panel.Add(Toggle("Fog", s.fog, v => { s.fog = v; Changed(); }));
@@ -333,6 +353,7 @@ namespace Quarantine
             if (fpsTimer >= 0.25f) { fps = fpsFrames / fpsTimer; fpsFrames = 0; fpsTimer = 0; }
             if (rig.DebugHud && !rig.MenuOpen && traffic != null && UnityEngine.InputSystem.Keyboard.current?.f4Key.wasPressedThisFrame == true) traffic.showLanes = !traffic.showLanes;
             if (rig.DebugHud) debug.text = DebugText();
+            Hud.Update(Time.time);
             // Step 18: the selected weapon and its ammo, beside the key hints, while Weapons is on.
             if (weapons == null) weapons = rig.GetComponent<WeaponSystem>();
             string h = rig.Settings.weapons && weapons != null

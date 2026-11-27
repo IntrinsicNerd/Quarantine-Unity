@@ -99,7 +99,7 @@ namespace Quarantine
         public void Tick(float dt)
         {
             if (rig == null || rig.mode != PlayerRig.Mode.Cab) return;
-            if (!Enabled) { Riding = false; return; } // switched off mid-ride: the passenger quietly leaves, unpaid
+            if (!Enabled) { if (Riding) Guidance.Clear(); Riding = false; return; } // switched off mid-ride: the passenger quietly leaves, unpaid
             if (traffic == null) traffic = rig.GetComponent<TrafficSystem>();
             if (traffic == null || !traffic.Ready || traffic.peds == null) return;
             var cab = rig.cab;
@@ -137,6 +137,7 @@ namespace Quarantine
             Price = rules.Price(district, c, rng.Next(16));
             LimitSeconds = rules.LimitSeconds(district, c, rng.Next(10));
             Elapsed = 0; Riding = true;
+            Guidance.SetTarget(dest); // step 23
             OpenScreen(FareLine.Offer);
             return true;
         }
@@ -144,6 +145,7 @@ namespace Quarantine
         void Arrive()
         {
             Riding = false;
+            Guidance.Clear();
             bool timed = Settings != null && Settings.fareTimer;
             bool late = timed && Elapsed > LimitSeconds;
             int tip = timed && !late ? Mathf.RoundToInt(Price * TipShare) : 0;
