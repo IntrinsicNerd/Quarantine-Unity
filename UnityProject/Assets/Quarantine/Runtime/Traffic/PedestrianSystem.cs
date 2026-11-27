@@ -42,6 +42,8 @@ namespace Quarantine
             public int walker, edge, from, to, pending;
             public float s, speed, timer, waited, anim, fleeUntil;
             public State state;
+            /// <summary>Roadmap B2: the MAP cell of the marker this ped came from (-1 = ambient).</summary>
+            public int markerCell = -1;
             public Vector3 pos, prevPos, fwd;
         }
 
@@ -222,7 +224,7 @@ namespace Quarantine
             while (originalTimer >= interval)
             {
                 originalTimer -= interval;
-                if (LivePeds < TargetPeds) TrySpawnOriginal(cx, cy);
+                if (LivePeds + (traffic != null ? traffic.LiveMarkerCars : 0) < TargetPeds) TrySpawnOriginal(cx, cy);
             }
         }
 
@@ -255,9 +257,35 @@ namespace Quarantine
             if (deg == 0) return false;
             int e = adjList[adjStart[node] + rng.Next(deg)];
             if (edgeCross[e]) { OriginalSpawnFails[3]++; return false; }
+            return Spawn(node, e, OriginalAi.RollPed(rng.Next(3), district), -1);
+        }
+
+        /// <summary>Roadmap B2: a marker pedestrian (42/45 armed, 43 standing) on a walkway node of MAP cell (x, y). False
+        /// when the 10 ped slots are full, the profile is not Original, or the cell has no usable node.</summary>
+        public bool SpawnMarkerPed(int x, int y, bool armed)
+        {
+            if (!Profile.originalWindow || LivePeds + (traffic != null ? traffic.LiveMarkerCars : 0) >= TargetPeds || x < 0 || y < 0 || x >= cellMap.Width || y >= cellMap.Height) return false;
+            var nodes = cellNodes[x + y * cellMap.Width];
+            if (nodes.Length == 0) return false;
+            int node = nodes[rng.Next(nodes.Length)];
+            int deg = adjStart[node + 1] - adjStart[node];
+            if (deg == 0) return false;
+            int e = adjList[adjStart[node] + rng.Next(deg)];
+            if (edgeCross[e]) return false;
+            return Spawn(node, e, armed ? OriginalAi.PedKind.Armed : OriginalAi.PedKind.Standing, x + y * cellMap.Width);
+        }
+
+        public bool MarkerInUse(int cell)
+        {
+            for (int i = 0; i < peds.Count; i++) if (peds[i].active && peds[i].markerCell == cell) return true;
+            return false;
+        }
+
+        bool Spawn(int node, int e, OriginalAi.PedKind kind, int markerCell)
+        {
             var ped = FreePed();
             if (ped == null) return false;
-            var kind = OriginalAi.RollPed(rng.Next(3), district);
+            ped.markerCell = markerCell;
             ped.edge = e; ped.from = node; ped.to = Other(e, node); ped.s = 0;
             ped.fleeing = false; ped.anim = (float)rng.NextDouble() * 2; ped.pending = -1;
             // Walkers draw from the series' second file (our walker B), armed peds from the first (walker A).

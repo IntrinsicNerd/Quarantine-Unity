@@ -606,6 +606,33 @@ These results correct or complete the earlier sections. Confidence: Verified unl
 - The original's frame rate.
 - Run-time confirmation of anything.
 
+## 2026-11-26: the marker scan and marker vehicles (for roadmap B2)
+Confidence: Verified (disassembly, and the tables are checked against SKIPIT.EXE by `Marker_tables_match_the_exe`) unless marked.
+
+**Which cell is scanned** (`select_actor_scan_cell` `0x25590`, used by scanner phases 1 and 4):
+- The cell is **5 cells ahead** of the cab along its heading, snapped to 90° (heading 0 = +y, 90 = +x, 180 = −y, 270 = −x).
+- Sideways it is offset by column − 2 (−2…+2). The offset always counts along the positive x or y axis, whichever way the cab faces (offset table `DS:6064`: 4 headings × 5 columns of (dx, dy)).
+- The column steps through the list at `DS:60B4`: 2,2,2,1,2,3,2,2,1,2,3,1,2,2,2,1,0,3,2,3,1, then 99, which wraps it to the start. So the centre column is scanned most often.
+
+**Spawning** (`allocate_map_marker_actor` `0x253E8`):
+- The MAP word must have a marker (word >> 10 ≠ 0) and its used bit 0x80 clear.
+- The actor goes into the first free slot of the 20-entry list at `DS:30F8`. So marker actors share their slots with the ambient cars and pedestrians.
+
+**Marker 34, parked vehicle** (`0x177AC`):
+- kind = `DS:42C6[district]` = CITY 1, KCITY 1, PCITY 0, JCITY 3, WCITY 1 (BTANKER, PUMTFR1, MONSTSPR, BOSSGUY, TARGSPR1);
+- variant 3 (the best-armed one), sub-state 14;
+- placed at the cell centre (corner + 256 on both axes).
+- Its heading is the word at `DS:42B2 + 12·(class − 1)`, where class is the COLLDAT class of the cell (`read_current_district_cell` → `DS:37BE`). That gives class 1 → 270 and class 2 → 0; any other class reads past the table into `DS:42C6`.
+- **Open question:** by our naming, class 1 is a N–S straight, yet 270 is along −x. Either the parked car faces across the road, or our axis naming is off for this table. The port faces it along the lane until this is checked by eye.
+
+**Marker 35, stopped vehicle** (`0x17920`):
+- kind = `DS:42D0[district][rand & 1]`: CITY 4/5, KCITY 1/3, PCITY 0/3, JCITY 1/2, WCITY 4/5;
+- variant rand % 4, sub-state 11;
+- random heading (a random byte);
+- cell centre.
+
+**Markers 38 flyers:** kind = `DS:B4EC[district]` = 6, 6, 5, 4, 0. Those are the blimp in CITY, KCITY and WCITY and the spinner in PCITY and JCITY.
+
 ## How to close the unknowns
 | Unknown | Method | Who | Cost |
 |---|---|---|---|

@@ -204,6 +204,7 @@ The original notes from SB (RESEARCH §3) are kept below.
 - Duck TrueMotion 1, 320×184. Intro and outro videos. Out of scope.
 
 ## Open questions
+- **Parked-car heading table `DS:42B2` (SKIPIT.EXE, 2026-11-26):** marker 34 reads its heading from this table by the cell's COLLDAT class: class 1 → 270, class 2 → 0. By our naming class 1 is a N–S straight, but heading 270 is along −x. So either parked cars face across the road, or the class-to-axis naming differs for this table. The port faces parked cars along the lane. Check by eye in the original (see DECOMP_LOG "marker scan").
 0. **CITY placements overrun OBJECTS.SPR.** CITY.BLK placements use images 0–48, but OBJECTS.SPR has 23 entries, so 14 of 539 don't resolve: slots 0, 1, 3, 9, 10, 15, 16, 19, 21, 78, 79 and 80, images 23/26/43/48, all in cells the MAP uses.
    - CITYOBJ.SPR has 14 entries (19 in the DOS release), so it doesn't explain them.
    - `KOBJECTS.SPR` has exactly 49 entries. Maybe a coincidence, maybe the real bank.

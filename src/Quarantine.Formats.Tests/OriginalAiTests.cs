@@ -116,4 +116,28 @@ public class OriginalAiTests
         Assert.Equal(OriginalAi.Shot.Rear, OriginalAi.Decide(ram, 40, 2, 0, out flat)); Assert.True(flat);
         Assert.Equal(OriginalAi.Shot.None, OriginalAi.Decide(OriginalAi.Attack.RivalCab, 10, 0, 2, out flat)); Assert.False(flat);
     }
+    [GameDataFact]
+    public void Marker_tables_match_the_exe()
+    {
+        var exe = System.IO.File.ReadAllBytes(TestData.PathOf("SKIPIT.EXE"));
+        int Word(int ds) => (short)(exe[0x7D600 + ds] | exe[0x7D600 + ds + 1] << 8);
+        // DS:60B4 column list, terminated by 99.
+        for (int i = 0; i < OriginalAi.MarkerScanColumns.Length; i++) Assert.Equal(OriginalAi.MarkerScanColumns[i], Word(0x60B4 + 2 * i));
+        Assert.Equal(99, Word(0x60B4 + 2 * OriginalAi.MarkerScanColumns.Length));
+        // DS:6064: 4 headings (0 = +y, 90 = +x, 180 = -y, 270 = -x) x 5 columns of (dx, dy).
+        var fwd = new[] { (0, 1), (1, 0), (0, -1), (-1, 0) };
+        for (int q = 0; q < 4; q++)
+            for (int c = 0; c < 5; c++)
+                Assert.Equal((Word(0x6064 + q * 20 + c * 4), Word(0x6066 + q * 20 + c * 4)), OriginalAi.MarkerScanOffset(fwd[q].Item1, fwd[q].Item2, c));
+        for (int d = 0; d < 5; d++)
+        {
+            Assert.Equal(OriginalAi.ParkedKind[d], Word(0x42C6 + 2 * d));
+            Assert.Equal(OriginalAi.StoppedKinds[d][0], Word(0x42D0 + 4 * d));
+            Assert.Equal(OriginalAi.StoppedKinds[d][1], Word(0x42D2 + 4 * d));
+            Assert.Equal(OriginalAi.FlyerKind[d], Word(0xB4EC + 2 * d));
+        }
+        Assert.Equal(OriginalAi.MarkerActor.ParkedCar, OriginalAi.MarkerKind(34));
+        Assert.Equal(OriginalAi.MarkerActor.None, OriginalAi.MarkerKind(47));
+        Assert.Equal(OriginalAi.MarkerActor.Other, OriginalAi.MarkerKind(41));
+    }
 }

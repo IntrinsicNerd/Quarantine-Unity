@@ -1,5 +1,28 @@
 # Progress
 
+## Roadmap B2: marker actors — FIRST SLICE DONE (2026-11-26, branch ClC/step11-decomp-b79025)
+- **Decoded:**
+  - the marker scan (`select_actor_scan_cell` `0x25590`: 5 cells ahead, column pattern `DS:60B4`, offsets `DS:6064`);
+  - the parked and stopped car kinds (`DS:42C6`, `DS:42D0`);
+  - the flyer kinds (`DS:B4EC`).
+
+  See DECOMP_LOG "the marker scan and marker vehicles".
+- **Open question:** the parked-car heading table `DS:42B2` (FORMATS.md).
+- **Formats:** `OriginalAi.MarkerScanColumns`, `MarkerScanOffset`, `ParkedKind`, `StoppedKinds`, `FlyerKind`, `MarkerKind`. Test `Marker_tables_match_the_exe` checks them against SKIPIT.EXE.
+- **Unity:**
+  - `TrafficSystem.ScanMarker` spawns parked and stopped cars (34/35), which stand still and use their B1 weapons;
+  - `PedestrianSystem.SpawnMarkerPed` spawns marker 42/45 thugs and 43 standing figures;
+  - a new setting, "Map-marker actors (Original)".
+- **Verified:** `AiProfileTest.MarkerSoakBatch` PASS. Over 2 minutes per district on a scripted lane route:
+  - a few marker cars and up to 22 marker pedestrians (WCITY);
+  - no marker car moved;
+  - no marker cell was used twice;
+  - nothing was live 6+ cells away, and nothing was live in Calm.
+
+  The OriginalSoak, Weapons, Hostile and Hazard tests still PASS.
+- **Unverified:** how often marker actors appear in real play. The scripted route rarely puts a marker cell exactly in the scanned row. Not checked by eye.
+- **Not ported yet:** markers 31–33, 36–41, 44, 48, 50–55 (see TRAFFIC.md).
+
 ## Roadmap B1: Original enemy weapons — DONE (2026-11-26, branch ClC/step11-decomp-b79025)
 - **Formats:** `EnemyTables.Weapons` (front gun and rear weapon per variant) and `Damage` (per-district damage words); `OriginalAi.AttackFor`, `Decide` (the fire zones), and the weapon constants. Tests: `Enemy_weapons_and_damage_match_the_decoded_values`, `Attack_modes_and_fire_zones`.
 - **Unity:** Original cars roll their weapons at spawn, use the decoded attack modes, and fire bullets, rockets, missiles, homing missiles, spin shots and mines (`TrafficSystem.OriginalAttack`, `HazardSystem` `EnemyShots.cs`). New setting "Enemy weapons (Original)"; the step 15 hostile share is now "Extra hostile drivers" with an Off option.

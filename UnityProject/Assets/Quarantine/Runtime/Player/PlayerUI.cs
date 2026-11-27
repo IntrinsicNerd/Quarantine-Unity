@@ -183,6 +183,7 @@ namespace Quarantine
             share.RegisterValueChangedCallback(ev => { s.hostileShare = shareValues[shareNames.IndexOf(ev.newValue)]; Changed(); });
             panel.Add(share);
             panel.Add(Toggle("Enemy weapons (Original)", s.enemyWeapons, v => { s.enemyWeapons = v; Changed(); }));
+            panel.Add(Toggle("Map-marker actors (Original)", s.markerActors, v => { s.markerActors = v; Changed(); }));
             var hazNames = new System.Collections.Generic.List<string> { "Auto (by Car AI)", "Off", "Mines only", "Mines + guns" };
             var haz = new DropdownField("Hazards", hazNames, (int)s.hazards);
             haz.RegisterValueChangedCallback(ev => { s.hazards = (Hazards)hazNames.IndexOf(ev.newValue); Changed(); });

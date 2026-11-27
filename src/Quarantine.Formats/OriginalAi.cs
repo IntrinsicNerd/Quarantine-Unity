@@ -110,6 +110,35 @@ namespace Quarantine.Formats
 
         static int Exits(int mask) => (mask & 1) + (mask >> 1 & 1) + (mask >> 2 & 1) + (mask >> 3 & 1);
 
+        // ---------- Map-marker actors (roadmap B2; docs/DECOMP_LOG.md "Marker callbacks", "marker actors") ----------
+
+        /// <summary>DS:60B4: the column (0–4) of each successive marker scan, ending in 99 (select_actor_scan_cell 0x25590).</summary>
+        public static readonly int[] MarkerScanColumns = { 2, 2, 2, 1, 2, 3, 2, 2, 1, 2, 3, 1, 2, 2, 2, 1, 0, 3, 2, 3, 1 };
+        /// <summary>Phases 1 and 4 of the 5-phase scanner each look at one MAP cell for a marker.</summary>
+        public const int MarkerScansPerCycle = 2;
+
+        /// <summary>DS:6064: the scanned cell, 5 cells ahead of the cab's cell along its heading (<paramref name="fdx"/>,
+        /// <paramref name="fdy"/>: a unit map axis, +y = next row) and <paramref name="column"/> − 2 cells across, counted along
+        /// the positive x or y axis whichever way the cab faces.</summary>
+        public static (int Dx, int Dy) MarkerScanOffset(int fdx, int fdy, int column) => fdx == 0 ? (column - 2, 5 * fdy) : (5 * fdx, column - 2);
+
+        /// <summary>DS:42C6: marker 34's parked vehicle, an ENEMY.ENC kind per district, always variant 3 (sub-state 14).</summary>
+        public static readonly int[] ParkedKind = { 1, 1, 0, 3, 1 };
+        public const int ParkedVariant = 3;
+        /// <summary>DS:42D0: marker 35's stopped vehicle, one of two kinds per district (rand &amp; 1), variant rand % 4.</summary>
+        public static readonly int[][] StoppedKinds = { new[] { 4, 5 }, new[] { 1, 3 }, new[] { 0, 3 }, new[] { 1, 2 }, new[] { 4, 5 } };
+        /// <summary>DS:B4EC: the flyer kind of markers 38 per district (blimps and spinners).</summary>
+        public static readonly int[] FlyerKind = { 6, 6, 5, 4, 0 };
+
+        /// <summary>What a marker spawns, for the markers ported so far (B2 first slice).</summary>
+        public enum MarkerActor { None, Mine, ParkedCar, StoppedCar, ArmedThug, StandingFigure, Other }
+        public static MarkerActor MarkerKind(int marker) =>
+            marker >= 1 && marker <= 3 ? MarkerActor.Mine :
+            marker == 34 ? MarkerActor.ParkedCar : marker == 35 ? MarkerActor.StoppedCar :
+            marker == 42 || marker == 45 ? MarkerActor.ArmedThug : marker == 43 ? MarkerActor.StandingFigure :
+            marker == 0 || marker == 46 || marker == 47 || marker == 49 || marker == 52 || marker >= 56 && marker <= 59 || marker > 63 ? MarkerActor.None :
+            MarkerActor.Other;
+
         // ---------- Vehicle weapons and attack modes (docs/DECOMP_LOG.md "Vehicle weapons and attack modes") ----------
 
         /// <summary>Front gun types (+0x5C, 0x227D8): 1 volley, 2 rocket, 3 missile, 6 homing missile. Others: none.</summary>

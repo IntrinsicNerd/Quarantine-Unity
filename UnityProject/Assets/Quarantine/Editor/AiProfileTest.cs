@@ -57,7 +57,7 @@ namespace Quarantine.Editor
                 if (peds != null && peds.LivePeds > pedsBefore) pedSpawnSum += peds.LivePeds - pedsBefore;
                 if (!original || k < ticks / 2 + Mathf.RoundToInt(60 / dt)) continue; // let the window settle after the switch back
                 t.IsRoadCell(cab.position, out int cx, out int cy);
-                maxCars = Mathf.Max(maxCars, t.LiveCars);
+                maxCars = Mathf.Max(maxCars, t.LiveCars - t.LiveMarkerCars); // ambient cars; marker cars use the ped slots (B2)
                 foreach (var c in t.cars)
                 {
                     if (!c.active) continue;
@@ -69,7 +69,7 @@ namespace Quarantine.Editor
                 }
                 if (peds != null)
                 {
-                    maxPeds = Mathf.Max(maxPeds, peds.LivePeds);
+                    maxPeds = Mathf.Max(maxPeds, peds.LivePeds + t.LiveMarkerCars);
                     foreach (var p in peds.peds)
                     {
                         if (!p.active) continue;
@@ -83,6 +83,77 @@ namespace Quarantine.Editor
             log.AppendLine($"{stem} [Original]: {t.Status}; max live cars {maxCars}, max live peds {maxPeds}, far cars {farCars}, far peds {farPeds}, " +
                            $"off-road {offRoad}, car spawns {carSpawnSum}, ped spawns {pedSpawnSum}, mean car cell distance {(spawnSamples > 0 ? spawnCellSum / spawnSamples : 0):0.0}, " +
                            $"stuck respawns {t.StuckRespawns}, ped spawn fails walk/trig/nodes/crosswalk {(peds != null ? string.Join("/", peds.OriginalSpawnFails) : "-")} → {(ok ? "PASS" : "FAIL")}");
+            return ok;
+        }
+
+        /// <summary>Roadmap B2 batch: MAP-marker cars (34/35) and pedestrians (42/43/45). -executeMethod
+        /// Quarantine.Editor.AiProfileTest.MarkerSoakBatch -dataPath dir [-minutes 3] [-out log]. The cab drives the lanes at
+        /// 20 m/s. Fails if a marker car moves, two live actors hold one marker cell, a marker actor is live 6+ cells from the
+        /// cab, no marker actor spawns in any district, or one is live in Calm.</summary>
+        public static void MarkerSoakBatch()
+        {
+            var log = new StringBuilder();
+            bool pass = true;
+            float minutes = float.TryParse(BatchArgs.Get("-minutes"), out var m) ? m : 3;
+            int spawned = 0;
+            try
+            {
+                var g = TrafficTest.Data();
+                foreach (var stem in Districts) pass &= Markers(stem, g, minutes, log, ref spawned);
+            }
+            catch (Exception e) { log.AppendLine("EXCEPTION " + e); pass = false; }
+            if (spawned == 0) { log.AppendLine("no marker actor spawned in any district"); pass = false; }
+            log.AppendLine(pass ? "MARKER SOAK PASS" : "MARKER SOAK FAIL");
+            TrafficTest.Finish(log, pass);
+        }
+
+        static bool Markers(string stem, GameData g, float minutes, StringBuilder log, ref int totalSpawned)
+        {
+            var t = TrafficTest.Open(stem, g, out var rig);
+            var cab = rig.cab;
+            var s = rig.Settings;
+            s.carAi = AiProfile.Original; s.pedAi = AiProfile.Original; s.hostileShare = 0; s.enemyWeapons = false; s.markerActors = true;
+            var map = g.GetMap(Textures.Districts[Array.FindIndex(Textures.Districts, d => d.Stem == stem)]);
+            int[] counts = new int[64];
+            foreach (var w in map.Words) counts[w >> 10]++;
+            float dt = 1f / t.tuning.tickRate;
+            int ticks = Mathf.RoundToInt(minutes * 60 / dt), calmTicks = Mathf.RoundToInt(20 / dt);
+            var rnd = new System.Random(13);
+            int edge = t.RandomLaneEdge(rnd); float pos = 0; const float cabSpeed = 20;
+            int moved = 0, dupes = 0, far = 0, calmLive = 0, maxParked = 0;
+            var held = new System.Collections.Generic.HashSet<int>();
+            for (int k = 1; k <= ticks + calmTicks; k++)
+            {
+                bool calm = k > ticks;
+                s.carAi = calm ? AiProfile.Calm : AiProfile.Original;
+                pos += cabSpeed * dt;
+                while (pos >= t.LaneEdgeLength(edge)) { pos -= t.LaneEdgeLength(edge); int n = t.NextLaneEdge(edge); edge = n >= 0 ? n : t.RandomLaneEdge(rnd); }
+                var cp = t.Eval(edge, pos, out var cf);
+                cab.Teleport(cp + Vector3.up * 2, Mathf.Atan2(cf.x, cf.z) * Mathf.Rad2Deg); cab.speed = cabSpeed;
+                rig.PlaceCamera();
+                t.Tick(dt, rig.cam);
+                t.IsRoadCell(cab.position, out int cx, out int cy);
+                held.Clear();
+                int parked = 0;
+                foreach (var c in t.cars)
+                {
+                    if (!c.active || !c.parked) continue;
+                    parked++;
+                    if (calm) calmLive++;
+                    if (c.prevPos != c.pos || c.speed != 0) moved++;
+                    if (!held.Add(c.markerCell)) dupes++;
+                    t.IsRoadCell(c.pos, out int x, out int y);
+                    if (OriginalAi.Retire(x - cx, y - cy)) far++;
+                }
+                if (t.peds != null)
+                    foreach (var p in t.peds.peds)
+                        if (p.active && p.markerCell >= 0 && !held.Add(p.markerCell)) dupes++;
+                maxParked = Mathf.Max(maxParked, parked);
+            }
+            totalSpawned += t.MarkerCarsSpawned + t.MarkerPedsSpawned;
+            bool ok = moved == 0 && dupes == 0 && far == 0 && calmLive == 0 && t.MarkerScans > 0;
+            log.AppendLine($"{stem}: marker cells 34/35/42/43/45 = {counts[34]}/{counts[35]}/{counts[42]}/{counts[43]}/{counts[45]}; scans {t.MarkerScans}, " +
+                           $"marker cars {t.MarkerCarsSpawned} (max live {maxParked}), car fails slots/no-lane/bank {string.Join("/", t.MarkerCarFails)}, marker peds {t.MarkerPedsSpawned}, moved {moved}, shared cells {dupes}, far {far}, live in Calm {calmLive} → {(ok ? "PASS" : "FAIL")}");
             return ok;
         }
 

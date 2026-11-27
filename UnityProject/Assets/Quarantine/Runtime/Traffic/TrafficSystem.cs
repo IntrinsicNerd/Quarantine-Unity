@@ -73,6 +73,9 @@ namespace Quarantine
             public OriginalAi.Attack attack;
             public float fireCool, burstTimer;
             public int burstLeft, burstDir;
+            /// <summary>Roadmap B2: a map-marker car (34 parked, 35 stopped) that never drives, and its MAP cell (-1 = none).</summary>
+            public bool parked;
+            public int markerCell = -1;
         }
 
         /// <summary>The car AI profile in effect (step 22), from GameSettings.carAi each tick.</summary>
@@ -86,6 +89,12 @@ namespace Quarantine
         public int FrontShots { get; private set; }
         public int RearShots { get; private set; }
         public int FlatOutTicks { get; private set; }
+        /// <summary>B2: marker actors spawned (parked cars, stopped cars, marker peds) and marker scans made.</summary>
+        public int MarkerCarsSpawned { get; private set; }
+        public int MarkerPedsSpawned { get; private set; }
+        public int MarkerScans { get; private set; }
+        /// <summary>B2 marker-car spawns refused: car slots full, no lane edge in the cell, no sprite bank.</summary>
+        public readonly int[] MarkerCarFails = new int[3];
         public int HostileHits { get; private set; }
 
         // Step 13 impacts, OUR DESIGN: equal masses, half the closing speed goes into each body; the along-lane part changes the
@@ -128,6 +137,8 @@ namespace Quarantine
         int districtIndex, kindCursor = -1, spawnTurn, spawnDir;
         int[] cellTrig;
         int[][] cellEdges;
+        int[] cellMarker;
+        int markerCursor;
         int[] bankOfType;
         string[] bankFile;
         float originalTimer;
@@ -435,6 +446,7 @@ namespace Quarantine
             car.knock = car.knockVel = Vector3.zero; car.bumpCooldown = 0;
             car.side = car.sideVel = 0;
             car.stopCell = -1; car.stopping = false;
+            car.parked = false; car.markerCell = -1;
             RollHostile(car);
             SetSpeeds(car, kind, variant);
             RollWeapons(car, kind, variant);
@@ -463,6 +475,9 @@ namespace Quarantine
             foreach (int e in eligible) (lists[edgeCell[e]] ??= new List<int>()).Add(e);
             cellEdges = new int[cellTrig.Length][];
             for (int i = 0; i < lists.Length; i++) cellEdges[i] = lists[i]?.ToArray() ?? Array.Empty<int>();
+            cellMarker = new int[mapFile.Words.Length];
+            for (int i = 0; i < cellMarker.Length; i++) cellMarker[i] = mapFile.Words[i] >> 10;
+            markerCursor = 0;
         }
 
         public Vector3 CabOrCamera() => rig != null && rig.cab != null ? rig.cab.position : CameraPos();
@@ -496,7 +511,9 @@ namespace Quarantine
             while (originalTimer >= interval)
             {
                 originalTimer -= interval;
-                if (LiveCars < TargetCars) TrySpawnOriginal(cab, cx, cy);
+                if (LiveCars - LiveMarkerCars < TargetCars) TrySpawnOriginal(cab, cx, cy);
+                if (Settings == null || Settings.markerActors)
+                    for (int k = 0; k < OriginalAi.MarkerScansPerCycle; k++) ScanMarker(cx, cy);
             }
         }
 
@@ -549,6 +566,83 @@ namespace Quarantine
             if (type >= 0) { car.type = type; variant = rng.Next(EnemyTables.Variants); } else kind = -1;
             Activate(car, e, s, p, fwd, kind, variant);
             return true;
+        }
+
+        // ---------- Map-marker actors (roadmap B2; docs/TRAFFIC.md "Marker actors in Unity") ----------
+        /// <summary>One scan of select_actor_scan_cell (0x25590) + allocate_map_marker_actor (0x253E8): the cell 5 ahead of
+        /// the cab (columns from DS:60B4), spawned when its marker is one we port and no live actor holds the cell.</summary>
+        void ScanMarker(int cx, int cy)
+        {
+            if (cellMarker == null) return;
+            MarkerScans++;
+            int side = CabSide();
+            int col = OriginalAi.MarkerScanColumns[markerCursor];
+            markerCursor = (markerCursor + 1) % OriginalAi.MarkerScanColumns.Length;
+            var (dx, dy) = OriginalAi.MarkerScanOffset(TrafficMap.Dx[side], TrafficMap.Dy[side], col);
+            int x = cx + dx, y = cy + dy;
+            if (x < 0 || y < 0 || x >= map.Width || y >= map.Height) return;
+            int cell = x + y * map.Width;
+            var what = OriginalAi.MarkerKind(cellMarker[cell]);
+            if (what != OriginalAi.MarkerActor.ParkedCar && what != OriginalAi.MarkerActor.StoppedCar &&
+                what != OriginalAi.MarkerActor.ArmedThug && what != OriginalAi.MarkerActor.StandingFigure) return;
+            for (int i = 0; i < cars.Count; i++) if (cars[i].active && cars[i].markerCell == cell) return;
+            if (peds != null && peds.MarkerInUse(cell)) return;
+            if (what == OriginalAi.MarkerActor.ArmedThug || what == OriginalAi.MarkerActor.StandingFigure)
+            {
+                if (peds != null && peds.SpawnMarkerPed(x, y, what == OriginalAi.MarkerActor.ArmedThug)) MarkerPedsSpawned++;
+                return;
+            }
+            if (SpawnMarkerCar(cell, what == OriginalAi.MarkerActor.ParkedCar)) MarkerCarsSpawned++;
+        }
+
+        /// <summary>Marker 34 (0x177AC): kind DS:42C6[district], variant 3, parked at the cell centre along the road. Marker 35
+        /// (0x17920): kind DS:42D0[district][rand&amp;1], variant rand%4, random heading. Both stand still and use their weapons.
+        /// shortcut: only cells with a lane edge get one (we place it on the centre line beside the lane; plazas and parking
+        /// lots are skipped), and the parked heading follows the lane, not DS:42B2's raw value (an open question).</summary>
+        bool SpawnMarkerCar(int cell, bool parked)
+        {
+            if (enemy == null || districtIndex >= EnemyTables.Districts) return false;
+            // shortcut: the original takes any free slot of its 20-entry list (DS:30F8); here marker cars share the 10
+            // pedestrian slots (ambient cars keep their own 10), so a full road still gets its parked cars.
+            if (LiveMarkerCars + (peds != null ? peds.LivePeds : 0) >= OriginalAi.PedSlots) { MarkerCarFails[0]++; return false; }
+            var edges = cellEdges[cell];
+            if (edges.Length == 0) { MarkerCarFails[1]++; return false; }
+            int kind = parked ? OriginalAi.ParkedKind[districtIndex] : OriginalAi.StoppedKinds[districtIndex][rng.Next(2)];
+            int variant = parked ? OriginalAi.ParkedVariant : rng.Next(EnemyTables.Variants);
+            int vt = enemy.VehicleType(districtIndex, kind);
+            if (vt < 0 || vt >= bankOfType.Length || bankOfType[vt] < 0) { MarkerCarFails[2]++; return false; }
+            int e = edges[rng.Next(edges.Length)];
+            var p = Eval(e, edgeLen[e] / 2, out var fwd);
+            var right = new Vector3(fwd.z, 0, -fwd.x) * (tuning.leftHand ? -1 : 1);
+            p -= right * QuarantineWorld.Metres(OriginalAi.LaneOffset); // back to the centre line (cell corner + 256)
+            if (!parked) { float a = rng.Next(360) * Mathf.Deg2Rad; fwd = new Vector3(Mathf.Sin(a), 0, Mathf.Cos(a)); }
+            var car = FreeCar();
+            if (car == null) return false;
+            car.type = bankOfType[vt];
+            car.edge = e; car.s = edgeLen[e] / 2; car.next = car.next2 = -1;
+            car.holdNext = car.rerouted = false; car.holdCur = car.holdPrev = -1; car.stuck = 0;
+            car.knock = car.knockVel = Vector3.zero; car.bumpCooldown = 0; car.side = car.sideVel = 0;
+            car.stopCell = -1; car.stopping = false; car.hostile = false; car.backoff = 0;
+            SetSpeeds(car, kind, variant);
+            RollWeapons(car, kind, variant);
+            car.speed = 0; car.parked = true; car.markerCell = cell;
+            car.pos = car.prevPos = p; car.fwd = car.prevFwd = fwd;
+            car.active = true;
+            car.billboard.Init(banks[car.type], rng.Next(banks[car.type].Colours), material);
+            car.go.SetActive(true);
+            Place(car, 1);
+            LiveCars++;
+            return true;
+        }
+
+        public int LiveMarkerCars { get { int n = 0; for (int i = 0; i < cars.Count; i++) if (cars[i].active && cars[i].parked) n++; return n; } }
+
+        void ParkedTick(Car c, float dt)
+        {
+            float cruise = 0;
+            if (Profile.originalAttack) OriginalAttack(c, dt, ref cruise);
+            c.prevPos = c.pos; c.prevFwd = c.fwd;
+            c.speed = 0;
         }
 
         Car FreeCar()
@@ -620,6 +714,7 @@ namespace Quarantine
             if (Profile != lastProfile || share != lastShare)
             {
                 lastProfile = Profile; lastShare = share;
+                if (!Profile.originalWindow) for (int i = 0; i < cars.Count; i++) if (cars[i].parked) Release(cars[i]);
                 for (int i = 0; i < cars.Count; i++) if (cars[i].active) RollHostile(cars[i]);
             }
             if (Profile.originalWindow) OriginalWindowTick(dt);
@@ -644,13 +739,14 @@ namespace Quarantine
 
             // Per-edge lists for the path look-ahead.
             for (int i = 0; i < cars.Count; i++) { var c = cars[i]; if (c.active) { edgeHead[c.edge] = -1; if (c.next >= 0) edgeHead[c.next] = -1; if (c.next2 >= 0) edgeHead[c.next2] = -1; } }
-            for (int i = 0; i < cars.Count; i++) { var c = cars[i]; if (!c.active) continue; carNextOnEdge[i] = edgeHead[c.edge]; edgeHead[c.edge] = i; }
+            for (int i = 0; i < cars.Count; i++) { var c = cars[i]; if (!c.active || c.parked) continue; carNextOnEdge[i] = edgeHead[c.edge]; edgeHead[c.edge] = i; }
 
             float speedSum = 0;
             for (int i = 0; i < cars.Count; i++)
             {
                 var c = cars[i];
                 if (!c.active) continue;
+                if (c.parked) { ParkedTick(c, dt); continue; }
                 Drive(i, c, dt);
                 speedSum += c.speed;
             }
@@ -954,7 +1050,7 @@ namespace Quarantine
                     case OriginalAi.RearWeapon.BombTrail: StartBurst(c, -1); cool = Mathf.Max(cool, Roll(1, 3)); break;
                     case OriginalAi.RearWeapon.Spin:
                         // Only on straights. shortcut: the 15-frame spin itself is not drawn; just the backward shot of frame 8.
-                        if (edgeTurn[c.edge] != TurnKind.Straight) return;
+                        if (c.parked || edgeTurn[c.edge] != TurnKind.Straight) return;
                         var back = Quaternion.Euler(0, Roll(-4, 4), 0) * -c.fwd;
                         HazardSystem.FireEnemy(HazardSystem.ShotKind.Bullet, from, back, OriginalAi.SpinShotSpeed + hostileRng.Next(OriginalAi.SpinShotSpread), Damage(EnemyTables.SpinShotDamage));
                         cool = Mathf.Max(cool, Roll(10, 15)); break;

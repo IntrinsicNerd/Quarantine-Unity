@@ -491,3 +491,37 @@ Code: `OriginalAi.Decide`/`AttackFor` and `EnemyTables.Weapons`/`Damage` (Format
 - rockets and missiles use the tracer sprite and explode without area damage;
 - BOSSGUY is an opportunist (the original's close-range bomb trail is skipped); car-car bounces are not ported (step 13's bumps stay).
 - Test: `AiProfileTest.WeaponsSoakBatch`.
+
+## Marker actors in Unity (roadmap B2, first slice, 2026-11-26)
+In the **Original** car profile, `TrafficSystem` now runs the marker scan as the original does:
+- two scans per 5-frame scanner cycle;
+- each looks at one MAP cell 5 cells ahead of the cab, with the column pattern from `DS:60B4`;
+- a marker spawns only while no live actor holds its cell.
+
+Settings ▸ "Map-marker actors (Original)" turns it off (default on).
+
+**Ported markers:**
+- **34, parked car:** the district's kind from `DS:42C6`, variant 3, standing still at the cell centre beside its lane. It still uses its weapons (B1): parked variant-3 cars are armed.
+- **35, stopped car:** one of the district's two kinds (`DS:42D0`), random variant and heading, standing still.
+- **42/45, armed thug, and 43, standing figure:** placed on a walkway node of the marker cell through `PedestrianSystem.SpawnMarkerPed`. The armed thugs walk like the ambient armed pedestrians (they don't shoot yet).
+- Marker actors retire at 6 cells like everything else, and the cell can spawn again afterwards.
+
+**Shortcuts:**
+- **Slots:** marker cars share the 10 pedestrian slots; ambient cars keep their own 10. The original takes any free slot of its 20-entry list.
+- **Cells without a lane edge** (plazas, lots) get no marker car.
+- **Parked heading:** cars face along the lane. The raw `DS:42B2` value is an open question (FORMATS.md).
+- **Missing sprite bank:** JCITY's parked kind (BOSSGUY) and its other missing types have no traffic sprite bank yet, so they don't spawn.
+
+**Not ported yet:**
+- wrecks (31–33);
+- the gunner (36) and grenadier (44);
+- the droppers (37/40);
+- the pop-up turret (41);
+- the flyers (38/48);
+- the trap and missile posts (39, 51/55);
+- the turrets (50/53);
+- the PCITY lump (54).
+
+These need the pedestrian combat (shots and grenades) or sprites that aren't decoded yet.
+
+Test: `AiProfileTest.MarkerSoakBatch`.
