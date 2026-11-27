@@ -1,10 +1,10 @@
 # Quarantine Port — Run State
 STATUS: RUNNING            <!-- RUNNING | NEEDS_USER | DONE -->
-Current step: 17
+Current step: 18
 Updated: 2026-11-26
 
 ## Next action
-Plan step 17 (Prompts/17_free_roam_fares.md); after 17, run step 18 (user opted in 2026-11-27) and add 17's human checks above. Play-mode batches run WITHOUT -quit; pass -dataPath 'C:\Games\Quarantine\Q'.
+Plan step 18 (Prompts/18_OPTIONAL_weapons_sandbox.md), user opted in; includes hostile cars returning fire. Play-mode batches run WITHOUT -quit; pass -dataPath 'C:\Games\Quarantine\Q'.
 
 ## Open question
 (none blocking) S10-T06 texture upscaling skipped pending the client: optional in the prompt, needs a Real-ESRGAN download.
@@ -13,6 +13,7 @@ Plan step 17 (Prompts/17_free_roam_fares.md); after 17, run step 18 (user opted 
 ## Human checks pending (user plays these; the runner does not wait on them)
 - **Step 16 map/radar:** Tab/M opens the map, Esc/Tab/M closes it without the pause menu flashing; pan + 1x/2x/4x zoom; cab icon points the way you drive; radar dots move sensibly (red cars, yellow peds) and the range slider works.
 - **Step 21 jukebox:** CD music plays in game; Shuffle / In order / Repeat one; C next, X previous; Music page (pause menu and Settings > Music track list): Exclude, Play now, Queue, Remove, Clear queue; custom folders: Add folder picker, typed path, on/off toggle, Remove, subfolders picked up; own-file lengths show after one play.
+- **Step 17 fares:** stop by a waving ped and the passenger screen opens (any key/click or 8 s closes it; Esc must not leave the pause menu open); while riding the dash shows DROP OFF, the km count falls, the diamond arrow and the radar white dot point the right way; Tab shows the cross and DIST/FARE/TIME; stopping at the destination shows the thanks screen and pays; fare timer counts down and tips; Fares off = no new wavers and a ride in progress is dropped; is stopping at <=0.6 m/s too strict, and do 8 m pick-up / 16 m drop-off feel right?
 - Older: step 13-15 play-mode feel partly checked; wall guns not yet seen.
 
 ## Steps
@@ -35,7 +36,7 @@ Plan step 17 (Prompts/17_free_roam_fares.md); after 17, run step 18 (user opted 
 | 14 | 14_pedestrian_hits.md | DONE | play-mode look/sound unchecked |
 | 15 | 15_hostile_traffic_and_hazards.md | DONE | |
 | 16 | 16_map_and_radar.md | DONE | map in play + Esc/Tab unchecked |
-| 17 | 17_free_roam_fares.md | TODO | |
+| 17 | 17_free_roam_fares.md | DONE | play-mode checks pending (see Human checks) |
 | 18 | 18_OPTIONAL_weapons_sandbox.md | TODO | user opted in 2026-11-27: after 17; includes hostile car guns |
 | 19 | 19_qol_toggles.md | TODO | |
 | 20 | 20_fidelity_gaps.md | TODO | |
@@ -107,3 +108,4 @@ session:ghidra-decomp (step 11 decompilation, own branch ClC/step11-decomp-b7902
 - 2026-11-26 main: **Step 15 DONE** (hostile + hazards). HostileTest + HazardTest PASS (re-run by main), Calm soak identical to before, PSNR inf
 - 2026-11-26 main: pushed step 15. Steps 16 + 21 planned as parallel lanes (T00 contract a5ca2ba; map and music dispatched)
 - 2026-11-26 main: **Steps 16 + 21 DONE**. Map transform verified from the EXE table + road fit; MapBatch, RadarBatch, MusicTest PASS, 609 xUnit, cockpit byte-identical (all re-run by main)
+- 2026-11-27 main: **Step 17 DONE** (bb4d634). FareTest PASS in 5 districts, 615 xUnit, cockpit byte-identical (re-run by main); passenger screen + dash fare panel looked at. Pay/time rules from the unmerged decomp, marked unverified
