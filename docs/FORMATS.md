@@ -138,7 +138,7 @@ The original notes from SB (RESEARCH §3) are kept below.
   - Flags at 0x0A & 0x87 = 0x87 in all 43, i.e. a global 256-colour table at 0x0D.
   - Then come standard GIF blocks and LZW. Our own decoder in `Img.cs` reads them.
   - **Verified:** all 43 are identical in structure: one 320×200 image at 0,0, no extensions, no local table, not interlaced, LZW min code size 8, and every stream ends with the end code, with nothing after the trailer.
-- 5 files, `MISSIL0-4.IMG`, are **text**, not images. They're colon/comma-separated integers, e.g. `:` `,60` `,41,41,24,24` `,500,10`. Their meaning is unknown.
+- 5 files, `MISSIL0-4.IMG`, are **text**, not images. They're colon/comma-separated integers, e.g. `:` `,60` `,41,41,24,24` `,500,10`. Their meaning is decoded in `docs/DECOMP_LOG.md` "mission scripting": one record per special job (target box, pay, target vehicles).
 - Floor atlases (`*FLOOR.IMG`): 5×3 tiles of 64×64 (Documented).
 
 ## DAT: small data and config files (43) — **Verified** (all 43 parse and round-trip byte-exact), meanings Documented

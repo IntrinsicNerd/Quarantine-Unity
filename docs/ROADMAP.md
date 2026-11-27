@@ -47,8 +47,8 @@ Started 2026-11-26 on branch `ClC/step11-decomp-b79025` (Ghidra MCP working). St
 - **Done:** shop stock and prices (`BSTOCK.ENC`, GAME.ENC tables; DECOMP_LOG "shops").
 - **Done (mostly):** the cab's own weapons: damage, ammo, reloads and behaviour per item (DECOMP_LOG "cab weapons"). Step 18 can use these instead of guessed stats.
 - **Done:** fare pay and timer rules (GAME.ENC rate and time factor per district, destinations, the late penalty; DECOMP_LOG "fares"). Step 17 can use them.
-- To do: mission scripting.
-- To do: `GAME.ENC`, `JUNK.SET`, `MISSIL*.IMG`.
+- **Done (mostly):** mission scripting: special jobs = FARE%d.ENC dialogue + MISSIL%d.IMG records + a fixed state machine with 7 job kinds in the shipped data (DECOMP_LOG "mission scripting"). `MISSIL*.IMG` is decoded with it.
+- To do: `JUNK.SET`; GAME.ENC words 1–4 (Unknown). The rest of GAME.ENC is decoded (fares, shops).
 
 **Porting the decoded rules (Free Roam)**
 - **B1: Original enemy weapons** (after step 22's Original profile; size M). In the Original car profile, replace step 15's hostile share with the decoded rules:

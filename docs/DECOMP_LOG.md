@@ -428,6 +428,52 @@ Damage and ammo are in GAME.ENC (see "Cab weapons"). The descriptions give flavo
 - The names of slots 17/18.
 - The fire keys (in `handle_driving_action_keys`, not read).
 
+## 2026-11-26: mission scripting (special jobs)
+There is no script language. A mission is a **special fare**: a dialogue line in `FARE%d.ENC` plus a numeric record in `MISSIL%d.IMG`, run by a fixed state machine in the EXE. Confidence: Verified unless marked.
+
+**Files** (per district, `%d` = district index):
+- **`FARE%d.ENC`** (XOR 0x55 text). Each job is a `/ TITLE` line and 6 quoted lines: offer, refusal, briefing, contents, success, failure. There are A and B variants of each.
+  - The first two characters of the offer line are hex digits: **job kind**, then **MISSIL record**.
+  - Examples: `TELECOM GADGET A` = `70` (kind 7, record 0); `TANKER A` = `31`.
+  - `read_fare_dialogue` picks the A/B variant, and `show_city_map` parses the digits into `DS:390E` (kind) and `load_missil_job_record` (`0x454E8`).
+- **`MISSIL%d.IMG`** is text, not an image. Records are separated by `:`, and the values are `,`-prefixed integers. `load_missil_job_record` (`0x454E8`) skips to record N, reads the first value into `DS:38DC`, and the rest into `DS:3140[]`:
+  - **v0–v3:** the target box (x from v0 to v1, y from v2 to v3, in cells; `DS:3902/38FA/38FE/38F4`). A single cell is a destination; a box is a zone.
+  - **v4:** the pay. 500 or 1000 in the shipped files; jobs pay this fixed amount instead of the distance fare.
+  - **v5:** the number of target actors (kind 3), which also adds v5 × 30 s to the fare limit. Delivery records have 10 here (use Unknown).
+  - **v6…:** for each target, **9 values**: x cell, y cell, ENEMY.ENC vehicle kind (0–6), variant/flag (`+0x66` byte), heading (degrees), front gun type, rear weapon type, hit points, cruise speed.
+    - Example: `,62,25,1,0,270,0,0,100,24` = a kind-1 vehicle (BTANKER in CITY) at (62, 25) facing 270°, unarmed, 100 hp, cruise 24.
+    - Target vehicles are persistent (`+0x70` = 2), so they aren't retired by distance, and they use attack mode 6 (wander inside the box).
+  - **The first value** is 60 for an ordinary job and 10 for the **district's last job** (Likely). After a job with a value under 20 is delivered, `DS:38DC` becomes 0 and no more fares spawn. In WCITY a value under 20 also gives a 10-minute limit.
+
+**Job order** (`select_district_fare_record` `0x45AA4`, SB):
+- The progress byte `DS:38D8` (low 7 bits) is the next job index. There are **CITY 7, KCITY 7, PCITY 9, JCITY 11, WCITY 8** jobs (`DS:AE3D[district]`), matching the record counts in MISSIL0–3.
+- A job is offered only when the cooldown `DS:37AC` is below 0. After an offer it is set to `DS:AE38[district]` = 1, and each finished fare lowers it by 1. So there are **two ordinary fares between jobs** (Likely from the arithmetic).
+- Delivering on time advances the index (`fare_done_advance_special_index`). A late or failed job sets bit 7 (`fare_late_mark_special_alternate`), so the job is offered again with its B text.
+
+**Job kinds** (`show_city_map` switch on kind − 1 → mission state `DS:390A`; `start_special_job` `0x45B9C` → `update_special_job_state` `0x4601C`):
+
+| Kind | Example titles | Setup | Win / lose |
+|---|---|---|---|
+| 1 | BOULEVARD, YELLOW BIKE HIT, PARKDALE GUY, TANK BOSS | Spawns **one target vehicle** from the first actor line at the destination (state 4); job clock 50:00 | Win when it is destroyed (`DS:390C` counts live targets; each kill lowers it) |
+| 3 | TANKER, RESERVOIR, DRIVE IN HIT, BANG GANG, CANYON, CHOPPERS, CARBON GANG, ROSEDALE GANG, FORKLIFT, CUBE VAN | Spawns the **v5 target vehicles**, one per frame (state −1 → 1); clock 30:00; +v5 × 30 s on the fare limit | Win when all are destroyed |
+| 5 | TOWER, DISTILLERY, TV STATION BOMB, SCHOOL, WATER BOMB, FINAL | **Bomb** run (state 3); clock 50:00 | Drop the bomb inside the box → blast there (`job_bomb_blast_at_target`) and win. Dropped outside → lost. If the clock runs out first, the bomb goes off in the cab: **100 damage** and no pay |
+| 7 | TELECOM GADGET, UNMARKED PACKAGE, DELIVER CD'S, PIZZA, BEER, PLUTONIUM, FOOTBALL, COFFIN, DOUGHNUTS | **Delivery** to the box cell (state 7); clock 50:00 | Delivered on time pays v4; late pays 0 |
+| 8 | HOVERBOY, HOVER BOY 2 | Spawns a **rival hover-boarder** (type 11, `job_spawn_hoverboy_rival`) at the destination (state 5); clock 5:00; +30 s on the fare limit | Win when it is destroyed (Likely) |
+| 6 | RING O TREES | Spawner `0x20DD4` (state 6, up to 30, clock 50:00); +60 s on the fare limit | Unknown |
+| 9 | DUMP A LUMP | Spawner `0x4F524` (state 9, count 15, clock 5:00) | Unknown |
+| 2, 4, 10–13 | none in the shipped files: 2 and 4 have no setup; 11 is a box drop (state 2, win if dropped inside the box); 10 and 13 use fixed-position droppers (`0x2106C`/`0x212B0`); 12 is a pedestrian crowd (`0x20AC8`); 10, 12 and 13 add +60 s | | |
+
+- **Job clock:** `DS:38FA` minutes and `DS:38F4` seconds, ticked once per real second (`DS:33F4` = BIOS ticks × 5 / 91). When it reaches 0:00 the game-over path runs (`0x2FBDC(3)`).
+- **Box results** (`DS:31B8`): 1 = blew up in the cab, 2 = done, 3/4 = wrong place or time up.
+- **HUD:** `DS:37C0` = 2 and a message number `DS:7156` (6–15) show the job's on-screen text (`0x2FBBC`).
+
+**Unknown:**
+- What kinds 6 and 9 ask the player to do.
+- The use of v5 in delivery records.
+- The variant/flag value in actor lines.
+- How the bomb is dropped (which key, `DS:31BC`).
+- What winning the district's last job unlocks (the exit/password flow: `WELCOME TO THE EXIT` strings at `DS:411C`).
+
 ## How to close the unknowns
 | Unknown | Method | Who | Cost |
 |---|---|---|---|
