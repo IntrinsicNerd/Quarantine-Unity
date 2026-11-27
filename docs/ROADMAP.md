@@ -27,7 +27,7 @@ Missing: anything that hurts or scores, menus beyond settings, and all game logi
 | 19 | QoL toggles from `docs/BACKLOG.md` (damage ×, unlimited ammo, rear view, bounce, hover drift) | S each |
 | 20 | Fidelity gaps: roof fill, distance darkening, sky panorama, animated walls, SCITY traffic, open map questions | M |
 | 21 | Music jukebox: original + custom music together, shuffle/in order, exclude tracks, play now, queue | S |
-| 22 | AI profiles for cars and peds, chosen separately: Calm / Original / Smart (original's personality, without the 1994 limits) / Gentle | M–L |
+| 22 | AI profiles for cars and peds, chosen separately: Calm / Original / Smart (original's personality, without the 1994 limits) / Gentle. Plus **Reactive aggression**: a "heat" level that rises as you kill peds and attack cars, fades after a quiet spell, and ignores self-defence against already-aggro'd cars and peds | M–L |
 | 23 | Minimal Clean HUD (all key info without the dash) and optional route guidance (arrow, road lines, or both) | M |
 
 Order: **12 → 13 → 14 → 16** gives a playable free roam fastest. 15, 17, 19 and 20 can follow in any order, and 18 is optional.
@@ -35,7 +35,7 @@ Order: **12 → 13 → 14 → 16** gives a playable free roam fastest. 15, 17, 1
 **When to do 21–23 (added 2026-11-26 from the user's wishlist):**
 - **21 Music jukebox:** depends on nothing new, only `MusicPlayer` and the settings. It can run alongside 16 (the safest parallel pair, since it touches different files). Do it right after 15.
 - **23 Clean HUD and guidance:** after **16** (radar, map), **17** (fare destinations to guide to) and **19** (the rear-view inset it has to share the screen with). The Campaign's missions reuse its `Guidance.SetTarget` API, so it must land before Phase C.
-- **22 AI profiles:** after **15** (it generalises Calm/Original) and after 23, so the Smart AI can be judged with the minimap. It's the best late Phase A step. If step 11 runs, re-tune its "Original" profile from the decoded rules.
+- **22 AI profiles (with Reactive aggression):** needs **14** (ped kills) and **15** (hostile drivers, which heat scales); better after **18** if weapons are wanted, so weapon hits count as attacks (without 18, rams and kills drive it). Do it after **15** (it generalises Calm/Original) and after 23 (its heat meter goes on the Clean HUD), so the Smart AI can be judged with the minimap. It's the best late Phase A step. If step 11 runs, re-tune its "Original" profile from the decoded rules.
 - Recommended full order: **15 → 16 (+21 in parallel) → 17 → 19 → 23 → 22 → 20**, with 18 optional anywhere after 13. Each step only adds features behind toggles; Original visuals stay pixel-identical.
 
 ## Phase B: Reverse engineering (step 11; the campaign depends on it)
@@ -70,12 +70,24 @@ Started 2026-11-26 on branch `ClC/step11-decomp-b79025` (Ghidra MCP working). St
 
 It can keep running alongside Phase A.
 
-## Phase C: Campaign (prompts not written yet; size depends on Phase B)
-- **Fares** with timers and pay, plus the "two more fares on failure" rule (keep it as a toggle; see BACKLOG G4).
-- **Story missions and bosses per level.** Order from the review: Downtown (KCITY) → Parklands (PCITY) → Old Kemo (CITY) → Projects (JCITY) → Wharf (WCITY) → escape ending. The Underground's (SCITY) role is unknown.
-- **Shops:** weapons, repair, armor, nitro, battery/power grid. Shop screens are `WEAPKING.IMG`/`REPAIRMA.IMG` with `BAY*.KPG` animations.
-- **Mission guidance** reuses step 23's route arrow/lines (`Guidance.SetTarget`).
-- **Passwords** (all three final spellings, BACKLOG B3/G8), saves (`GAM`), cutscenes (`INTRO`/`END.FLI`, intro AVIs), title and option menus.
+## Phase C: Campaign (steps 24–28, prompts written 2026-11-27 from the Phase B decode)
+Phase B decoded the campaign's rules, so each step ports decoded behaviour; the few Unknowns are named in the prompts.
+
+| Step | Feature | Needs | Size |
+|---|---|---|---|
+| 24 | Campaign foundation: `GameMode.Campaign`, `CampaignState`, the district order KCITY → PCITY → CITY → JCITY → WCITY, the SCITY access tunnel, bays as wall faces, the exit password screen | 12, 16 | M |
+| 25 | Campaign fares: markers 60–63, the decoded destination, price, time limit, late decay and cooldown | 24, 17 | M |
+| 26 | Shops: weapons and repair bays, GAME.ENC/BSTOCK stock and prices, the inventory rows driving step 18's weapons with the decoded stats | 24, 18 | M–L |
+| 27 | Special jobs: MISSIL records + FARE dialogue + the 7 shipped job kinds, job clocks, A/B re-offers, passwords from the last job; guidance via `Guidance.SetTarget` | 24, 25, 23 | L |
+| 28 | Story flow: saves (our JSON; the original's GAM if decoded), intro/END.FLI and the credits, game over | 24–27 | M |
+
+**Order:** 24 → 25 → 26 → 27 → 28. Step 23 (Phase A) must land before 27.
+
+**Notes:**
+- The decode replaces two earlier guesses:
+  - the SCITY "Underground" is the access tunnel between districts;
+  - "two more fares on failure" is not the original's rule. The original re-offers a failed job's B text after its cooldown, so BACKLOG G4 stays an optional toggle at most.
+- Already ported for the campaign (roadmap B1/B2): enemy weapons, every map-marker actor, and the pedestrian combat.
 
 ## Phase D: Release polish
 Controller support, accessibility, the texture-upscaling decision (S10-T06, pending the client), a build check that no game data ships, and the README.

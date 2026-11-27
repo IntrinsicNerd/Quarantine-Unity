@@ -1,5 +1,17 @@
 # Progress
 
+## Phase C started: main merged, step prompts 24–28 written (2026-11-27, branch ClC/step11-decomp-b79025)
+- **Merged main** (steps 16, 17, 18, 21) into the decomp branch. The overlap with roadmap B1/B2 is resolved:
+  - **Car fields:** one set of fire/burst fields on `Car`, plus step 18's `hp`.
+  - **Hit points:** in the Original profile, cars take them from ENEMY.ENC (10–56, the scale of step 18's decoded weapon damage). Step 18's `CarHitPoints` stays for Calm.
+  - **Hostile fire:** step 18's stand-in (`TrafficWeapons.HostileFire`) now runs only for hostile cars without decoded weapons. The B1 weapons fire the rest, so no car fires twice.
+  - **Muzzle:** one shared `Muzzle(Car, int)`.
+  - **WeaponTest:** the return-fire check sets `carAi` (the live setting since step 22) and counts both projectile systems (step 18's WeaponSystem and B1's HazardSystem shots).
+- **Known overlap, not merged:** there are two enemy projectile systems. Step 18's `WeaponSystem.FireEnemy` serves the stand-in hostile guns; `HazardSystem.FireEnemy` serves B1/B2. Unifying them is a follow-up for step 26, when the campaign weapons land.
+- **Phase C prompts** (`Prompts/24_…` to `28_…`, ROADMAP Phase C): campaign foundation, campaign fares, shops and bays, special jobs, story/saves/cutscenes. They are grounded in the Phase B decode. Step 23 must land before 27.
+- **Verified after the merge:** the Formats tests (626), and the Music, Weapons, Marker, MarkerHazards, PedCombat, OriginalSoak, Hostile, Hazard, PedSoak, PedHit and Calm TrafficSoak tests. WeaponTest (5 min), FareTest, MapTest and RadarTest all PASS too.
+- `Prompts/STATE.md` is not touched: the runner adds steps 24–28 to its board when Phase C starts there.
+
 ## Phase B leftovers: JUNK.SET and GAME.ENC words 1–4 — CLOSED (2026-11-27)
 - `JUNK.SET` is never read by the game; only the installer copies it.
 - GAME.ENC words 1–4 are never read (word 1 is skipped; words 2–4 are only written).
@@ -139,6 +151,76 @@
 - Some vehicle sub-states, who sets attack mode 1, the volley/bomb pattern tables, types 11–15, markers 39/51/54/55.
 - Calm was not re-compared number-for-number after the step 22 changes (it is unchanged by construction).
 - How to close each unknown: DECOMP_LOG "How to close the unknowns".
+## Step 18 (optional): weapons sandbox — DONE (2026-11-27)
+**Done**
+- **Weapons** (`Runtime/Player/WeaponSystem.cs`, added to the Player by `PlayerRig.Awake`): Hood gun, Uzi, Missile, Plasma, Flamethrower, Mine. Off by default (Settings ▸ Gameplay ▸ Weapons; Ammo Limited / Unlimited). Ctrl / left mouse / pad X fires, Alt / pad B cycles (new `Fire` and `NextWeapon` actions); the hint line shows the weapon and its ammo. Stats, sprites and what is decomp vs. our design: `docs/TRAFFIC.md` "Weapons (step 18)".
+- **Sprite and sound identification** by eye, written to `docs/FORMATS.md` "Weapon sprites and sounds": UZISPR (hand + uzi, flash offsets verified in the bytes), UZISPR2 (planar arm over a dash that is not CAB.IMG), MISSILE2 = EMISSILE (16 views), PLASMA1/4, FIRE, MINE2/3/4, MFLASH, GUN1.NEW, CWICON1–4 (planar shop icons naming ~20 weapons). Open question 10 records what is not identified (no cab-mounted hood-gun sprite; CITYGUN is a pole turret).
+- **Targets:** cars (30 hp, explode, the pool refills them), blimps (40 hp, back after 60 s), wall guns (10 hp, back when their cell re-enters the window), pedestrians (step 14 deaths), walls (shots stop).
+- **Cockpit:** the Uzi's hand in the windscreen with its muzzle flash (dash texture; nothing drawn when Weapons is off or another weapon is selected).
+- **Hostile cars fire back** in Original aggression even with Weapons off (decomp's opportunist zones and 6.7 s rest; bullets and missiles with ENEMY.ENC damage; our volley/missile loadout). Calm fires nothing.
+- New batch `WeaponTest.RunBatch`. `DriveTest.Render` is now internal (reused for the stills).
+
+**Verified** (KCITY, edit-mode batches, 6000.6.10f1)
+- `WeaponTest.RunBatch -minutes 5` PASS:
+  - every weapon at a car (destroyed each time, explosion shown: hood gun / uzi 30 hits, missile 3, plasma 2, flamethrower 3, mine 1), a pedestrian (6/6 killed) and a wall (5/5 hit at 10–32 m; the mine is dropped, n/a); 6 cars destroyed, back to 150/150 live within 30 s;
+  - a wall gun destroyed (hood gun) and stays down in the window; a blimp destroyed (missiles) and back after 60 s (2/2);
+  - Weapons Off: 5 s of Fire fired nothing; Limited: 10 mines then dry;
+  - return fire, 2 min scripted drive, every car hostile: Original 20 shots, 10 hits, 17.5 % damage from shots (player fired 0 with Weapons off); Calm 0 shots;
+  - 5 min soak (every weapon cycling, every car hostile): 809 player shots, 5 hostile shots, pools 23 shots / 5→7 effects, peak 24 live, all drained at the end; weapons tick avg 0.12 ms (max 1.41 ms), traffic + peds + hazards avg 0.97 ms (max 2.22 ms) per tick, against the 16.7 ms frame of step 10's budget.
+- Re-runs: `HostileTest.SoakBatch -minutes 3 -aggression Both` PASS (5 districts × 2), `PedHitTest` PASS, `CrashTest` PASS. `DriveTest.CockpitRenderBatch`: `cockpit_spawn_original_1920x1080.png` **byte-identical** to `baseline_6000.6` (Weapons off).
+- Looked at (scratchpad, not committed): cockpit with the uzi and with its flash, a missile in flight toward a cab ahead, the explosion on it, a flamethrower flame, a plasma burst.
+
+**Not verified / known limits**
+- Nothing tried in Play mode: the keys, holding fire, feel of each weapon, the sounds, the hint line.
+- All weapon↔sprite and weapon↔sound pairings are by eye or our pick; damage/ammo/reloads quoted from the decomp are unverified, and the car hp, speeds, blast radii and the plasma are our design.
+- Hostile fire was exercised in KCITY only (HostileTest has no WeaponSystem in edit mode). It is fairly rare (decomp's narrow zones: ~10 shots/min with every car hostile, fewer at the default 30 %).
+- The per-car ENEMY.ENC weapons and hit points (decomp branch B1) are not mapped onto our traffic types; every hostile car has the same loadout.
+- Shots fly level; only missiles and plasma lift toward a blimp within 10°/120 m. The cab can't be hurt by its own weapons.
+
+## Step 17: free roam fares — DONE (2026-11-27)
+**Done**
+- **Fares** (`Runtime/Player/FareSystem.cs`, added to the Player by `PlayerRig.Awake`): stop by a waving pedestrian and they get in; a destination 8–49 cells away on a lane of the same connected road island (`TrafficSystem.PickDestination`, fixes BACKLOG B2); stop there to be paid. No story, no unlocks, nothing fails. Details in `docs/TRAFFIC.md` "Fares".
+- **Passenger screen:** the map screen with the layered BODA figure (7 layers at one top-left, Verified from the asm) and the passenger's FARE.ENC line in FONT.SPR inside the panel's big box; a thanks line on arrival.
+- **Story fares skipped:** FARE0–4 blocks all start with a hex job code, FARE.ENC blocks never do (Verified, `docs/FORMATS.md` ENC). Only FARE.ENC is used.
+- **Pay:** the original's rate × cells ± 3 % with GAME.ENC rates (values Verified in the bytes, formula from decomp, unverified). **Fare timer** setting (default Off): the original's limit, 20 % tip when on time (our design).
+- **Dash** (only while riding): WAYP2 "DROP OFF", the distance `dd.dd` km and the lit direction arrow in the bottom-right panel (positions Verified against CAB.IMG and image0001-raw); the clock shows time left with the timer on. **Radar:** destination as a white dot (edge-pinned). **Map:** destination cross and DIST/FARE/TIME filled.
+- Hailers only spawn waving when Fares is On. F3 HUD line: fares done, earned, current ride.
+- Formats: `Fares.cs` (`FareText`, `FareRules`, `BodaFigure`, `MaskFont`), `MapView` destination/fare box/`DrawPassenger`.
+
+**Verified**
+- xUnit: 615 pass (6 new `FareTests`: 80 ambient / 84 job blocks, the index check against an independent XOR decode, every ambient line wraps into ≤ 4 lines of the box, GAME.ENC constants, BODA composition, passenger-screen pixels only in the figure and the box).
+- `FareTest.RunBatch` PASS in CITY, KCITY (also with the timer), PCITY, JCITY, WCITY: boarded, dialogue = its decoded FARE.ENC line (by index), screen renders (figure in view, text only in the box), destination on a road lane reachable both ways, money rises by exactly the price (price + tip with the timer), thanks line matches; dash panel changes only its corner and goes back to identical; hailers: 29 with fares on, 0 with fares off (hailShare 1).
+- Looked at 6 passenger screens (KCITY, WCITY, CITY arrival, PCITY, JCITY, KCITY timer): layers line up, text fits in the box, the DIST/FARE/TIME box reads right. Dash panel looked at.
+- Cockpit 1920×1080 render byte-identical to `baseline_6000.6` (no fare). `MapTest.MapBatch`, `MapTest.RadarBatch` PASS. Ped soak (10 min × 6 districts) PASS: 0 off-floor, 0 in-wall, 0 car–ped overlaps.
+
+**Not verified / known limits**
+- Nothing tried in Play mode: stopping by a hailer in real driving, the screen's key handling, the arrow's direction while driving, the timer feel.
+- Where the original draws the dialogue and the exact figure position are unknown (we put the text in the panel's big box); the line roles are read from the text, not decoded. The pay and limit formulas are from the unmerged decomp.
+- The destination is a lane point, not the original's marker 60–63 cell. Hailers are our step 09 peds, not marker actors.
+
+## Step 16: map screen and dash radar — DONE (2026-11-26)
+- **Map screen** (Tab / M, or pause ▸ Map): KEMOMAP1–4.ZZZ assembled at runtime with the original bottom panel (money, current location + nearest block, dist/fare/time, legend). Cab icon, current district's weapon/repair bays, pan and 1×/2×/4× zoom. Details in `docs/MAP.md`.
+- **District → map transform: Verified.** Read from the EXE table (`map px = engine/256 + offset`, 2 px per cell) and confirmed by fitting COLLDAT road cells to the map's road pixels: one clear peak per district, residual ≤ 2 px. SCITY is not on the map. See `docs/FORMATS.md`.
+- **Dash radar:** cars (red) and peds (yellow, our addition) within `radarRange`, rotated to the heading. An empty radar leaves the dash byte-identical.
+- **Verified by main:** 609 xUnit pass; `MapTest.MapBatch` PASS (right district in all 6, markers on road pixels); `MapTest.RadarBatch` PASS (dot count = independent count at 50/150/500 m); cockpit 1920×1080 render byte-identical to the baseline. Map render looked at: matches `image0007.png` layout.
+- **Unverified:** the map in real play (open/close keys, pan, zoom); cab icon octant vs the original; which bay type gets which colour. Only KCITY's Spawn is on a COLLDAT road cell (the others are open street cells 2–3 cells from a road, which is what the data says), so the batch checks the nearest road cell.
+- The 1600×1200 and mid-drive cockpit baselines predate step 13's readouts (PSNR ~29): stale baselines, not a regression.
+
+## Step 21: music jukebox — DONE (2026-11-26)
+**Done**
+- `MusicLibrary` (plain C# in `MusicPlayer.cs`): one library of CD tracks (`cd:02`…) then custom-folder files (`file:<full path>`), built from the two toggles. Order: queue first, then Repeat one / In order / Shuffle. Shuffle is a Fisher-Yates cycle over the playable tracks; a new cycle never starts with the track that just played. Exclusions (`musicExcluded`) are skipped everywhere. Previous (X) walks a play history.
+- `MusicPlayer`: rebuilds the library live when a toggle, the CD path or the folder changes, keeping the queue and the current track (by key). C = next, X = previous. If everything is excluded it stays silent and looks again every second.
+- `MusicPage` (pause menu ▸ Music): now playing, status, queue (Remove per entry, Clear queue), and every track with source, title, length, and Exclude/Include, Play now, Queue. It refreshes while shown.
+
+**Verified**
+- `MusicTest.RunBatch` (edit mode, no game data) PASS. It uses 4 generated WAV tones and a fake cue/bin with a data track plus 3 audio tracks. Checked: the combined library and its order; in order skips excluded tracks; shuffle (50 seeds × 20 cycles) plays each track once per cycle, never plays an excluded track, never repeats a track back to back, and really shuffles; the queue plays first and in order; repeat one and previous work; live toggles give CD 3 / both 7 / files 4 / off 0, and the queue survives; the settings round trip and the legacy `musicSource` Off/CD/Folder migration work, with the user's prefs untouched.
+- Real CD (`C:\Games\Quarantine_work\cdimage\quarantine.cue`): 11 tracks, 42.2 min, and PCM read from track 02 is non-silent (peak 8804).
+
+**Not verified / known limits**
+- Nothing tried in Play mode: nobody has heard it play or used the page. The library is built and the real BIN is read, but CD streaming through an AudioClip, and file loading, were not run in this step.
+- Own files show length `?:??` until they have played once (reading the length needs a decode).
+- Main added a "Music track list" button to the in-game Settings page (59e418d).
+- **Follow-up (user request, 2026-11-27): several custom folders.** `musicFolders` is a list of folders, each with an on/off toggle and Remove, plus "Add folder…" (the Windows picker from the Boot screen, one folder per pick) or a typed path. It is shown in Settings ▸ Audio and on the Music page. Each folder is scanned with its subfolders, so you can pick single albums or a whole collection. Overlapping folders are listed once. File keys are now full paths (two albums can both have "01 Intro.mp3"). The old single `musicFolder` moves into the list on load. MusicTest PASS with new checks: two albums 5, parent with subfolders 5, overlap 5; toggle/remove rebuild live 5/4/1; folder migration. The picker itself was not clicked in a test.
 
 ## Step 15: hostile traffic and hazards — DONE (2026-11-26)
 **Done**

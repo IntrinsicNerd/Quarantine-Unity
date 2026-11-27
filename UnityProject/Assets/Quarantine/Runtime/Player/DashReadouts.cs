@@ -4,7 +4,7 @@ namespace Quarantine
     /// it reads from the rig itself.</summary>
     public static class DashReadouts
     {
-        /// <summary>Money in dollars. Free Roam has none (0) until step 17.</summary>
+        /// <summary>Money in dollars. Free Roam starts at 0; fares (step 17, <see cref="FareSystem"/>) pay into it.</summary>
         public static int Money;
     }
 }

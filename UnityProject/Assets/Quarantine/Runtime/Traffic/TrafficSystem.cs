@@ -18,7 +18,7 @@ namespace Quarantine
     /// uniformly per lane edge (so each island gets cars in proportion to its size), and turns never leave the island.
     /// </summary>
     [DefaultExecutionOrder(-50)]
-    public sealed class TrafficSystem : MonoBehaviour
+    public sealed partial class TrafficSystem : MonoBehaviour
     {
         public TrafficTuning tuning;
         public PlayerRig rig;
@@ -81,6 +81,9 @@ namespace Quarantine
             public int flyState;
             public float flyCool;
             public int markerCell = -1;
+            /// <summary>Step 18: hit points left (TrafficWeapons.cs). fireCool/burstTimer/burstLeft above are shared by step 18's
+            /// hostile fire and the B1 decoded weapons.</summary>
+            public float hp;
         }
 
         /// <summary>The car AI profile in effect (step 22), from GameSettings.carAi each tick.</summary>
@@ -122,7 +125,7 @@ namespace Quarantine
         bool[] edgeJunction;
         int[][] conflicts;
         int[] occupancy;
-        int[] island; int[] eligible;  // eligible: edges (non-junction cells, in a big island) used for spawning
+        int[] island, islandSize; int[] eligible;  // eligible: edges (non-junction cells, in a big island) used for spawning
         bool[] edgeEligible;
         int[] edgeHead, carNextOnEdge;
         int eligibleCells;
@@ -133,7 +136,7 @@ namespace Quarantine
         SpriteBank blimpBank;
         Material material;
         readonly List<Blimp> blimps = new List<Blimp>();
-        sealed class Blimp { public DirectionalBillboard bb; public Vector3 pos; public float yaw, speed; }
+        sealed class Blimp { public DirectionalBillboard bb; public Vector3 pos; public float yaw, speed, hp = BlimpHitPoints, dead; }
 
         GameObject lanesGo;
         Random rng = new Random(1234);
@@ -263,6 +266,7 @@ namespace Quarantine
                 }
             // Islands (Tarjan, iterative).
             island = StronglyConnected(n, out int[] size);
+            islandSize = size;
             var el = new List<int>();
             edgeEligible = new bool[m];
             var cells = new HashSet<int>();
@@ -359,6 +363,67 @@ namespace Quarantine
             return map.IsRoad(cx, cy);
         }
 
+        // ---------- Fare destinations (step 17) ----------
+        /// <summary>The lane node nearest to p (horizontal) in an island big enough for cars, or -1.</summary>
+        public int NearestNode(Vector3 p)
+        {
+            int best = -1; float bd = float.MaxValue;
+            for (int i = 0; i < nodePos.Length; i++)
+            {
+                if (islandSize[island[i]] < tuning.minIslandNodes) continue;
+                float dx = nodePos[i].x - p.x, dz = nodePos[i].z - p.z, d = dx * dx + dz * dz;
+                if (d < bd) { bd = d; best = i; }
+            }
+            return best;
+        }
+
+        /// <summary>A fare destination: the middle of a random non-junction lane edge in the same strongly connected island as the
+        /// lane node nearest <paramref name="from"/> (so a car can drive there and back), whose cell is minCells..maxCells
+        /// (straight line, in cells) from from's cell. False if the island has none. Fixes BACKLOG B2: always a drivable lane.</summary>
+        public bool PickDestination(Vector3 from, float minCells, float maxCells, Random r, out Vector3 dest, out float cells)
+        {
+            dest = default; cells = 0;
+            int start = Ready ? NearestNode(from) : -1;
+            if (start < 0) return false;
+            IsRoadCell(from, out int sx, out int sy);
+            int isl = island[start];
+            var pick = new List<int>();
+            var dist = new List<float>();
+            foreach (int e in eligible)
+            {
+                if (island[edgeFrom[e]] != isl) continue;
+                int cx = edgeCell[e] % map.Width, cy = edgeCell[e] / map.Width;
+                float d = Mathf.Sqrt((cx - sx) * (cx - sx) + (cy - sy) * (cy - sy));
+                if (d >= minCells && d <= maxCells) { pick.Add(e); dist.Add(d); }
+            }
+            if (pick.Count == 0) return false;
+            int k = r.Next(pick.Count);
+            dest = Eval(pick[k], edgeLen[pick[k]] / 2, out _);
+            cells = dist[k];
+            return true;
+        }
+
+        /// <summary>Whether the lane graph has a path from the node nearest a to the node nearest b (breadth-first; test check).</summary>
+        public bool Reachable(Vector3 a, Vector3 b)
+        {
+            int s = NearestNode(a), t = NearestNode(b);
+            if (s < 0 || t < 0) return false;
+            var seen = new bool[nodePos.Length];
+            var q = new Queue<int>();
+            q.Enqueue(s); seen[s] = true;
+            while (q.Count > 0)
+            {
+                int v = q.Dequeue();
+                if (v == t) return true;
+                for (int k = outStart[v]; k < outStart[v + 1]; k++)
+                {
+                    int w = edgeTo[outList[k]];
+                    if (!seen[w]) { seen[w] = true; q.Enqueue(w); }
+                }
+            }
+            return false;
+        }
+
         int ChooseNext(int edge)
         {
             int to = edgeTo[edge], isl = island[to];
@@ -440,6 +505,7 @@ namespace Quarantine
                 return;
             }
             var k = enemy.Stats(districtIndex, kind, variant);
+            car.hp = k.Hp > 0 ? k.Hp : CarHitPoints; // ENEMY.ENC hit points (10–56), the scale step 18's decoded weapon damage uses
             float perSecond = OriginalAi.UnitsPerSecondPerSpeed, fps = tuning.originalFrameRate;
             car.cruise = QuarantineWorld.Metres((k.Cruise + rng.Next(8)) * perSecond);
             car.accel = QuarantineWorld.Metres(Mathf.Max(1, k.Accel) * perSecond * fps);
@@ -453,7 +519,7 @@ namespace Quarantine
             car.edge = e; car.s = s; car.next = ChooseNext(e); car.next2 = car.next >= 0 ? ChooseNext(car.next) : -1;
             car.holdNext = car.rerouted = false; car.holdCur = car.holdPrev = -1; car.stuck = 0;
             car.knock = car.knockVel = Vector3.zero; car.bumpCooldown = 0;
-            car.side = car.sideVel = 0;
+            car.side = car.sideVel = 0; car.hp = CarHitPoints;
             car.stopCell = -1; car.stopping = false;
             car.parked = false; car.markerCell = -1; car.flyer = false;
             RollHostile(car);
@@ -977,6 +1043,8 @@ namespace Quarantine
             c.pos = Eval(c.edge, c.s, out c.fwd);
             if (c.knock != Vector3.zero || c.knockVel != Vector3.zero) Knock(c, dt);
             if (c.hostile || c.side != 0) Swerve(c, sideWant, sideRate, dt);
+            // Step 18's stand-in hostile guns only for cars without decoded ENEMY.ENC weapons (B1 fires those, OriginalAttack).
+            if (c.hostile && !(Profile.originalAttack && c.kind >= 0)) HostileFire(c, dt);
             c.bumpCooldown -= dt;
             if (c.bumpCooldown <= 0) RearEndCheck(c);
 
@@ -1044,6 +1112,7 @@ namespace Quarantine
             c.hostile = s != null && CarAiProfile.For(s.carAi).hostile && hostileRng.NextDouble() < s.hostileShare;
             c.backoff = 0;
             if (c.hostile) c.mineTimer = Mathf.Lerp(tuning.mineInterval.x, tuning.mineInterval.y, (float)hostileRng.NextDouble());
+            c.fireCool = 0; c.burstLeft = 0;
         }
 
         /// <summary>Cab within the chase radius: ahead -> chase at chaseSpeed and line up on it (rear-end; lunge sideways when
@@ -1127,7 +1196,6 @@ namespace Quarantine
             return flat && depth < 0;
         }
 
-        Vector3 Muzzle(Car c, int dir) => c.pos + c.fwd * (dir * (carLength / 2 + 1)) + Vector3.up * (tuning.hover + tuning.colliderSize.y / 2);
         float Roll(float a, float b) => Mathf.Lerp(a, b, (float)hostileRng.NextDouble());
         /// <summary>This district's ENEMY.ENC damage word (EnemyTables.*Damage), 0 without the file.</summary>
         public int EnemyDamage(int word) => enemy != null && districtIndex < EnemyTables.Districts ? enemy.Damage(districtIndex, word) : 0;
@@ -1290,7 +1358,7 @@ namespace Quarantine
                     b.bb.Init(blimpBank, rng.Next(blimpBank.Colours), material);
                     blimps.Add(b);
                 }
-            for (int i = 0; i < blimps.Count; i++) if (blimps[i].bb.gameObject.activeSelf != on) blimps[i].bb.gameObject.SetActive(on);
+            for (int i = 0; i < blimps.Count; i++) { bool want = on && blimps[i].dead <= 0; if (blimps[i].bb.gameObject.activeSelf != want) blimps[i].bb.gameObject.SetActive(want); }
         }
 
         void TickBlimps(float dt)
@@ -1298,6 +1366,7 @@ namespace Quarantine
             for (int i = 0; i < blimps.Count; i++)
             {
                 var b = blimps[i];
+                if (b.dead > 0) { ReviveBlimp(b, dt); continue; }
                 b.yaw += ((float)rng.NextDouble() - 0.5f) * 4f * dt; // slow wander
                 var f = Quaternion.Euler(0, b.yaw, 0) * Vector3.forward;
                 var next = b.pos + f * (b.speed * dt);

@@ -130,6 +130,7 @@ The original notes from SB (RESEARCH §3) are kept below.
   - **Linear:** wall banks, *OBJECTS, CITYOBJ, BLAMMOG, CITYGUN, ETRACERS, FONT (from SB's code).
   - **Planar** (4 VGA planes, `w/4` bytes per row): COPYFONT, SAVEFONT, ASKFONT, OPTIONC, WAYP2, MAPICONS, WHEELSPR.
   - **Unknown:** the other 266, including BODA* (vehicles) and PED* (pedestrians). Step 03's Explorer decides by eye.
+  - **Step 17 (checked by eye and against the reference shots):** `BODA*` planar (passenger figure, `docs/TRAFFIC.md`); `FONT2` planar (4×5 glyphs, char − 32, green ink 34: the dash's "FOR HIRE" in image0001-raw); `WAYP2` planar (0-7 lit arrows, 8-15 the dim arrows that CAB.IMG already contains at the same spots, 16-20 REPAIR / PICK UP / WEAPON / EXIT / DROP OFF, 21 '.', 22-31 the blue digits, index 116, of the dash's "00.00KM"); `FONT` linear byte masks, 96 proportional glyphs 7 rows tall for chars 32-127, mask values 35-43 (all drawn as ink by us).
 - **New: `GUN1.NEW` (179 bytes) is an SPR-format file.** It's 1 entry of 11×16, and `1+2+176 = 179`. (Verified)
 
 ## IMG: full-screen picture (48 files) — **Verified**
@@ -166,10 +167,14 @@ The original notes from SB (RESEARCH §3) are kept below.
 | `CD`, `CDTYPE`, `NORMAL` | written by the installer: `D:\`, `01 00`, `C:\Q ` | CD drive, install type, install path |
 
 ## ENC: game text and tables (10) — **Verified** encoding
-- `FARE.ENC`, `FARE0-4.ENC`: **XOR 0x55** on every byte, which gives CRLF text (`/ SPEAKER` lines plus quoted lines). Fully printable after decoding. Gameplay text: out of scope except as flavour.
+- `FARE.ENC`, `FARE0-4.ENC`: **XOR 0x55** on every byte, which gives CRLF text (`/ SPEAKER` lines plus quoted lines). Fully printable after decoding.
+- **Blocks (Verified, step 17, `Fares.cs`, `FareTests`):** each block is a `/ NAME` header line followed by quoted lines (`"TEXT",`, sometimes with leading or trailing spaces). FARE.ENC has **80 blocks, all of exactly 6 lines** (the original picks `rand % 80 + 1`, from decomp). FARE0-4 have 14/14/18/22/16 = **84 blocks**; two FARE1 blocks have 5 and 7 lines.
+- **Story vs. ambient fares (Verified):** every one of the 84 FARE0-4 blocks starts its first line with **two hex digits** (`70`, `31`, `B3`, `5A`, …), and none of the 80 FARE.ENC blocks does. The decomp reads those digits as job kind + `MISSIL%d.IMG` record (from decomp, unverified). So: **ambient fares = FARE.ENC blocks without a hex job code** (all 80); story/mission fares = FARE0-4. Free Roam uses only the ambient set.
+- **Line roles (Likely, from reading the decoded text; not decoded from the EXE):** 0 the request for a ride, 1 the reply when refused, 2 the reply when accepted, 3 a complaint while the ride drags, 4 thanks on arrival, 5 the angry late arrival. Free Roam shows 0 on pick-up and 4 on arrival (5 when the fare timer is on and you're late).
+- The text is never stored in the repo, not even in tests: tests compare lines with an independent XOR decode of the same file and log only file, block and line indices.
 - `PW.ENC`: decodes as u16 records XOR 0x5555 (Documented). Copy protection, not needed.
 - **`BSTOCK.ENC` and `ENEMY.ENC` are *not* XOR-encoded.** They're plain binary u16 tables (e.g. `01 00 01 00 …`). XOR 0x55 turns them into a "TUTU" pattern, which is clearly wrong. This matches Qwebgpu reading ENEMY.ENC directly. (Verified)
-- `GAME.ENC`: binary, encoding unclear (XOR 0x55 is only 90% printable). Unknown.
+- `GAME.ENC`: 366 bytes = 183 **plain u16** words (not XOR). **Verified in the bytes:** word 0 = 10, words 173-177 = 20/15/15/30/40 and 178-182 = 70/140/55/90/100 (districts CITY…WCITY). The decomp names them start cash, fare rate per cell and fare time factor (from decomp, unverified); the shop-like tables at words 5-172 are unknown. `FareRules` reads them.
 
 ## VOC: sound effects (38) — **Verified**
 - Every file is exactly one type-1 block (codec 0, 8-bit unsigned mono) plus a terminator, with no trailing bytes. Header version 0x010A, data offset 0x1A.
@@ -184,7 +189,23 @@ The original notes from SB (RESEARCH §3) are kept below.
 
 ## ZZZ: city map screens (4) — **Verified** palette
 - 768-byte 6-bit palette, then LZSS (Documented: 11-bit distance; RESEARCH §16).
-- **Verified:** each decodes to exactly 64,000 bytes (320×200), using all its input. The four together form the 640×400 KEMO map (Documented).
+- **Verified:** each decodes to exactly 64,000 bytes (320×200), using all its input.
+- **Verified (step 16, `CityMap.cs`, `MapTests`):** KEMOMAP1–4 are the top-left, top-right, bottom-left and bottom-right quadrants of the 640×400 map, and all four palettes are byte-identical. Rows 0–39 of the left half are the map screen's bottom panel (money, current location, dist/fare/time, legend), not map.
+
+## City map: district → map transform — **Verified** (step 16)
+- **EXE tables (SKIPIT.EXE DS, addresses from SB dos-assets.js, values read from the bytes):** scale X/Y = 1 (C700/C704), divisor X/Y = 256 (C708/C70C), per-district i16 offset pairs at C710+4d: CITY (253,85), KCITY (98,205), PCITY (396,30), JCITY (57,90), WCITY (96,282), SCITY (0,0) = not on the map. So `map px = engine/256 + offset`: one 512-unit cell = 2 map pixels.
+- **Highlight colours:** C730+4d holds each district's 6-entry palette range on the map (CITY 230–236, KCITY 224–230, PCITY 236–242, JCITY 242–248, WCITY 248–254); C744 holds 18 u16 6-bit values that replace the current district's range (the lighter colours of the current district in image0007). There are only 5 entries: C744 is where a 6th would start.
+- **BAY%d.DAT x/y are city-wide:** `local = BAY − offset·256`. All 116 bays (5 files) land inside their district's grid exactly on a cell corner (x, y multiples of 512), with the district field equal to the file number. 99 are within one cell of a COLLDAT road (PCITY only 10 of 23: parkland).
+- **Fit against the art:** sliding each district's COLLDAT road cells over the map's black (index 0) pixels, scored as P(black | road) − P(black | not road), gives one clear peak per district. Peak offset from the raw EXE offset, and its score (vs the score at the raw offset):
+
+  | District | Peak | Score | At raw EXE offset | At a uniform (4,4) |
+  |---|---|---|---|---|
+  | CITY | (4,4) | 0.709 | 0.008 | 0.709 |
+  | KCITY | (4,4) | 0.703 | 0.024 | 0.703 |
+  | PCITY | (4,4) | 0.813 | −0.081 | 0.813 |
+  | JCITY | (6,3) | 0.859 | −0.092 | 0.414 |
+  | WCITY | (3,4) | 0.611 | −0.110 | 0.608 |
+- The common (4,4) is the EXE's drawing convention: it puts the 8×5 cab icon's top-left at the raw position, so the icon centre lands on the road. **Residual** against that convention: 0 px for CITY/KCITY/PCITY, (+2,−1) px for JCITY, (−1,0) px for WCITY (one map pixel = half a cell), so the original's JCITY marker is about a cell off. We use the fitted offsets (`MapDisplay.RoadFit`). Road overlays checked by eye: the road cells sit on the drawn black streets in all five districts.
 
 ## KPG: garage animations (4) — **Verified** header
 - u16 1, u16 33, then exactly 32 u16-length-prefixed LZSS blocks per file. **Verified:** they account for the whole file. Not needed.
@@ -204,6 +225,34 @@ No program in the install reads it; only the CD's `INSTALL.EXE` copies it (DECOM
 ## AVI (CD only, 2) — Documented
 - Duck TrueMotion 1, 320×184. Intro and outro videos. Out of scope.
 
+## Weapon sprites and sounds (step 18) — identified by eye
+Checked by eye in renders kept outside the repo (scratchpad), with both the linear and the planar decode of each bank. Nothing here is decoded from the EXE: which bank and sound each weapon really uses is not confirmed. "Used for" is what the step 18 sandbox does with it.
+
+| File | Layout | What it shows | Used for |
+|---|---|---|---|
+| `UZISPR.SPR` | linear | 0–2: a right hand holding an uzi (68×68, three poses); 3–5: the uzi's front with a muzzle flash. **Verified in the bytes:** 3/4/5 overlay frame 0 at (+54,−3)/(+53,−7)/(+54,−4), where 204–227 of their pixels equal frame 0's exactly. | the cockpit uzi (CockpitOverlay) |
+| `UZISPR2.SPR` | **planar** | a bare forearm reaching across a dashboard (84×44, 6 frames). The dashboard bits do **not** match CAB.IMG at any offset (best 3.9 % of pixels). | not used (open question 10) |
+| `GUN1.NEW` | SPR (1 frame) | an 11×16 yellow/orange flame blob | hood gun and uzi bullets |
+| `CITYGUN.SPR` | linear | one 25×44 grey pole turret (what Seabrook draws for wall guns), not a cab hood gun | not used (open question 9/10) |
+| `MFLASH.SPR` | linear | 16 muzzle-flash shapes pointing round a full turn | hood gun muzzle flash (as 16 views) |
+| `MISSILE1.SPR` | linear | 0: a small missile nose-on; 1–8: orange fireballs | not used |
+| `MISSILE2.SPR` | linear | 16 views of a missile with a burning tail, a full turn round (frame 0 nose-on, 4 and 12 side-on, 8 tail-on). **Byte-identical to `EMISSILE.SPR`.** | player and hostile missiles |
+| `MISSILE3.SPR` | linear | 0–5 fireballs with a smoke trail; 6 a 64×9 streak; 7–12 small yellow sparks | not used |
+| `PLASMA1.SPR` | linear | 7 frames of an orange/yellow plasma burst | plasma impact |
+| `PLASMA2.SPR` | linear | 0–2 small flames, 3–6 a big yellow flame burst | not used |
+| `PLASMA3.SPR` | linear | 3 views of a grey canister/shell | not used |
+| `PLASMA4.SPR` | linear | a green orb growing (8, 16, 20 px) | plasma bolt |
+| `EPLASMA.SPR` | linear | 0–6 fireballs, 7 a grey bomb with a red tip, 8 a small green orb | not used (enemy plasma; no enemy plasma weapon is decoded) |
+| `FIRE.SPR` | linear | 0–6 upright flames (≈28×28), 7–14 sideways flame jets (51×29) | flamethrower (0–6) |
+| `MINE1.SPR` | linear | flat disc, 3 frames | map mines (step 15) |
+| `MINE2.SPR` | linear | a silver orb with blue tendrils, 5 frames | not used |
+| `MINE3.SPR` | linear | a green spiked star, 5 frames | the dropped (spike) mine |
+| `MINE4.SPR` | linear | a wheel rolling, 20 frames (small to large) | not used (likely the roller mine) |
+| `EXPLO.SPR` | linear | 13-frame explosion | blasts, destroyed cars, guns, blimps |
+| `CWICON1–4.SPR` | **planar** | weapons-shop icons (84×37) with their names: PUNISHER, BANSHEE, SHOCKER, MR. MULCH, FIRE BELCHER, CHARBROILER, CAN MAN, MORTARS, REAPER, OBLITERATER, SNAKEBITE, WIDE N'SHRIEK, DEVASTATER, BACKSTABBER, BUMPER CHARGE, THRASHER, FISSION BOY, HOOD GUNS 22 CAL, HOOD GUNS + UZI 33 CAL / 50 CAL, GROUND ROUND (each with a rack/ammo icon: 20 MM / 60 MM / SHOTGUN SHELLS, 10A / FISSION CELLS, NAPALM GELLS, MAXI FUEL, 2 CYCLE FUEL, .22/.33/.50 CAL BULLETS) | not used; they name the shop's weapons |
+
+Sounds: `HOODGUN.VOC` (hood gun, uzi, missile launch: our pick), `FLAMTHRO.VOC` (flamethrower), `FUSION.VOC` (plasma: our pick by name), `EXPLO1/2.VOC` (blasts). Several VOC names match shop items (`PUNISHER`, `SHOCKER`, `CANMAN`, `FIREBELC`, `THRASHER`/`THRASHIT`, `DEVASTAT`, `SPINNER`), so each shop weapon probably has its own sound; unused for now. Not found in the data: any player tracer sprite (we use GUN1.NEW), a hood-gun sprite mounted on the cab, or which sound the missile launch uses.
+
 ## Open questions
 - **Parked-car heading table `DS:42B2` (SKIPIT.EXE, 2026-11-26):** marker 34 reads its heading from this table by the cell's COLLDAT class: class 1 → 270, class 2 → 0. By our naming class 1 is a N–S straight, but heading 270 is along −x. So either parked cars face across the road, or the class-to-axis naming differs for this table. The port faces parked cars along the lane. Check by eye in the original (see DECOMP_LOG "marker scan").
 0. **CITY placements overrun OBJECTS.SPR.** CITY.BLK placements use images 0–48, but OBJECTS.SPR has 23 entries, so 14 of 539 don't resolve: slots 0, 1, 3, 9, 10, 15, 16, 19, 21, 78, 79 and 80, images 23/26/43/48, all in cells the MAP uses.
@@ -222,3 +271,4 @@ No program in the install reads it; only the CD's `INSTALL.EXE` copies it (DECOM
 7. The DOS (Dec 1994) release has a different `CITY.MAP` (one byte), `CITYGUN.SPR` and `CITYOBJ.SPR` (docs/DATA_SOURCES.md). We use the CD files.
 8. CLAUDE.md says Seabrook's repo is Apache-2.0, but its LICENSE says **MIT**.
 9. **Hazard sprites (step 15).** SB's renderer draws the mine from `CITYOBJ.SPR` frame 12, the blast from `BLAMMOG.SPR` 12–23 and the gun from `CITYGUN.SPR` frame 0 (`district-worker.js:265`), not `MINE*.SPR`/`TARGSPR2.SPR`. `MINE1.SPR` frames look like the same flat disc as CITYOBJ 12. Which banks the DOS game really uses for wall guns is unconfirmed (we use TARGSPR2, see TRAFFIC.md).
+10. **Weapons (step 18).** Which bank and sound each cab weapon uses is unconfirmed: the identifications above are by eye. The shop (CWICON) names ~20 weapons; the prompt's list (hood gun, uzi, missiles, plasma, flamethrower, mines) maps onto them only loosely (hood guns + uzi = the 22/33/50 cal items; plasma = Shocker or Fission Boy?). Where the original draws the cockpit uzi (and what `UZISPR2`'s arm-over-a-dash, which matches no part of CAB.IMG, belongs to) is unknown. No hood-gun sprite on the cab was found (`CITYGUN.SPR` is a pole turret).

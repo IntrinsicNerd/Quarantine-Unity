@@ -18,6 +18,8 @@ namespace Quarantine
         DistrictRoot district;
         TrafficSystem traffic;
         float fpsTimer; int fpsFrames; float fps;
+        WeaponSystem weapons;
+        const string Hint = "Esc pause · Tab/M map · F1 fly · F2 cab↔fly · F3 debug · F4 lanes · H HUD · C/X next/prev track · Ctrl/LMB fire · Alt next weapon";
 
         void Start() // not OnEnable: PlayerRig.Awake must have loaded the settings first
         {
@@ -29,7 +31,7 @@ namespace Quarantine
             debug.style.paddingLeft = debug.style.paddingRight = 6; debug.style.paddingTop = debug.style.paddingBottom = 4;
             debug.style.fontSize = 13;
             root.Add(debug);
-            hint = new Label("Esc pause · F1 fly · F2 cab↔fly · F3 debug · F4 lanes · H HUD · C next track");
+            hint = new Label(Hint);
             hint.style.position = Position.Absolute; hint.style.right = 8; hint.style.bottom = 6;
             hint.style.color = new Color(1, 1, 1, 0.5f); hint.style.fontSize = 11;
             root.Add(hint);
@@ -42,19 +44,22 @@ namespace Quarantine
             traffic = rig.GetComponent<TrafficSystem>();
             pause = Menus.Panel("pause-menu", "Paused");
             pause.Add(Menus.Button("Resume (Esc)", () => { rig.MenuOpen = false; Refresh(); }));
+            pause.Add(Menus.Button("Map (Tab / M)", () => { rig.MenuOpen = false; Refresh(); rig.GetComponent<MapScreen>()?.Open(); }));
+            pause.Add(Menus.Button("Music", () => Show(Page.Music)));
             pause.Add(Menus.Button("Change district", () => Show(Page.Districts)));
             pause.Add(Menus.Button("Settings", () => Show(Page.Settings)));
             pause.Add(Menus.Button("Quit to title", FreeRoam.QuitToTitle));
             root.Add(pause);
             menu = BuildSettings(rig.Settings, () => { rig.ApplySettings(); rig.Settings.Save(); }, traffic, () => RunBenchmark(), () => Show(Page.Pause));
+            menu.Insert(menu.childCount - 1, Menus.Button("Music track list", () => Show(Page.Music))); // before Back; in-game only (needs the MusicPlayer)
             root.Add(menu);
             rig.Changed += Refresh;
             Refresh();
         }
 
-        public enum Page { Pause, Settings, Districts }
+        public enum Page { Pause, Settings, Districts, Music }
         public Page CurrentPage { get; private set; }
-        VisualElement pause, districts;
+        VisualElement pause, districts, musicPage;
         bool wasOpen;
 
         /// <summary>Switches the open pause menu to a page (the district page is built on first use: it reads the game data).</summary>
@@ -66,6 +71,11 @@ namespace Quarantine
                 districts = FreeRoam.DistrictSelect(here != null ? here.stem : null, FreeRoam.Go,
                     () => { rig.Respawn(); rig.MenuOpen = false; Refresh(); }, () => Show(Page.Pause));
                 GetComponent<UIDocument>().rootVisualElement.Add(districts);
+            }
+            if (p == Page.Music && musicPage == null)
+            {
+                musicPage = MusicPage.Build(rig.GetComponent<MusicPlayer>(), rig.Settings, () => { rig.ApplySettings(); rig.Settings.Save(); }, () => Show(Page.Pause));
+                GetComponent<UIDocument>().rootVisualElement.Add(musicPage);
             }
             CurrentPage = p;
             Refresh();
@@ -80,6 +90,7 @@ namespace Quarantine
             wasOpen = rig.MenuOpen;
             menu.style.display = rig.MenuOpen && CurrentPage == Page.Settings ? DisplayStyle.Flex : DisplayStyle.None;
             pause.style.display = rig.MenuOpen && CurrentPage == Page.Pause ? DisplayStyle.Flex : DisplayStyle.None;
+            if (musicPage != null) musicPage.style.display = rig.MenuOpen && CurrentPage == Page.Music ? DisplayStyle.Flex : DisplayStyle.None;
             if (districts != null) districts.style.display = rig.MenuOpen && CurrentPage == Page.Districts ? DisplayStyle.Flex : DisplayStyle.None;
             debug.style.display = rig.DebugHud ? DisplayStyle.Flex : DisplayStyle.None;
         }
@@ -109,6 +120,7 @@ namespace Quarantine
             panel.Add(Slider("Draw distance (m)", s.drawDistance, 100, 20000, v => { s.drawDistance = v; Changed(); }));
             panel.Add(Enum("HUD", s.hud, v => { s.hud = v; Changed(); }));
             panel.Add(Toggle("Stretch dashboard to screen width", s.hudStretch, v => { s.hudStretch = v; Changed(); }));
+            panel.Add(Slider("Dash radar range (m)", s.radarRange, 50, 500, v => { s.radarRange = v; Changed(); }));
 
             Section("Graphics");
             panel.Add(Toggle("Fog", s.fog, v => { s.fog = v; Changed(); }));
@@ -188,6 +200,10 @@ namespace Quarantine
             var haz = new DropdownField("Hazards", hazNames, (int)s.hazards);
             haz.RegisterValueChangedCallback(ev => { s.hazards = (Hazards)hazNames.IndexOf(ev.newValue); Changed(); });
             panel.Add(haz);
+            panel.Add(Toggle("Fares (stop by a waving pedestrian)", s.fares, v => { s.fares = v; Changed(); }));
+            panel.Add(Toggle("Fare timer (tip for being fast; never fails)", s.fareTimer, v => { s.fareTimer = v; Changed(); }));
+            panel.Add(Toggle("Weapons", s.weapons, v => { s.weapons = v; Changed(); }));
+            panel.Add(Enum("Ammo", s.ammo, v => { s.ammo = v; Changed(); }));
 
             Section("World");
             panel.Add(Toggle("Traffic", s.traffic, v => { s.traffic = v; Changed(); }));
@@ -204,9 +220,12 @@ namespace Quarantine
             panel.Add(Slider("Master volume", s.masterVolume, 0, 1, v => { s.masterVolume = v; Changed(); }));
             panel.Add(Slider("Effects volume", s.effectsVolume, 0, 1, v => { s.effectsVolume = v; Changed(); }));
             panel.Add(Slider("Music volume", s.musicVolume, 0, 1, v => { s.musicVolume = v; Changed(); }));
-            panel.Add(Enum("Music (C = next track)", s.musicSource, v => { s.musicSource = v; Changed(); }));
+            panel.Add(Toggle("Original soundtrack (CD tracks)", s.musicOriginal, v => { s.musicOriginal = v; Changed(); }));
+            panel.Add(Toggle("Custom music (own folder)", s.musicCustom, v => { s.musicCustom = v; Changed(); }));
+            panel.Add(Toggle("Shuffle", s.musicShuffle, v => { s.musicShuffle = v; Changed(); }));
+            panel.Add(Toggle("Repeat one track", s.musicRepeatOne, v => { s.musicRepeatOne = v; Changed(); }));
             panel.Add(Text("CD image (.cue or its folder; empty = QUARANTINE_CD_DIR)", s.cdPath, v => { s.cdPath = v; Changed(); }));
-            panel.Add(Text("Own music folder (.ogg/.wav/.mp3)", s.musicFolder, v => { s.musicFolder = v; Changed(); }));
+            panel.Add(MusicPage.FolderList(s, Changed));
 
             if (benchmark != null)
             {
@@ -270,6 +289,11 @@ namespace Quarantine
             if (fpsTimer >= 0.25f) { fps = fpsFrames / fpsTimer; fpsFrames = 0; fpsTimer = 0; }
             if (rig.DebugHud && !rig.MenuOpen && traffic != null && UnityEngine.InputSystem.Keyboard.current?.f4Key.wasPressedThisFrame == true) traffic.showLanes = !traffic.showLanes;
             if (rig.DebugHud) debug.text = DebugText();
+            // Step 18: the selected weapon and its ammo, beside the key hints, while Weapons is on.
+            if (weapons == null) weapons = rig.GetComponent<WeaponSystem>();
+            string h = rig.Settings.weapons && weapons != null
+                ? $"{weapons.Current.Name} {(rig.Settings.ammo == Ammo.Unlimited ? "∞" : weapons.Ammo[weapons.Selected].ToString())}   ·   {Hint}" : Hint;
+            if (hint.text != h) hint.text = h;
         }
 
         public string DebugText()
@@ -303,6 +327,10 @@ namespace Quarantine
                 sb.Append($"\npeds {(rig.Settings.pedestrians ? "on" : "off")}: {ped.LivePeds}/{ped.TargetPeds}, fleeing {ped.Fleeing} (events {ped.FleeEvents}), hailing {ped.Hailing}, waiting to cross {ped.Waiting}   {ped.Status}");
                 sb.Append($"\npeds hit {(rig.Settings.pedHits ? "on" : "off")}: killed {ped.Killed}, shoved {ped.Shoved}, corpses {ped.Corpses}/{PedestrianSystem.CorpseCap}");
             }
+            var fare = rig.GetComponent<FareSystem>();
+            if (fare != null)
+                sb.Append($"\nfares {(rig.Settings.fares ? "on" : "off")}: done {fare.Fares}, earned ${fare.Earned}" +
+                          (fare.Riding ? $", riding: {fare.Speaker?.Name} to {fare.DistanceKm:0.00} km (${fare.Price}, limit {fare.LimitSeconds} s, {fare.Elapsed:0} s)" : ""));
             var sfx = rig.GetComponent<QuarantineAudio>();
             var music = rig.GetComponent<MusicPlayer>();
             if (sfx != null) sb.Append($"\naudio: {sfx.Status}");

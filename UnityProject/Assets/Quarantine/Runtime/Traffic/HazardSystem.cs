@@ -40,7 +40,7 @@ namespace Quarantine
         public sealed class Mine { public GameObject go; public DirectionalBillboard bb; public bool active; public int cell = -1; public Vector3 pos; public float blast = -1;
             /// <summary>Enemy-dropped (B1): seconds left (-1 = forever), damage points (-1 = the map mine's), bounces the cab up.</summary>
             public float life = -1; public int points = -1; public bool bounce; }
-        public sealed class Gun { public GameObject go; public DirectionalBillboard bb; public bool active; public int cell; public Vector3 pos; public float restYaw, yaw, cool; public int shots; }
+        public sealed class Gun { public GameObject go; public DirectionalBillboard bb; public bool active; public int cell; public Vector3 pos; public float restYaw, yaw, cool, hp; public int shots; }
         public sealed class Tracer { public GameObject go; public DirectionalBillboard bb; public bool active, hit; public Vector3 pos, dir; public float left; }
 
         public readonly List<Mine> mines = new List<Mine>();
@@ -69,7 +69,7 @@ namespace Quarantine
         HazardTables tables;
         DistrictMesh mesh;
         int district;
-        readonly HashSet<int> consumed = new HashSet<int>();
+        readonly HashSet<int> consumed = new HashSet<int>(), destroyedGuns = new HashSet<int>();
         readonly Dictionary<int, Mine> mineAt = new Dictionary<int, Mine>();
         readonly Dictionary<int, Gun> gunAt = new Dictionary<int, Gun>();
         SpriteBank mineBank, blastBank, gunBank, tracerBank;
@@ -148,7 +148,7 @@ namespace Quarantine
             }
             InitMarkerHazards(g, d);
             ReleaseAll();
-            consumed.Clear(); SpawnedMineCells.Clear(); SpawnedGunCells.Clear();
+            consumed.Clear(); destroyedGuns.Clear(); SpawnedMineCells.Clear(); SpawnedGunCells.Clear();
             cabX = cabY = int.MinValue;
             Status = $"{d.Stem}: {MineCells} mine cells, {GunCells} gun cells (blocks {string.Join(",", tables.GunBlocks[district])}), mine damage {MineDamagePoints}/{CabHealthPoints} = {MineDamagePercent:0.#}%";
         }
@@ -223,6 +223,7 @@ namespace Quarantine
             foreach (var m in mines) if (m.active && m.cell >= 0 && Outside(m.cell, cx, cy)) Release(m);
             foreach (var g in guns) if (g.active && Outside(g.cell, cx, cy)) ReleaseGun(g);
             consumed.RemoveWhere(c => Outside(c, cx, cy));
+            destroyedGuns.RemoveWhere(c => Outside(c, cx, cy)); // like a consumed mine: back when the cell re-enters the window
             cabX = cx; cabY = cy;
             for (int y = Math.Max(0, cy - Window); y <= Math.Min(map.Height - 1, cy + Window); y++)
                 for (int x = Math.Max(0, cx - Window); x <= Math.Min(map.Width - 1, cx + Window); x++)
@@ -231,7 +232,7 @@ namespace Quarantine
                     var c = map[x, y];
                     if (c.Marker >= 1 && c.Marker <= 3 && !mineAt.ContainsKey(cell) && !consumed.Contains(cell)) SpawnMine(x, y, c);
                     int slot = mode == Hazards.MinesAndGuns ? tables.GunSlot(district, c.BlockId) : -1;
-                    if (slot >= 0 && !gunAt.ContainsKey(cell)) SpawnGun(x, y, slot);
+                    if (slot >= 0 && !gunAt.ContainsKey(cell) && !destroyedGuns.Contains(cell)) SpawnGun(x, y, slot);
                 }
         }
 
@@ -335,7 +336,7 @@ namespace Quarantine
             g.pos = Ground(x * DistrictLayout.CellSize + ox, y * DistrictLayout.CellSize + oy);
             var dir = QuarantineWorld.Direction(new NVec3(Mathf.Sin(heading * Mathf.Deg2Rad), Mathf.Cos(heading * Mathf.Deg2Rad), 0));
             g.restYaw = g.yaw = Mathf.Atan2(dir.x, dir.z) * Mathf.Rad2Deg;
-            g.cool = gunInterval;
+            g.cool = gunInterval; g.hp = GunHitPoints;
             g.active = true;
             g.go.transform.SetPositionAndRotation(g.pos, Quaternion.Euler(0, g.yaw, 0));
             g.go.SetActive(true);
@@ -401,6 +402,39 @@ namespace Quarantine
             t.go.transform.SetPositionAndRotation(muzzle - Vector3.up * tracerBank.Size.y * 0.5f, Quaternion.LookRotation(new Vector3(t.dir.x, 0, t.dir.z) + Vector3.forward * 1e-4f));
             t.go.SetActive(true);
             if (gunClip != null && source != null) source.PlayOneShot(gunClip, 0.5f);
+        }
+
+        // ---------- Weapon hits (step 18) ----------
+        /// <summary>Wall-gun hit points (our design).</summary>
+        public const float GunHitPoints = 10f;
+        public int GunsDestroyed { get; private set; }
+
+        /// <summary>Live wall guns as weapon targets: same segment test and return value as TrafficSystem.ShootCars. A
+        /// destroyed gun stays gone until its cell leaves the ±5 window and comes back.</summary>
+        public float ShootGuns(Vector3 a, Vector3 b, float radius, float damage, HitMode mode, List<Vector3> destroyed)
+        {
+            if (gunBank == null) return -1;
+            float best = -1; Gun bestGun = null;
+            foreach (var g in guns)
+            {
+                if (!g.active) continue;
+                float t = TrafficSystem.SegmentT(a, b, g.pos + Vector3.up * gunBank.Size.y * 0.5f, radius + gunBank.Size.x * 0.4f, TrafficSystem.HitBand + gunBank.Size.y * 0.5f);
+                if (t < 0) continue;
+                if (mode == HitMode.All) { DamageGun(g, damage, destroyed); continue; }
+                if (best < 0 || t < best) { best = t; bestGun = g; }
+            }
+            if (mode == HitMode.Nearest && bestGun != null) DamageGun(bestGun, damage, destroyed);
+            return best;
+        }
+
+        void DamageGun(Gun g, float damage, List<Vector3> destroyed)
+        {
+            g.hp -= damage;
+            if (g.hp > 0) return;
+            destroyed?.Add(g.pos + Vector3.up * gunBank.Size.y * 0.5f);
+            GunsDestroyed++;
+            destroyedGuns.Add(g.cell);
+            ReleaseGun(g);
         }
 
         // ---------- Housekeeping ----------

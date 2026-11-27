@@ -221,7 +221,7 @@ namespace Quarantine
         [DllImport("shell32.dll", CharSet = CharSet.Unicode)] static extern bool SHGetPathFromIDListW(IntPtr pidl, StringBuilder path);
         [DllImport("ole32.dll")] static extern void CoTaskMemFree(IntPtr p);
 
-        static string PickFolder(string title)
+        public static string PickFolder(string title)
         {
             try
             {

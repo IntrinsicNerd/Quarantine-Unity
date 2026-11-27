@@ -1,14 +1,21 @@
 # Quarantine Port — Run State
 STATUS: RUNNING            <!-- RUNNING | NEEDS_USER | DONE -->
-Current step: 16
+Current step: 19
 Updated: 2026-11-26
 
 ## Next action
-Plan step 16 (Prompts/16_map_and_radar.md), with step 21 (music jukebox) alongside as a parallel lane. Play-mode batches run WITHOUT -quit; pass -dataPath 'C:\Games\Quarantine\Q'.
+Wait for the user: steps 17 and 18 done. Next in order is 19 (Prompts/19_qol_toggles.md). The step 11 decomp branch ClC/step11-decomp-b79025 has its own Unity ports (enemy weapons, marker hazards, ped combat) that overlap steps 15/18: reconcile before any merge, only if the user asks. Play-mode batches run WITHOUT -quit; pass -dataPath 'C:\Games\Quarantine\Q'.
 
 ## Open question
 (none blocking) S10-T06 texture upscaling skipped pending the client: optional in the prompt, needs a Real-ESRGAN download.
 ## User input
+
+## Human checks pending (user plays these; the runner does not wait on them)
+- **Step 16 map/radar:** Tab/M opens the map, Esc/Tab/M closes it without the pause menu flashing; pan + 1x/2x/4x zoom; cab icon points the way you drive; radar dots move sensibly (red cars, yellow peds) and the range slider works.
+- **Step 21 jukebox:** CD music plays in game; Shuffle / In order / Repeat one; C next, X previous; Music page (pause menu and Settings > Music track list): Exclude, Play now, Queue, Remove, Clear queue; custom folders: Add folder picker, typed path, on/off toggle, Remove, subfolders picked up; own-file lengths show after one play.
+- **Step 17 fares:** stop by a waving ped and the passenger screen opens (any key/click or 8 s closes it; Esc must not leave the pause menu open); while riding the dash shows DROP OFF, the km count falls, the diamond arrow and the radar white dot point the right way; Tab shows the cross and DIST/FARE/TIME; stopping at the destination shows the thanks screen and pays; fare timer counts down and tips; Fares off = no new wavers and a ride in progress is dropped; is stopping at <=0.6 m/s too strict, and do 8 m pick-up / 16 m drop-off feel right?
+- **Step 18 weapons:** Weapons On: Ctrl / left mouse fire, Alt cycles, hint shows weapon + ammo; uzi hand and flash look right; each weapon's feel, sound and size (flame, plasma); shot car explodes and a new one turns up; wall gun and blimp can be shot down (missile within ~10 deg of a blimp); Original with Weapons off: hostile cars fire volleys/missiles and integrity drops, Calm fires nothing; Limited ammo runs out and refills after a wreck. Risk: hostile fire may feel rare and the hood gun/uzi weak (30 hits per car).
+- Older: step 13-15 play-mode feel partly checked; wall guns not yet seen.
 
 ## Steps
 | Step | File | Status | Notes |
@@ -29,18 +36,21 @@ Plan step 16 (Prompts/16_map_and_radar.md), with step 21 (music jukebox) alongsi
 | 13 | 13_collisions_and_damage.md | DONE | cockpit baseline updated on purpose; play-mode feel unchecked |
 | 14 | 14_pedestrian_hits.md | DONE | play-mode look/sound unchecked |
 | 15 | 15_hostile_traffic_and_hazards.md | DONE | |
-| 16 | 16_map_and_radar.md | TODO | |
-| 17 | 17_free_roam_fares.md | TODO | |
-| 18 | 18_OPTIONAL_weapons_sandbox.md | SKIPPED (optional — user must opt in) | |
+| 16 | 16_map_and_radar.md | DONE | map in play + Esc/Tab unchecked |
+| 17 | 17_free_roam_fares.md | DONE | play-mode checks pending (see Human checks) |
+| 18 | 18_OPTIONAL_weapons_sandbox.md | DONE | user opted in 2026-11-27: after 17; includes hostile car guns |
 | 19 | 19_qol_toggles.md | TODO | |
 | 20 | 20_fidelity_gaps.md | TODO | |
-| 21 | 21_music_jukebox.md | TODO | after 15; parallel with 16 |
+| 21 | 21_music_jukebox.md | DONE | after 15; parallel with 16 |
 | 22 | 22_ai_profiles.md | TODO | after 23 |
 | 23 | 23_clean_hud_and_guidance.md | TODO | after 16, 17, 19 |
 
 ## Board (current step)
 | ID | Task | Owns | Deps | Owner | Status | Acceptance |
 |----|------|------|------|-------|--------|------------|
+| S16-T00 | Contract: settings, pause hooks, stubs | GameSettings, PlayerUI, PlayerRig | - | main | DONE (a5ca2ba) | compiles |
+| S16-T01 | Map screen + radar | MapScreen.cs, CockpitOverlay.cs, new Formats map/BAY code + tests, Editor/MapTest.cs, FORMATS.md | T00 | subagent:map | DONE (44a3a50) | step 16 tests |
+| S21-T01 | Music jukebox | MusicPlayer.cs, MusicPage.cs, Editor/MusicTest.cs | T00 | subagent:music | DONE (71e9465) | step 21 tests |
 
 ## Lanes / active workers
 session:ghidra-decomp (step 11 decompilation, own branch ClC/step11-decomp-b79025; logs in docs/DECOMP_LOG.md there)
@@ -97,3 +107,8 @@ session:ghidra-decomp (step 11 decompilation, own branch ClC/step11-decomp-b7902
 - 2026-11-26 main: ped-hit playtest tweak pushed. Step 15 planned (T00 done; hostile + hazards dispatched)
 - 2026-11-26 main: roadmap steps 21-23 added (music jukebox, AI profiles, clean HUD + guidance); step 11 decomp started in its own session/branch
 - 2026-11-26 main: **Step 15 DONE** (hostile + hazards). HostileTest + HazardTest PASS (re-run by main), Calm soak identical to before, PSNR inf
+- 2026-11-26 main: pushed step 15. Steps 16 + 21 planned as parallel lanes (T00 contract a5ca2ba; map and music dispatched)
+- 2026-11-26 main: **Steps 16 + 21 DONE**. Map transform verified from the EXE table + road fit; MapBatch, RadarBatch, MusicTest PASS, 609 xUnit, cockpit byte-identical (all re-run by main)
+- 2026-11-27 main: **Step 17 DONE** (bb4d634). FareTest PASS in 5 districts, 615 xUnit, cockpit byte-identical (re-run by main); passenger screen + dash fare panel looked at. Pay/time rules from the unmerged decomp, marked unverified
+- 2026-11-27 main: step 18 planned (one lane). Contract: weapons (default off) + ammo settings
+- 2026-11-27 main: **Step 18 DONE** (465475a). WeaponTest PASS (6 weapons x car/ped/wall, respawns, wall gun, blimp, return fire Original 20 shots / Calm 0, 5-min soak no leaks, 0.12 ms/tick), cockpit byte-identical (re-run by main); uzi + explosion stills looked at

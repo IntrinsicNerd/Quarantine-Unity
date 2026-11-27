@@ -1,0 +1,178 @@
+using System;
+using System.IO;
+using Quarantine.Formats;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using NVec3 = System.Numerics.Vector3;
+
+namespace Quarantine
+{
+    /// <summary>
+    /// Step 16 city map screen (Tab / M, or the pause menu; Esc, Tab or M closes). The original's 320×200 screen, composed from the
+    /// game files at runtime by <see cref="MapView"/> (KEMOMAP1-4.ZZZ, MAPICONS.SPR, BAY%d.DAT, SKIPIT.EXE tables) and drawn
+    /// 4:3 over the game. Arrows/WASD pan, mouse wheel or +/- zoom (1×, 2×, 4×). Time stops while it is open, so the cab and
+    /// traffic hold still. docs/MAP.md.
+    /// </summary>
+    [DefaultExecutionOrder(100)] // after PlayerRig, so Esc closing the map can undo the pause menu the rig just opened
+    public sealed class MapScreen : MonoBehaviour
+    {
+        public PlayerRig rig;
+        public bool IsOpen { get; private set; }
+        public Texture2D Frame { get; private set; }
+        public string[] Lines { get; private set; } = Array.Empty<string>();
+
+        static CityMap cityMap;           // shared by every district of the session
+        static MapDisplay display;
+        static SprFile mapIcons;
+        MapView view;
+        FareSystem fare;
+        /// <summary>The composer for the current district (null until <see cref="Load"/> succeeds).</summary>
+        public MapView View => view;
+        TrafficMap roads;
+        int district = -1;
+        [NonSerialized] public int zoom = 1; // 1, 2 or 4
+        Vector2 centre, pan;
+        Color32[] rgba;
+        byte[] lastPx;
+
+        public void Open()
+        {
+            if (!Load()) return;
+            IsOpen = true; pan = Vector2.zero;
+            Time.timeScale = 0f;
+            Render();
+        }
+
+        public void Close()
+        {
+            if (!IsOpen) return;
+            IsOpen = false;
+            if (rig == null || !rig.MenuOpen) Time.timeScale = 1f;
+        }
+
+        void OnDestroy() { if (IsOpen) Time.timeScale = 1f; if (Frame != null) Destroy(Frame); }
+
+        /// <summary>Builds the map for the current district. False (with a warning) without game data.</summary>
+        public bool Load(GameData g = null, int districtIndex = -1)
+        {
+            if (districtIndex < 0) districtIndex = FindAnyObjectByType<DistrictRoot>()?.districtIndex ?? 1;
+            if (view != null && district == districtIndex) return true;
+            try
+            {
+                g ??= QuarantinePaths.Open();
+                cityMap ??= CityMap.Load(g);
+                display ??= MapDisplay.ReadFromExe(File.ReadAllBytes(g.PathOf("SKIPIT.EXE")));
+                mapIcons ??= g.GetSprite("MAPICONS.SPR");
+                bool onMap = districtIndex < MapDisplay.RoadFit.Length;
+                district = districtIndex;
+                view = new MapView(cityMap, display, mapIcons, district, onMap ? (BayDat)g.Parse($"BAY{district}.DAT") : null);
+                var d = Textures.Districts[district];
+                roads = TrafficMap.Classify(g.GetMap(d), TrafficMap.CollPage(CollDat.Load(g.PathOf("COLLDAT.DAT")), district));
+                return true;
+            }
+            catch (Exception e) { Debug.LogWarning("Quarantine: map screen unavailable (" + e.Message + ")."); view = null; return false; }
+        }
+
+        /// <summary>Composes the screen for the cab (or the fly camera) where it is now into <see cref="Frame"/>.</summary>
+        /// <param name="overlay">Step 17: draws over the composed 320×200 indices before upload (the passenger screen).</param>
+        /// <param name="passenger">Step 17: leave the location text out (the dialogue goes in that box).</param>
+        public void Render(Action<byte[]> overlay = null, bool passenger = false)
+        {
+            if (view == null) return;
+            bool cabMode = rig.mode == PlayerRig.Mode.Cab;
+            var p = cabMode ? rig.cab.position : rig.cam.transform.position;
+            float yaw = cabMode ? rig.cab.yaw : rig.cam.transform.eulerAngles.y;
+            var e = DistrictLayout.UnityToEngine(new NVec3(p.x, p.y, p.z) * QuarantineWorld.EngineUnitsPerMetre);
+            bool onMap = district < MapDisplay.RoadFit.Length;
+            (double X, double Y)? cab = onMap ? display.ToMapFitted(district, e.X, e.Y) : ((double, double)?)null;
+            if (cab.HasValue) centre = new Vector2((float)cab.Value.X, (float)cab.Value.Y);
+            else if (centre == Vector2.zero) centre = new Vector2(CityMap.Width / 2f, CityMap.Height / 2f);
+            var (left, top) = MapView.Window(centre.x + pan.x, centre.y + pan.y, zoom);
+            pan = new Vector2(left + MapView.ScreenW / (2f * zoom) - centre.x, top + MapView.ViewH / (2f * zoom) - centre.y); // stop at the edges
+
+            int cx = Mathf.FloorToInt(e.X / DistrictLayout.CellSize), cy = Mathf.FloorToInt(e.Y / DistrictLayout.CellSize);
+            var road = NearestRoad(cx, cy);
+            Lines = new[]
+            {
+                display.CurrentLocation,
+                Textures.Districts[district].Name,
+                !onMap ? "OFF THE CITY MAP" : road.HasValue ? $"BLOCK {road.Value.x},{road.Value.y}" : $"OFF ROAD {cx},{cy}",
+            };
+            // Step 17: the fare's destination and the DIST / FARE / TIME box.
+            if (fare == null) fare = GetComponent<FareSystem>();
+            (double X, double Y)? target = null; string[] box = null;
+            if (fare != null && fare.Riding)
+            {
+                var t = DistrictLayout.UnityToEngine(new NVec3(fare.Destination.x, fare.Destination.y, fare.Destination.z) * QuarantineWorld.EngineUnitsPerMetre);
+                if (onMap) target = display.ToMapFitted(district, t.X, t.Y);
+                bool timed = rig.Settings != null && rig.Settings.fareTimer;
+                int left2 = Mathf.Max(0, Mathf.CeilToInt(fare.SecondsLeft));
+                box = new[] { $"{fare.DistanceKm:0.00}KM", "$" + fare.Price, timed ? $"{left2 / 60:00}:{left2 % 60:00}" : "" };
+            }
+            var px = view.Compose(left, top, zoom, cab, 180.0 - yaw, passenger ? Array.Empty<string>() : Lines, "$" + DashReadouts.Money, target, box);
+            overlay?.Invoke(px);
+            if (Frame != null && lastPx != null && px.AsSpan().SequenceEqual(lastPx)) return;
+            lastPx = px;
+            if (Frame == null) Frame = new Texture2D(MapView.ScreenW, MapView.ScreenH, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp, name = "Map screen (runtime)", hideFlags = HideFlags.DontSave };
+            rgba ??= new Color32[px.Length];
+            var pal = view.Palette;
+            for (int y = 0; y < MapView.ScreenH; y++)
+                for (int x = 0; x < MapView.ScreenW; x++)
+                {
+                    int i = px[y * MapView.ScreenW + x];
+                    rgba[(MapView.ScreenH - 1 - y) * MapView.ScreenW + x] = new Color32(pal.R(i), pal.G(i), pal.B(i), 255);
+                }
+            Frame.SetPixels32(rgba);
+            Frame.Apply(false, false);
+        }
+
+        /// <summary>The road cell nearest to (cx, cy), searching square rings out to 6 cells; null if none.</summary>
+        public (int x, int y)? NearestRoad(int cx, int cy)
+        {
+            if (roads == null) return null;
+            for (int r = 0; r <= 6; r++)
+                for (int dy = -r; dy <= r; dy++)
+                    for (int dx = -r; dx <= r; dx++)
+                        if (Math.Max(Math.Abs(dx), Math.Abs(dy)) == r && roads.IsRoad(cx + dx, cy + dy)) return (cx + dx, cy + dy);
+            return null;
+        }
+
+        void Update()
+        {
+            var kb = Keyboard.current;
+            if (kb == null || rig == null) return;
+            bool toggle = kb.tabKey.wasPressedThisFrame || kb.mKey.wasPressedThisFrame;
+            if (!IsOpen)
+            {
+                if (toggle && !rig.MenuOpen) Open();
+                return;
+            }
+            if (toggle) { Close(); return; }
+            if (kb.escapeKey.wasPressedThisFrame)
+            {
+                if (rig.MenuOpen) { rig.MenuOpen = false; rig.ApplySettings(); } // the rig saw the same Esc: keep the pause menu shut
+                Close();
+                return;
+            }
+            if (rig.MenuOpen) { IsOpen = false; return; } // paused some other way: the pause menu owns time now
+
+            float wheel = Mouse.current?.scroll.ReadValue().y ?? 0;
+            if (kb.equalsKey.wasPressedThisFrame || kb.numpadPlusKey.wasPressedThisFrame || wheel > 0) zoom = Mathf.Min(4, zoom * 2);
+            if (kb.minusKey.wasPressedThisFrame || kb.numpadMinusKey.wasPressedThisFrame || wheel < 0) zoom = Mathf.Max(1, zoom / 2);
+            var move = new Vector2((kb.rightArrowKey.isPressed || kb.dKey.isPressed ? 1 : 0) - (kb.leftArrowKey.isPressed || kb.aKey.isPressed ? 1 : 0),
+                                   (kb.downArrowKey.isPressed || kb.sKey.isPressed ? 1 : 0) - (kb.upArrowKey.isPressed || kb.wKey.isPressed ? 1 : 0));
+            pan += move * (160f / zoom * Time.unscaledDeltaTime);
+            Render();
+        }
+
+        void OnGUI()
+        {
+            if (!IsOpen || Frame == null || Event.current.type != EventType.Repaint) return;
+            float w = Mathf.Min(Screen.width, Screen.height * 4f / 3f), h = w * 3f / 4f;
+            var c = GUI.color; GUI.color = Color.black;
+            GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), Texture2D.whiteTexture);
+            GUI.color = c;
+            GUI.DrawTexture(new Rect((Screen.width - w) / 2, (Screen.height - h) / 2, w, h), Frame, ScaleMode.StretchToFill, false);
+        }
+    }
+}

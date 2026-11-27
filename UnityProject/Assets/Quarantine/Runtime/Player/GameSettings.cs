@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
@@ -20,6 +21,7 @@ namespace Quarantine
     public enum Aggression { Calm, Original }
     /// <summary>Step 15. Auto = Mines + guns in Original aggression, Off in Calm.</summary>
     public enum Hazards { Auto, Off, Mines, MinesAndGuns }
+    public enum Ammo { Limited, Unlimited }
 
     /// <summary>Step 10b per-effect toggles. Contract shared by the post/retro lane and the lighting/materials lane:
     /// read <see cref="GameSettings.enhanced"/> in a <see cref="GameSettings.Applied"/> handler; never write here from effect code.</summary>
@@ -96,19 +98,31 @@ namespace Quarantine
         public Aggression aggression = Aggression.Calm;
         public float hostileShare = 0.3f;       // share of hostile drivers in Original
         public Hazards hazards = Hazards.Auto;
-        public bool enemyWeapons = true;
-        public bool markerActors = true;        // roadmap B2: MAP-marker cars and pedestrians in the Original car profile        // roadmap B1: Original cars fire their ENEMY.ENC weapons
+        public bool enemyWeapons = true;        // roadmap B1: Original cars fire their ENEMY.ENC weapons
+        public bool markerActors = true;        // roadmap B2: MAP-marker cars and pedestrians in the Original car profile
         public Hazards EffectiveHazards => hazards != Hazards.Auto ? hazards : carAi == AiProfile.Original ? Hazards.MinesAndGuns : Hazards.Off;
         // AI profiles (step 22): "Traffic aggression" became Car AI.
         public AiProfile carAi = AiProfile.Calm, pedAi = AiProfile.Calm;
         public int aiVersion;                   // 0 = saved before step 22 (migrate aggression)
         // Audio
         public float masterVolume = 1f, effectsVolume = 0.8f, musicVolume = 0.6f;
-        public MusicSource musicSource = MusicSource.CD;
+        public MusicSource musicSource = MusicSource.CD; // legacy (before step 21): migrated into the two toggles on Load
+        // Music jukebox (step 21): both on = one combined library, both off = no music
+        public bool musicOriginal = true, musicCustom = false;
+        public bool musicShuffle = false, musicRepeatOne = false;
+        public List<string> musicExcluded = new List<string>(); // track keys ("cd:02", "file:<full path>"), never played
+        public List<MusicFolder> musicFolders = new List<MusicFolder>(); // custom music: any number of folders (albums), each scanned with its subfolders
+        // Map and radar (step 16)
+        public float radarRange = 150f;        // m, dash radar radius
+        // Free Roam fares (step 17): no story, nothing fails
+        public bool fares = true;              // off = hailers do not wave and nobody gets in
+        public bool fareTimer = false;         // on = a timer with a tip for arriving fast
+        // Weapons sandbox (step 18): guessed stats until the originals are decoded
+        public bool weapons = false;
+        public Ammo ammo = Ammo.Limited;
         [Tooltip("CD image: a .cue file or the folder holding it (BIN/CUE with audio tracks). Empty = %QUARANTINE_CD_DIR%.")]
         public string cdPath = "";
-        [Tooltip("Folder of your own .ogg/.wav/.mp3 files.")]
-        public string musicFolder = "";
+        public string musicFolder = ""; // legacy single folder (before musicFolders): moved into the list on Load
 
         [NonSerialized] public string prefix = DefaultPrefix;
 
@@ -123,7 +137,17 @@ namespace Quarantine
             string json = PlayerPrefs.GetString(prefix + "Settings", "");
             if (json.Length > 0)
             {
-                try { JsonUtility.FromJsonOverwrite(json, s); }
+                try
+                {
+                    JsonUtility.FromJsonOverwrite(json, s);
+                    if (!json.Contains("\"musicOriginal\"")) // saved before step 21: map the old single source onto the toggles
+                    { s.musicOriginal = s.musicSource == MusicSource.CD; s.musicCustom = s.musicSource == MusicSource.Folder; }
+                    if (!string.IsNullOrWhiteSpace(s.musicFolder))
+                    {
+                        if (!s.musicFolders.Exists(f => f.path == s.musicFolder)) s.musicFolders.Add(new MusicFolder { path = s.musicFolder });
+                        s.musicFolder = "";
+                    }
+                }
                 catch (Exception e) { Debug.LogWarning("Quarantine: settings reset, could not read them: " + e.Message); }
             }
             s.prefix = prefix;
@@ -177,4 +201,7 @@ namespace Quarantine
             Applied?.Invoke(this, cam);
         }
     }
+
+    /// <summary>One custom music folder (step 21): an album or a whole collection; off = kept in the list but not played.</summary>
+    [Serializable] public sealed class MusicFolder { public string path = ""; public bool enabled = true; }
 }
