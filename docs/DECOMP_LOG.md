@@ -711,7 +711,7 @@ Confidence: Verified (decompile) unless marked. The turret tables and the 50/53 
 **Wrecks:**
 - **Markers 31/32** (`0x1DF04`): a type-1 small actor at a random spot in the cell, sub-state 2 or 3 by the selector, with the 8.3 s timer (`F858`). It sinks when the timer ends.
 - **Marker 33** (`0x1788C`): an ENEMY.ENC kind-0 vehicle at a random spot, sub-state 3, which is the vehicle handler's wreck state.
-- **Unknown:** the sprites of both.
+- **Sprites, found the next day:** the type-1 wreck draws PEDx3 frame 28 in sub-state 2 (`DS:56AC`), or flickers PEDx3 26/27 every frame in sub-state 3 (`DS:56B0`, burning; `0x1F548`). The marker table selector picks the sub-state: 31 → 0 → sub-state 3 (burning), 32 → 1 → sub-state 2. After the 8.3 s timer it sinks 1 unit per frame and is retired past 14. Marker 33's vehicle wreck frames are still not mapped.
 
 ## 2026-11-27: grenade trap, missile posts and flyer weapons
 Confidence: Verified (decompile) unless marked. The sweep table is checked against SKIPIT.EXE by `Trap_post_and_flyer_tables_match_the_exe`.
@@ -735,6 +735,17 @@ Confidence: Verified (decompile) unless marked. The sweep table is checked again
 - **Launch:** it starts 32 units below the blimp, aimed at the cab with a random −15…+16° offset (rand & 31), at speed value 4–35.
 - **Flight:** the speed drops by 1 per frame. It starts rising 1 unit per frame and falls 1 more each frame, up to 8.
 - **Hits:** on the cab it costs a flat **20 points**. On a wall or the floor it explodes (BLAMMOG). It is drawn from EPLASMA frame 7.
+
+## 2026-11-27: JUNK.SET and GAME.ENC words 1–4
+- **JUNK.SET is not used by the game** (Verified by search):
+  - No file in the install mentions it. SKIPIT.EXE contains no `junk` and no `.set` string at all.
+  - Only `INSTALL.EXE` on the CD names it, in its list of files to copy (next to `JSKY.img` and `JWALL1.spr`).
+  - It holds 62,998 bytes of small 16-bit values that look like 8-byte records, e.g. (128, 5, 0, 8), (80, 21, 0, 9). That leaves 6 bytes over, so 8 is not the exact record size; likely a leftover tool file.
+  - Nothing needs porting.
+- **GAME.ENC words 1–4** (`load_game_enc` `0x455FC`):
+  - Word 1 (32) is read into a local and never stored.
+  - Words 2–4 (54, 19, 80) go to `DS:38D2`, `DS:38E0` and `DS:38D4`. Those addresses are only ever **written**: by `load_game_enc` and by `0x326A8` (Likely the new-game reset). Ghidra finds no read, including through the neighbouring addresses.
+  - So all four are unused (Likely; a read through a computed pointer can't be ruled out completely).
 
 ## How to close the unknowns
 | Unknown | Method | Who | Cost |

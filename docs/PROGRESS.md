@@ -1,5 +1,16 @@
 # Progress
 
+## Phase B leftovers: JUNK.SET and GAME.ENC words 1–4 — CLOSED (2026-11-27)
+- `JUNK.SET` is never read by the game; only the installer copies it.
+- GAME.ENC words 1–4 are never read (word 1 is skipped; words 2–4 are only written).
+- With roadmap B1/B2 done, Phase B is complete. What remains is in DECOMP_LOG "How to close the unknowns": the frame rate, the volley/bomb patterns and some sprite mappings.
+
+## Wrecks (markers 31–33) — DONE (2026-11-27, branch ClC/step11-decomp-b79025)
+- **Decoded:** the type-1 wreck's sprites (PEDx3 26/27 burning, 28 still) and the 31/32 selectors (checked against SKIPIT.EXE).
+- **Unity:** `HazardSystem.SpawnWreck` (31/32: flicker, then sink after 8.3 s). Marker 33 is a stationary, unarmed kind-0 car (its wreck frames are not mapped).
+- **Verified:** `AiProfileTest.MarkerHazardsBatch` PASS in all 5 districts: the burning wreck flickers, the still one stays on its frame, and both are gone 8.3–9.3 s after spawning. MarkerSoak, OriginalSoak, Hazard and the Calm TrafficSoak still PASS.
+- **Roadmap B2 is done**, except the PCITY job object (54).
+
 ## Traps, posts and flyers — DONE (2026-11-27, branch ClC/step11-decomp-b79025)
 - **Decoded** (DECOMP_LOG "grenade trap, missile posts and flyer weapons"):
   - the marker 39 trap trigger (the aligned 3- or 4-cell block);

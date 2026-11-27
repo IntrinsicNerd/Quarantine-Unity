@@ -192,7 +192,8 @@ The original notes from SB (RESEARCH §3) are kept below.
 ## GAM: save slots (5) — **Verified** empty form
 - An empty slot is 16 bytes: `0NO GAME SAVED\r\n`. The layout of an occupied slot depends on the EXE (Documented). Out of scope.
 
-## SET (`JUNK.SET`, 62,998 bytes) — unknown
+## SET (`JUNK.SET`, 62,998 bytes) — unknown, and unused by the game
+No program in the install reads it; only the CD's `INSTALL.EXE` copies it (DECOMP_LOG 2026-11-27). Its structure stays unknown.
 - Binary. It starts with what look like u16 tuples (`80 00 05 00 00 00 08 00 50 00 …`). No reference decodes it. Open question.
 
 ## Executables and drivers — not parsed

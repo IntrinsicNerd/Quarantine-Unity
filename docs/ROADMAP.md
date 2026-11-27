@@ -49,7 +49,7 @@ Started 2026-11-26 on branch `ClC/step11-decomp-b79025` (Ghidra MCP working). St
 - **Done:** fare pay and timer rules (GAME.ENC rate and time factor per district, destinations, the late penalty; DECOMP_LOG "fares"). Step 17 can use them.
 - **Done (mostly):** mission scripting: special jobs = FARE%d.ENC dialogue + MISSIL%d.IMG records + a fixed state machine with 7 job kinds in the shipped data (DECOMP_LOG "mission scripting"). `MISSIL*.IMG` is decoded with it.
 - **Done:** bays, the exit password, the SCITY access tunnel and the campaign order KCITY → PCITY → CITY → JCITY → WCITY → ending (DECOMP_LOG "bays, the exit password").
-- To do: `JUNK.SET`; GAME.ENC words 1–4 (Unknown). The rest of GAME.ENC is decoded (fares, shops).
+- **Done:** `JUNK.SET` is not used by the game (only the installer copies it), and GAME.ENC words 1–4 are never read (DECOMP_LOG "JUNK.SET and GAME.ENC words 1–4"). GAME.ENC is fully accounted for.
 
 **Porting the decoded rules (Free Roam)**
 - **B1: Original enemy weapons** — **DONE 2026-11-26** (see `docs/TRAFFIC.md` ▸ "Original weapons in Unity" for what is decoded and what is our design). Original plan: In the Original car profile, replace step 15's hostile share with the decoded rules:
@@ -61,7 +61,7 @@ Started 2026-11-26 on branch `ClC/step11-decomp-b79025` (Ghidra MCP working). St
   - car-car bounces.
   
   Reuse step 15's mine, tracer and explosion objects, and step 18's projectiles if it exists. Calm stays unarmed. Settings stay as they are, plus an "Enemy weapons" toggle. Spec: `docs/TRAFFIC.md` ▸ "Original weapons".
-- **B2: Marker actors** (size M) — **DONE except wrecks (2026-11-27)**: the marker scan, parked/stopped cars (34/35), all marker pedestrians with combat (36, 42–45), droppers (37/40), the pop-up turret (41), the low bomber (50/53), the grenade trap (39), missile posts (51/55) and flyers (38/48). See `docs/TRAFFIC.md` ▸ "Marker actors in Unity", "Pedestrian combat in Unity", "Marker hazards in Unity", "Traps, posts and flyers in Unity". Still to do: wrecks 31–33 (sprites not mapped) and the PCITY job object 54. Original plan:
+- **B2: Marker actors** (size M) — **DONE (2026-11-27)**, wrecks included (marker 33 drawn as a plain car): the marker scan, parked/stopped cars (34/35), all marker pedestrians with combat (36, 42–45), droppers (37/40), the pop-up turret (41), the low bomber (50/53), the grenade trap (39), missile posts (51/55) and flyers (38/48). See `docs/TRAFFIC.md` ▸ "Marker actors in Unity", "Pedestrian combat in Unity", "Marker hazards in Unity", "Traps, posts and flyers in Unity". Still to do: the PCITY job object 54 (belongs with the campaign's special jobs). Original plan:
   - parked/stopped cars (markers 34/35), wrecks (31–33);
   - marker pedestrians (36, 42–45) and droppers (37/40);
   - pop-up turrets (41), flyers (38/48).
