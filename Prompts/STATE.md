@@ -1,10 +1,10 @@
 # Quarantine Port — Run State
 STATUS: RUNNING            <!-- RUNNING | NEEDS_USER | DONE -->
-Current step: 23
+Current step: 22
 Updated: 2026-11-26
 
 ## Next action
-Step 23 running (one lane). Then 22, 20. Decomp branch ClC/step11-decomp-b79025 overlaps 15/18: reconcile before any merge, only if the user asks.
+Wait for the user: step 23 done. Next in order is 22 (Prompts/22_ai_profiles.md), then 20. Decomp branch ClC/step11-decomp-b79025 (now also a step-24 campaign foundation) overlaps 15/18: reconcile before any merge, only if the user asks.
 
 ## Open question
 (none blocking) S10-T06 texture upscaling skipped pending the client: optional in the prompt, needs a Real-ESRGAN download.
@@ -16,6 +16,7 @@ Step 23 running (one lane). Then 22, 20. Decomp branch ClC/step11-decomp-b79025 
 - **Step 17 fares:** stop by a waving ped and the passenger screen opens (any key/click or 8 s closes it; Esc must not leave the pause menu open); while riding the dash shows DROP OFF, the km count falls, the diamond arrow and the radar white dot point the right way; Tab shows the cross and DIST/FARE/TIME; stopping at the destination shows the thanks screen and pays; fare timer counts down and tips; Fares off = no new wavers and a ride in progress is dropped; is stopping at <=0.6 m/s too strict, and do 8 m pick-up / 16 m drop-off feel right?
 - **Step 18 weapons:** Weapons On: Ctrl / left mouse fire, Alt cycles, hint shows weapon + ammo; uzi hand and flash look right; each weapon's feel, sound and size (flame, plasma); shot car explodes and a new one turns up; wall gun and blimp can be shot down (missile within ~10 deg of a blimp); Original with Weapons off: hostile cars fire volleys/missiles and integrity drops, Calm fires nothing; Limited ammo runs out and refills after a wreck. Risk: hostile fire may feel rare and the hood gun/uzi weak (30 hits per car).
 - **Step 19 QoL:** Handling Original: steer hard and brake into turns, slide feels right and not too strong (F3 shows drift angle); wall bounce head-on at Original vs Soft; rear-view inset in both HUD modes, your window size and stretched dash, covers nothing needed; hold B to look back (keyboard and pad); V chase camera follows through turns/drift and the cab sprite looks right from all angles; fare subtitles on Large are readable (never rendered in a batch: IMGUI); hint line ends with "B look back / V cockpit/chase".
+- **Step 23 clean HUD + guidance:** H to Clean HUD, drive: corners update, radar rotates with the cab; Settings > HUD scale/opacity/per-element toggles; integrity < 25 % warning blinks (steady with Dash flashes off); guidance Both: pick up a fare, follow ribbon + arrow, leave the route on purpose and it re-plans; Tab map shows the route; rear-view inset on: arrow sits under it in both HUD modes. Known: F3 debug overlay overlaps the integrity corner; arrow looks only 12 m ahead (turns late at speed); first route from an open street cell can start at a lane off to the side; first plan can hitch ~100 ms.
 - Older: step 13-15 play-mode feel partly checked; wall guns not yet seen.
 
 ## Steps
@@ -44,7 +45,7 @@ Step 23 running (one lane). Then 22, 20. Decomp branch ClC/step11-decomp-b79025 
 | 20 | 20_fidelity_gaps.md | TODO | |
 | 21 | 21_music_jukebox.md | DONE | after 15; parallel with 16 |
 | 22 | 22_ai_profiles.md | TODO | after 23 |
-| 23 | 23_clean_hud_and_guidance.md | IN PROGRESS | after 16, 17, 19 |
+| 23 | 23_clean_hud_and_guidance.md | DONE | GuidanceTest: WCITY 3/69,249 ribbon points read 4.1 m above the test floor at a cell edge (open) | after 16, 17, 19 |
 
 ## Board (current step)
 | ID | Task | Owns | Deps | Owner | Status | Acceptance |
@@ -116,3 +117,4 @@ session:ghidra-decomp (step 11 decompilation, own branch ClC/step11-decomp-b7902
 - 2026-11-27 main: pushed through step 18. Step 19 planned (one lane)
 - 2026-11-27 main: **Step 19 DONE** (2bf16a9). Settings, Slalom (Original path 1.26x wider; Arcade unchanged), CrashTest incl. bounce 25/15/8/0 % PASS, cockpit byte-identical (re-run by main); rear inset + chase renders looked at
 - 2026-11-27 main: Settings menu made tabbed (511b6be, user request); pushed. Step 23 planned (one lane)
+- 2026-11-27 main: **Step 23 DONE** (770106b). CleanHudTest PASS (26 shots, 3 resolutions x 2 modes), cockpit byte-identical, GuidanceTest PASS in 4 districts; WCITY fails on 3 of 69,249 ribbon points (cell-edge height mismatch, open). Re-run by main; HUD + guidance renders looked at
