@@ -29,18 +29,21 @@ Plan step 16 (Prompts/16_map_and_radar.md), with step 21 (music jukebox) alongsi
 | 13 | 13_collisions_and_damage.md | DONE | cockpit baseline updated on purpose; play-mode feel unchecked |
 | 14 | 14_pedestrian_hits.md | DONE | play-mode look/sound unchecked |
 | 15 | 15_hostile_traffic_and_hazards.md | DONE | |
-| 16 | 16_map_and_radar.md | TODO | |
+| 16 | 16_map_and_radar.md | IN PROGRESS | |
 | 17 | 17_free_roam_fares.md | TODO | |
 | 18 | 18_OPTIONAL_weapons_sandbox.md | SKIPPED (optional — user must opt in) | |
 | 19 | 19_qol_toggles.md | TODO | |
 | 20 | 20_fidelity_gaps.md | TODO | |
-| 21 | 21_music_jukebox.md | TODO | after 15; parallel with 16 |
+| 21 | 21_music_jukebox.md | IN PROGRESS | after 15; parallel with 16 |
 | 22 | 22_ai_profiles.md | TODO | after 23 |
 | 23 | 23_clean_hud_and_guidance.md | TODO | after 16, 17, 19 |
 
 ## Board (current step)
 | ID | Task | Owns | Deps | Owner | Status | Acceptance |
 |----|------|------|------|-------|--------|------------|
+| S16-T00 | Contract: settings, pause hooks, stubs | GameSettings, PlayerUI, PlayerRig | - | main | DONE (a5ca2ba) | compiles |
+| S16-T01 | Map screen + radar | MapScreen.cs, CockpitOverlay.cs, new Formats map/BAY code + tests, Editor/MapTest.cs, FORMATS.md | T00 | subagent:map | IN PROGRESS | step 16 tests |
+| S21-T01 | Music jukebox | MusicPlayer.cs, MusicPage.cs, Editor/MusicTest.cs | T00 | subagent:music | IN PROGRESS | step 21 tests |
 
 ## Lanes / active workers
 session:ghidra-decomp (step 11 decompilation, own branch ClC/step11-decomp-b79025; logs in docs/DECOMP_LOG.md there)
@@ -97,3 +100,4 @@ session:ghidra-decomp (step 11 decompilation, own branch ClC/step11-decomp-b7902
 - 2026-11-26 main: ped-hit playtest tweak pushed. Step 15 planned (T00 done; hostile + hazards dispatched)
 - 2026-11-26 main: roadmap steps 21-23 added (music jukebox, AI profiles, clean HUD + guidance); step 11 decomp started in its own session/branch
 - 2026-11-26 main: **Step 15 DONE** (hostile + hazards). HostileTest + HazardTest PASS (re-run by main), Calm soak identical to before, PSNR inf
+- 2026-11-26 main: pushed step 15. Steps 16 + 21 planned as parallel lanes (T00 contract a5ca2ba; map and music dispatched)
