@@ -49,6 +49,7 @@ namespace Quarantine
             pause.Add(Menus.Button("Quit to title", FreeRoam.QuitToTitle));
             root.Add(pause);
             menu = BuildSettings(rig.Settings, () => { rig.ApplySettings(); rig.Settings.Save(); }, traffic, () => RunBenchmark(), () => Show(Page.Pause));
+            menu.Insert(menu.childCount - 1, Menus.Button("Music track list", () => Show(Page.Music))); // before Back; in-game only (needs the MusicPlayer)
             root.Add(menu);
             rig.Changed += Refresh;
             Refresh();
