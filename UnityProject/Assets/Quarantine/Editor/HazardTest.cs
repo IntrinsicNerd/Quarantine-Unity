@@ -79,7 +79,7 @@ namespace Quarantine.Editor
             dmg.rig = rig; rig.damage = dmg; dmg.Bind();
             if (!rig.TryGetComponent(out h)) h = rig.gameObject.AddComponent<HazardSystem>();
             h.rig = rig;
-            rig.Settings.aggression = Aggression.Original; // hazards Auto → mines + guns
+            rig.Settings.carAi = AiProfile.Original; // hazards Auto → mines + guns
             h.Init(g);
             problem = null;
             bool ok = true;
@@ -174,9 +174,9 @@ namespace Quarantine.Editor
             bool minesOnly = h.LiveGuns == 0;
             rig.Settings.hazards = Hazards.Off; Tick();
             bool off = h.LiveGuns == 0 && h.LiveMines == 0 && !h.tracers.Any(q => q.active);
-            rig.Settings.hazards = Hazards.Auto; rig.Settings.aggression = Aggression.Calm; Tick();
+            rig.Settings.hazards = Hazards.Auto; rig.Settings.carAi = AiProfile.Calm; Tick();
             bool calm = h.LiveGuns == 0 && h.LiveMines == 0;
-            rig.Settings.aggression = Aggression.Original; Tick();
+            rig.Settings.carAi = AiProfile.Original; Tick();
             bool back = h.LiveMines + h.LiveGuns > 0 || h.MineCells + h.GunCells == 0 || NothingNear(map);
             bool setOk = minesOnly && off && calm && back;
             log.AppendLine($"  settings: Mines → guns {(minesOnly ? 0 : -1)}, Off → none {off}, Calm/Auto → none {calm}, Original again → live {h.LiveMines} mines {h.LiveGuns} guns → {(setOk ? "PASS" : "FAIL")}");

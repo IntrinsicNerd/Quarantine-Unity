@@ -55,6 +55,7 @@ namespace Quarantine
             weapons.rig = this;
             if (!TryGetComponent<Guidance>(out var guidance)) guidance = gameObject.AddComponent<Guidance>(); // step 23, not in the prefab
             guidance.rig = this;
+            if (CampaignState.Active && !TryGetComponent<CampaignDirector>(out _)) gameObject.AddComponent<CampaignDirector>().rig = this; // step 24
             var map = controls.FindActionMap("Player", true);
             InputAction A(string n) => map.FindAction(n, true);
             throttle = A("Throttle"); steer = A("Steer"); move = A("Move"); look = A("Look"); upDown = A("UpDown");

@@ -9,7 +9,7 @@ namespace Quarantine.Editor
     /// <summary>Step 15 batch: hostile traffic soak with the cab scripted along the lanes at 20 m/s (as in PedTest's soak).
     /// -executeMethod Quarantine.Editor.HostileTest.SoakBatch -dataPath dir [-minutes 10] [-aggression Original|Calm|Both] [-out log].
     /// Fails if a car leaves the road, a wall lies between a car and its lane point (knocked or swerved through it), two cars overlap for over 2 s, the cab's integrity
-    /// leaves 0..100, a wreck does not respawn at 100 %, or (Calm) any hostile car, side ram or mine appears (calm cars
+    /// leaves 0..100, a wreck does not respawn at 100 %, no car is ever live, or (Calm) any hostile car, side ram or mine appears (calm cars
     /// already bump the scripted cab from behind at turns; those rear-ends are the step 13 behaviour and must match it).</summary>
     public static class HostileTest
     {
@@ -26,8 +26,8 @@ namespace Quarantine.Editor
                 var g = TrafficTest.Data();
                 foreach (var stem in Districts)
                 {
-                    if (which != "Calm") pass &= Soak(stem, g, minutes, Aggression.Original, log);
-                    if (which != "Original") pass &= Soak(stem, g, minutes, Aggression.Calm, log);
+                    if (which != "Calm") pass &= Soak(stem, g, minutes, AiProfile.Original, log);
+                    if (which != "Original") pass &= Soak(stem, g, minutes, AiProfile.Calm, log);
                 }
             }
             catch (Exception e) { log.AppendLine("EXCEPTION " + e); pass = false; }
@@ -37,14 +37,14 @@ namespace Quarantine.Editor
 
         static bool IsWall(Vector3 n) => Mathf.Abs(n.y) < 0.7f;
 
-        static bool Soak(string stem, GameData g, float minutes, Aggression aggression, StringBuilder log)
+        static bool Soak(string stem, GameData g, float minutes, AiProfile aggression, StringBuilder log)
         {
             var sw = System.Diagnostics.Stopwatch.StartNew();
             var t = TrafficTest.Open(stem, g, out var rig);
             var cab = rig.cab;
             if (!cab.TryGetComponent(out CabDamage dmg)) dmg = cab.gameObject.AddComponent<CabDamage>();
             dmg.rig = rig; rig.damage = dmg; dmg.Bind();
-            rig.Settings.aggression = aggression; // Hostile flags are rolled on the first Tick (the live-switch path)
+            rig.Settings.carAi = aggression; // Hostile flags are rolled on the first Tick (the live-switch path)
             log.AppendLine($"{stem} [{aggression}]: {t.Status}; target {t.TargetCars}, live {t.LiveCars}, hostile {Hostile(t)}");
 
             int rearEnds = 0, rams = 0, mines = 0;
@@ -65,7 +65,7 @@ namespace Quarantine.Editor
                 var overlapSince = new Dictionary<long, float>(); var seen = new HashSet<long>();
                 var hits = new RaycastHit[16];
                 float worstOverlap = 0, minInt = 100, maxInt = 100, wreckAt = -1;
-                int offRoad = 0, wallCross = 0, badRespawn = 0, lastR = 0, lastRam = 0, lastM = 0;
+                int offRoad = 0, wallCross = 0, badRespawn = 0, maxLive = 0, lastR = 0, lastRam = 0, lastM = 0;
                 for (int k = 1; k <= ticks; k++)
                 {
                     float now = k * dt;
@@ -75,7 +75,7 @@ namespace Quarantine.Editor
                     if (!dmg.IsWrecked) { cab.Teleport(cp + Vector3.up * 2, Mathf.Atan2(cf.x, cf.z) * Mathf.Rad2Deg); cab.speed = cabSpeed; }
                     rig.PlaceCamera();
                     bool wasWrecked = dmg.IsWrecked;
-                    t.Tick(dt, rig.cam);
+                    t.Tick(dt, rig.cam); maxLive = Mathf.Max(maxLive, t.LiveCars);
                     dmg.Step(dt);
                     if (!wasWrecked && dmg.IsWrecked) wreckAt = now;
                     if (wasWrecked && !dmg.IsWrecked && (dmg.Integrity != 100 || now - wreckAt > dmg.wreckDelay + 0.1f)) badRespawn++;
@@ -114,8 +114,8 @@ namespace Quarantine.Editor
                         lastR = rearEnds; lastRam = rams; lastM = mines;
                     }
                 }
-                bool calmClean = aggression != Aggression.Calm || (rams + mines + t.HostileHits + t.MinesDropped == 0 && Hostile(t) == 0);
-                bool ok = offRoad == 0 && wallCross == 0 && worstOverlap <= 2f && minInt >= 0 && maxInt <= 100 && badRespawn == 0 && t.LiveCars > 0 && calmClean;
+                bool calmClean = aggression != AiProfile.Calm || (rams + mines + t.HostileHits + t.MinesDropped == 0 && Hostile(t) == 0);
+                bool ok = offRoad == 0 && wallCross == 0 && worstOverlap <= 2f && minInt >= 0 && maxInt <= 100 && badRespawn == 0 && maxLive > 0 && calmClean;
                 log.AppendLine($"  {stem} [{aggression}]: off-road samples {offRoad}, wall crossings {wallCross}, longest overlap {worstOverlap:0.00} s, " +
                                $"rear-ends {rearEnds} ({rearEnds / minutes:0.0}/min), rams {rams} ({rams / minutes:0.0}/min), mines {mines} ({mines / minutes:0.0}/min), " +
                                $"integrity {minInt:0.0}..{maxInt:0.0}, wrecks {dmg.Wrecks} (bad respawns {badRespawn}), hostile hits {t.HostileHits}, stuck respawns {t.StuckRespawns} " +

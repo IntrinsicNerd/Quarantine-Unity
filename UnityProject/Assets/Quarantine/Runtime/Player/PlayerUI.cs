@@ -50,7 +50,7 @@ namespace Quarantine
             pause.Add(Menus.Button("Resume (Esc)", () => { rig.MenuOpen = false; Refresh(); }));
             pause.Add(Menus.Button("Map (Tab / M)", () => { rig.MenuOpen = false; Refresh(); rig.GetComponent<MapScreen>()?.Open(); }));
             pause.Add(Menus.Button("Music", () => Show(Page.Music)));
-            pause.Add(Menus.Button("Change district", () => Show(Page.Districts)));
+            if (!CampaignState.Active) pause.Add(Menus.Button("Change district", () => Show(Page.Districts))); // the campaign moves on by the exit gates
             pause.Add(Menus.Button("Settings", () => Show(Page.Settings)));
             pause.Add(Menus.Button("Quit to title", FreeRoam.QuitToTitle));
             root.Add(pause);
@@ -238,15 +238,23 @@ namespace Quarantine
             var fade = new DropdownField("Corpses fade after", fadeNames, fadeIndex >= 0 ? fadeIndex : 2);
             fade.RegisterValueChangedCallback(ev => { s.corpseSeconds = fadeValues[fadeNames.IndexOf(ev.newValue)]; Changed(); });
             panel.Add(fade);
-            // Step 15 (BACKLOG Q4). All three apply live: TrafficSystem re-rolls hostile drivers when aggression or share changes.
-            panel.Add(Enum("Traffic aggression", s.aggression, v => { s.aggression = v; Changed(); }));
-            var shareNames = new System.Collections.Generic.List<string> { "10%", "30%", "50%", "100%" };
-            float[] shareValues = { 0.1f, 0.3f, 0.5f, 1f };
+            // Step 22 AI profiles (Smart and Gentle not built yet). Live: TrafficSystem re-rolls hostile drivers on a change.
+            var aiNames = new System.Collections.Generic.List<string> { "Calm", "Original" };
+            var carAi = new DropdownField("Car AI", aiNames, Mathf.Clamp((int)s.carAi, 0, 1));
+            carAi.RegisterValueChangedCallback(ev => { s.carAi = (AiProfile)aiNames.IndexOf(ev.newValue); Changed(); });
+            panel.Add(carAi);
+            var pedAi = new DropdownField("Pedestrian AI", aiNames, Mathf.Clamp((int)s.pedAi, 0, 1));
+            pedAi.RegisterValueChangedCallback(ev => { s.pedAi = (AiProfile)aiNames.IndexOf(ev.newValue); Changed(); });
+            panel.Add(pedAi);
+            var shareNames = new System.Collections.Generic.List<string> { "Off", "10%", "30%", "50%", "100%" };
+            float[] shareValues = { 0, 0.1f, 0.3f, 0.5f, 1f };
             int shareIndex = System.Array.IndexOf(shareValues, s.hostileShare);
-            var share = new DropdownField("Hostile drivers (Original)", shareNames, shareIndex >= 0 ? shareIndex : 1);
+            var share = new DropdownField("Extra hostile drivers (Original, our design)", shareNames, shareIndex >= 0 ? shareIndex : 2);
             share.RegisterValueChangedCallback(ev => { s.hostileShare = shareValues[shareNames.IndexOf(ev.newValue)]; Changed(); });
             panel.Add(share);
-            var hazNames = new System.Collections.Generic.List<string> { "Auto (by aggression)", "Off", "Mines only", "Mines + guns" };
+            panel.Add(Toggle("Enemy weapons (Original)", s.enemyWeapons, v => { s.enemyWeapons = v; Changed(); }));
+            panel.Add(Toggle("Map-marker actors (Original)", s.markerActors, v => { s.markerActors = v; Changed(); }));
+            var hazNames = new System.Collections.Generic.List<string> { "Auto (by Car AI)", "Off", "Mines only", "Mines + guns" };
             var haz = new DropdownField("Hazards", hazNames, (int)s.hazards);
             haz.RegisterValueChangedCallback(ev => { s.hazards = (Hazards)hazNames.IndexOf(ev.newValue); Changed(); });
             panel.Add(haz);
@@ -255,6 +263,8 @@ namespace Quarantine
             panel.Add(Enum("Fare subtitles (large text)", s.subtitles, v => { s.subtitles = v; Changed(); }));
             panel.Add(Toggle("Weapons", s.weapons, v => { s.weapons = v; Changed(); }));
             panel.Add(Enum("Ammo", s.ammo, v => { s.ammo = v; Changed(); }));
+
+            panel.Add(Toggle("Campaign: passwords must be earned", s.requireEarnedPasswords, v => { s.requireEarnedPasswords = v; Changed(); }));
 
             Section("World");
             panel.Add(Toggle("Traffic", s.traffic, v => { s.traffic = v; Changed(); }));

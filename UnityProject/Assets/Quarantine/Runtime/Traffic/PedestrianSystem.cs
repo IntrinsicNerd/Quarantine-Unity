@@ -42,6 +42,13 @@ namespace Quarantine
             public int walker, edge, from, to, pending;
             public float s, speed, timer, waited, anim, fleeUntil;
             public State state;
+            /// <summary>Roadmap B2: the MAP cell of the marker this ped came from (-1 = ambient).</summary>
+            public int markerCell = -1;
+            /// <summary>Pedestrian combat (Original): who fights, the time to the next attack, the running sequence (0 none,
+            /// 1 shoot, 2 throw, 3 hold after a throw), its clock and frame, and the height still to fall (dropped thugs).</summary>
+            public OriginalAi.PedCombat combat;
+            public float combatTimer, seqTime, drop, dropVel;
+            public int seq, seqFrame;
             public Vector3 pos, prevPos, fwd;
         }
 
@@ -67,6 +74,14 @@ namespace Quarantine
         int[] gridHead, pedNext, touched; int touchedCount;
 
         GameSettings Settings => rig != null ? rig.Settings : null;
+
+        /// <summary>The pedestrian AI profile in effect (step 22), from GameSettings.pedAi each tick.</summary>
+        public PedAiProfile Profile { get; private set; } = PedAiProfile.Calm;
+        // Original profile: spawnable nodes per MAP cell, the district's PED series, spawn cadence.
+        TrafficMap cellMap;
+        int[][] cellNodes;
+        int district, seriesBank;
+        float originalTimer;
 
         void OnDestroy()
         {
@@ -106,6 +121,12 @@ namespace Quarantine
             for (int i = 0; i < n; i++) if (sizes[comp[i]] >= tuning.minWalkIsland) sp.Add(i);
             spawnable = sp.ToArray();
             near = new int[spawnable.Length];
+            cellMap = map; district = d.Index;
+            seriesBank = Math.Max(0, Array.IndexOf(PedSprites.Series, OriginalAi.PedSeries(d.Index)));
+            var lists = new List<int>[map.Width * map.Height];
+            foreach (int i in spawnable) { var nd = gr.Nodes[i]; if (nd.CellX >= 0 && nd.CellY >= 0 && nd.CellX < map.Width && nd.CellY < map.Height) (lists[nd.CellX + nd.CellY * map.Width] ??= new List<int>()).Add(i); }
+            cellNodes = new int[lists.Length][];
+            for (int i = 0; i < lists.Length; i++) cellNodes[i] = lists[i]?.ToArray() ?? Array.Empty<int>();
 
             var a = QuarantineWorld.Position(new NVec3(0, 0, 0));
             var b = QuarantineWorld.Position(new NVec3(map.Width * DistrictLayout.CellSize, map.Height * DistrictLayout.CellSize, 0));
@@ -190,6 +211,120 @@ namespace Quarantine
             return true;
         }
 
+        // ---------- Original profile: spawn window (step 11 decode, docs/TRAFFIC.md "Original AI") ----------
+        int CellOfPos(Vector3 p, out int cy)
+        {
+            var e = DistrictLayout.UnityToEngine(new NVec3(p.x, p.y, p.z) * QuarantineWorld.EngineUnitsPerMetre);
+            cy = Mathf.FloorToInt(e.Y / DistrictLayout.CellSize);
+            return Mathf.FloorToInt(e.X / DistrictLayout.CellSize);
+        }
+
+        /// <summary>Retire peds 6+ cells from the cab; every 5 original frames, if one of 10 slots is free, spawn one 4–5 road
+        /// cells ahead along the cab's heading on a TRIGDAT ped block (0x25828).</summary>
+        void OriginalWindowTick(float dt)
+        {
+            int cx = CellOfPos(traffic != null ? traffic.CabOrCamera() : CameraPos(), out int cy);
+            TargetPeds = Mathf.Min(Mathf.Clamp(Settings?.pedMax ?? 150, 0, 1000), OriginalAi.PedSlots);
+            originalTimer += dt;
+            float interval = OriginalAi.ScannerPhases / Mathf.Max(1f, tuning.originalFrameRate);
+            while (originalTimer >= interval)
+            {
+                originalTimer -= interval;
+                if (LivePeds + (traffic != null ? traffic.LiveMarkerCars : 0) < TargetPeds) TrySpawnOriginal(cx, cy);
+            }
+        }
+
+        /// <summary>Original spawn tries that failed: road walk, TRIGDAT class, no walkway node in the cell, other.</summary>
+        public readonly int[] OriginalSpawnFails = new int[4];
+
+        /// <summary>After moving, as the original does: retire peds 6+ cells from the cab.</summary>
+        void RetireFarPeds()
+        {
+            int cx = CellOfPos(traffic != null ? traffic.CabOrCamera() : CameraPos(), out int cy);
+            for (int i = 0; i < peds.Count; i++)
+            {
+                var p = peds[i];
+                if (!p.active) continue;
+                int x = CellOfPos(p.pos, out int y);
+                if (OriginalAi.Retire(x - cx, y - cy)) Release(p);
+            }
+        }
+
+        bool TrySpawnOriginal(int cx, int cy)
+        {
+            int side = traffic != null ? traffic.CabSide() : 0;
+            int steps = OriginalAi.PedSpawnCellsMin + rng.Next(OriginalAi.PedSpawnCellsMax - OriginalAi.PedSpawnCellsMin + 1);
+            if (!OriginalAi.WalkRoad(cellMap, cx, cy, side, steps, rng, out int ex, out int ey)) { OriginalSpawnFails[0]++; return false; }
+            if (traffic != null && !OriginalAi.PedsMaySpawn(traffic.SpawnClass(ex, ey))) { OriginalSpawnFails[1]++; return false; }
+            var nodes = cellNodes[ex + ey * cellMap.Width];
+            if (nodes.Length == 0) { OriginalSpawnFails[2]++; return false; }
+            int node = nodes[rng.Next(nodes.Length)];
+            int deg = adjStart[node + 1] - adjStart[node];
+            if (deg == 0) return false;
+            int e = adjList[adjStart[node] + rng.Next(deg)];
+            if (edgeCross[e]) { OriginalSpawnFails[3]++; return false; }
+            return Spawn(node, e, OriginalAi.RollPed(rng.Next(3), district), -1) != null;
+        }
+
+        /// <summary>Roadmap B2: a marker pedestrian (42/45 armed, 43 standing) on a walkway node of MAP cell (x, y). False
+        /// when the 10 ped slots are full, the profile is not Original, or the cell has no usable node.</summary>
+        public bool SpawnMarkerPed(int x, int y, OriginalAi.MarkerActor what) => SpawnInCell(x, y, what, x + y * cellMap.Width) != null;
+
+        Ped SpawnInCell(int x, int y, OriginalAi.MarkerActor what, int markerCell)
+        {
+            if (!Profile.originalWindow || LivePeds + (traffic != null ? traffic.LiveMarkerCars : 0) >= TargetPeds || x < 0 || y < 0 || x >= cellMap.Width || y >= cellMap.Height) return null;
+            var nodes = cellNodes[x + y * cellMap.Width];
+            if (nodes.Length == 0) return null;
+            int node = nodes[rng.Next(nodes.Length)];
+            int deg = adjStart[node + 1] - adjStart[node];
+            if (deg == 0) return null;
+            int e = adjList[adjStart[node] + rng.Next(deg)];
+            if (edgeCross[e]) return null;
+            var ped = Spawn(node, e, what == OriginalAi.MarkerActor.ArmedThug ? OriginalAi.PedKind.Armed : OriginalAi.PedKind.Standing, markerCell);
+            if (ped == null) return null;
+            if (what == OriginalAi.MarkerActor.Gunner || what == OriginalAi.MarkerActor.Grenadier)
+            {
+                // shortcut: gunners and grenadiers stand on a walkway node and draw as armed walkers (the original's type-5/9
+                // frames are not mapped yet).
+                ped.combat = what == OriginalAi.MarkerActor.Gunner ? OriginalAi.PedCombat.Gunner : OriginalAi.PedCombat.Grenadier;
+                ped.walker = 0;
+                ped.combatTimer = what == OriginalAi.MarkerActor.Gunner ? OriginalAi.GunnerFirstWaitFrames / CombatFps : 0;
+            }
+            return ped;
+        }
+
+        public bool MarkerInUse(int cell)
+        {
+            for (int i = 0; i < peds.Count; i++) if (peds[i].active && peds[i].markerCell == cell) return true;
+            for (int i = 0; i < droppers.Count; i++) if (droppers[i].active && droppers[i].cell == cell) return true;
+            return false;
+        }
+
+        Ped Spawn(int node, int e, OriginalAi.PedKind kind, int markerCell)
+        {
+            var ped = FreePed();
+            if (ped == null) return null;
+            ped.markerCell = markerCell;
+            ped.combat = kind == OriginalAi.PedKind.Armed ? OriginalAi.PedCombat.Thug : OriginalAi.PedCombat.None;
+            ped.seq = 0; ped.combatTimer = 0; ped.drop = ped.dropVel = 0;
+            ped.edge = e; ped.from = node; ped.to = Other(e, node); ped.s = 0;
+            ped.fleeing = false; ped.anim = (float)rng.NextDouble() * 2; ped.pending = -1;
+            // Walkers draw from the series' second file (our walker B), armed peds from the first (walker A).
+            ped.walker = kind == OriginalAi.PedKind.Walker ? 1 : kind == OriginalAi.PedKind.Armed ? 0 : rng.Next(PedSprites.Walkers);
+            ped.speed = QuarantineWorld.Metres((kind == OriginalAi.PedKind.Armed ? OriginalAi.ThugSpeed : OriginalAi.WalkerSpeed) * OriginalAi.UnitsPerSecondPerSpeed);
+            if (kind == OriginalAi.PedKind.Standing) { ped.state = State.Idle; ped.timer = float.PositiveInfinity; }
+            else { ped.state = State.Walk; ped.timer = 0; }
+            var bank = banks[seriesBank];
+            ped.bb.Init(bank, rng.Next(bank.Colours), material);
+            UpdatePos(ped);
+            ped.prevPos = ped.pos;
+            ped.active = true;
+            ped.go.SetActive(true);
+            Place(ped, 1);
+            LivePeds++;
+            return ped;
+        }
+
         Ped FreePed()
         {
             for (int i = 0; i < peds.Count; i++) if (!peds[i].active) return peds[i];
@@ -230,21 +365,27 @@ namespace Quarantine
                 TargetPeds = 0; Fleeing = Hailing = Waiting = 0;
                 return;
             }
-            countTimer -= dt;
-            if (countTimer <= 0) { countTimer = 1; ComputeTarget(); }
-
-            float radius = s?.pedRadius ?? 250;
-            var camPos = CameraPos();
-            bool trimmed = false;
-            for (int i = 0; i < peds.Count; i++)
+            Profile = PedAiProfile.For(s != null ? s.pedAi : AiProfile.Calm);
+            if (Profile.originalWindow) { OriginalWindowTick(dt); TickDroppers(dt); }
+            else
             {
-                var p = peds[i];
-                if (!p.active) continue;
-                var d = p.pos - camPos; d.y = 0;
-                if (radius > 0 && d.sqrMagnitude > radius * radius * 1.3f) Release(p);
-                else if (!trimmed && LivePeds > TargetPeds && !InView(p.pos)) { Release(p); trimmed = true; }
+                ClearDroppers();
+                countTimer -= dt;
+                if (countTimer <= 0) { countTimer = 1; ComputeTarget(); }
+
+                float radius = s?.pedRadius ?? 250;
+                var camPos = CameraPos();
+                bool trimmed = false;
+                for (int i = 0; i < peds.Count; i++)
+                {
+                    var p = peds[i];
+                    if (!p.active) continue;
+                    var d = p.pos - camPos; d.y = 0;
+                    if (radius > 0 && d.sqrMagnitude > radius * radius * 1.3f) Release(p);
+                    else if (!trimmed && LivePeds > TargetPeds && !InView(p.pos)) { Release(p); trimmed = true; }
+                }
+                for (int k = 0; k < 4 && LivePeds < TargetPeds; k++) TrySpawn(true);
             }
-            for (int k = 0; k < 4 && LivePeds < TargetPeds; k++) TrySpawn(true);
 
             // The cab is a threat when close and fast (velocity from its motion, so a scripted or teleported cab counts too).
             bool threat = false, hits = false; Vector3 cabPos = Vector3.zero, prevCab = Vector3.zero; float v = 0, hitV = 0;
@@ -253,7 +394,7 @@ namespace Quarantine
                 cabPos = rig.cab.position;
                 prevCab = haveCab ? lastCab : cabPos;
                 v = haveCab ? Vector3.Distance(new Vector3(cabPos.x, 0, cabPos.z), new Vector3(lastCab.x, 0, lastCab.z)) / dt : 0;
-                threat = v > tuning.fleeCabSpeed && v < MaxHitSpeed; // a teleport is not a threat
+                threat = Profile.flee && v > tuning.fleeCabSpeed && v < MaxHitSpeed; // a teleport is not a threat
                 hits = (s == null || s.pedHits) && v < MaxHitSpeed; // faster = a teleport (respawn, district switch), not a drive
                 // The cab's own speed when it has one: in play mode it ticks on its own clock, so the motion per ped tick
                 // jitters (0, then twice). Scripted (teleported) cabs have none, so their motion counts.
@@ -273,6 +414,7 @@ namespace Quarantine
                     if (Mathf.Abs(d.y) < 6 && d.x * d.x + d.z * d.z < tuning.fleeRadius * tuning.fleeRadius) StartFlee(p, cabPos);
                 }
                 if (hits && TryHit(p, prevCab, cabPos, hitV)) continue; // killed: released, now a corpse
+                if (Combat(p, dt)) { AddToGrid(i); Animate(p); continue; } // shooting, throwing or still falling: stands
                 if (p.fleeing && clock > p.fleeUntil) p.fleeing = false;
                 Step(p, dt, cabPos);
                 if (p.fleeing) Fleeing++;
@@ -281,6 +423,7 @@ namespace Quarantine
                 AddToGrid(i);
                 Animate(p);
             }
+            if (Profile.originalWindow) RetireFarPeds(); // a retired ped may still be in this tick's sensor grid: harmless, it is gone next tick
             TickCorpses();
         }
 
@@ -333,7 +476,7 @@ namespace Quarantine
                     else { p.state = State.Wait; p.pending = next; p.timer = 0.25f; p.waited = 0; p.s = edgeLen[p.edge]; break; }
                 }
                 Enter(p, next, at);
-                if (!p.fleeing && !edgeCross[next] && rng.NextDouble() < tuning.idleChance) { p.state = State.Idle; p.timer = Range(tuning.idleSeconds); p.s = 0; break; }
+                if (!p.fleeing && !edgeCross[next] && Profile.hailAndIdle && rng.NextDouble() < tuning.idleChance) { p.state = State.Idle; p.timer = Range(tuning.idleSeconds); p.s = 0; break; }
             }
             UpdatePos(p);
         }
@@ -377,7 +520,7 @@ namespace Quarantine
         int Other(int e, int n) => edgeA[e] == n ? edgeB[e] : edgeA[e];
 
         /// <summary>No car within crossClearance of the crosswalk.</summary>
-        bool CrossClear(int e) => traffic == null || !traffic.AnyCarNear(nodePos[edgeA[e]], nodePos[edgeB[e]], tuning.crossClearance);
+        bool CrossClear(int e) => traffic == null || !Profile.waitToCross || !traffic.AnyCarNear(nodePos[edgeA[e]], nodePos[edgeB[e]], tuning.crossClearance);
 
         void UpdatePos(Ped p)
         {
@@ -453,7 +596,7 @@ namespace Quarantine
 
         void Place(Ped p, float alpha)
         {
-            p.go.transform.SetPositionAndRotation(Vector3.Lerp(p.prevPos, p.pos, alpha), Quaternion.LookRotation(p.fwd, Vector3.up));
+            p.go.transform.SetPositionAndRotation(Vector3.Lerp(p.prevPos, p.pos, alpha) + Vector3.up * p.drop, Quaternion.LookRotation(p.fwd, Vector3.up));
         }
 
         public void FaceAll(Vector3 cameraPos)

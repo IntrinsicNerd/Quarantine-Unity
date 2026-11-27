@@ -20,6 +20,9 @@ namespace Quarantine
 
         public float tickRate = 35f;
         public bool leftHand;
+        [Tooltip("Original AI profile (step 22): the original ran its AI once per rendered frame, so its frame-counted rules " +
+                 "(spawn cadence, crossroads cooldown, acceleration) depend on the frame rate. The real rate is Unknown; 20 is a guess.")]
+        public float originalFrameRate = 20f;
 
         [Header("Speed (m/s, m/s²)")]
         public Vector2 cruise = new Vector2(18, 25);

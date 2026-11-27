@@ -23,7 +23,7 @@ Labels: **Documented** (Seabrook disassembly/README), **Verified** (we checked a
 | Actor pool | Actor records are 124 bytes (31 dwords at `DS:FC28`). A save holds 50. The contact dispatcher scans 20 active indices. | Documented |
 | Activation | A 5-phase scanner (`0x25240`) samples one MAP cell on phases 0, 1 and 4. The cell is always **5 cells ahead** of the cab, in a 5-cell-wide strip across the heading. There are 4 headings, and the column comes from a 21-entry cycle that favours the centre. We read the offsets from the EXE: heading 0 gives `(-2..2, +5)`. | Documented + Verified (table values) |
 | Retirement | An actor is dropped when it is more than ±5 cells from the cab on either axis. So everything lives in an 11×11-cell window. A cell is 512 units, which is 32 m at our 16 units/m, so the window is ±160 m. | Documented |
-| What spawns | A MAP cell's marker (bits 10–15, values 1–63) indexes a 64-entry, 12-byte table at `DS:5D64`: an `u32` init callback, a lane selector `i16`, and two radii. Markers 1–3 are mines (callback `0x3C758`, selectors 0/1/2). Families share one callback and differ only by selector: 4–6, 7–9, 10–12, 13–18 (selectors 0, 1, 2, −1, −2, −3), 21–22, 25–26, 27–28, 29–30, 31–32. **Markers 60–63 share one callback**, and 46, 47, 49, 52, 56–59 have none. Only the mines' callback is named. | Verified (table dump); meanings Unknown |
+| What spawns | A MAP cell's marker (bits 10–15, values 1–63) indexes a 64-entry, 12-byte table at `DS:5D64`: an `u32` init callback, a lane selector `i16`, and two radii. Markers 1–3 are mines (callback `0x4C758`, selectors 0/1/2; every raw callback in the file is 0x10000 lower than the run-time address, see `docs/DECOMP_LOG.md`). Families share one callback and differ only by selector: 4–6, 7–9, 10–12, 13–18 (selectors 0, 1, 2, −1, −2, −3), 21–22, 25–26, 27–28, 29–30, 31–32. **Markers 60–63 share one callback**, and 46, 47, 49, 52, 56–59 have none. Only the mines' callback is named. | Verified (table dump); meanings Unknown |
 | Wall guns | A second scan matches the block ID against the per-district list at `DS:60E8` (for example CITY `29,30,31,32`). It places a gun at a fixed edge offset. | Documented |
 | Lane placement | Selector 0 centres the actor in its cell (256, 256). Selectors 1 and 2 use the COLLDAT class (1 or 2; any other value picks 1 or 2 at random) and the table at `DS:614C`. We read the table: class 1 → x = **156 or 356**, y = 256. Class 2 → y = **156 or 356**, x = 256. So every road cell has **two lanes, ±100 units (±6.25 m) either side of the centre line**. | Documented + Verified (values) |
 | Traffic AI | Steering, path choice, speeds and spawn timing are **not recovered** by Seabrook (README:523). Seabrook says the original reacts when attacked. | Unknown |
@@ -264,6 +264,94 @@ PCITY's walkways split like its roads (the street networks only meet across park
 - **Not done (out of scope or no data):** psychos/combat, roof jumpers, the climbing-out figure, jaywalking mid-block, the 34–49 character poses, burning peds (91–95).
 - **Spawning:** like traffic: target = density (default 0.05 per walkway node) × spawnable nodes within the radius (default 250 m), capped (150); spawned out of view and ≥ 30 m from the camera, pooled; live toggle, density/radius/max in the settings menu; F3 HUD line.
 
+## Original AI (step 11 RE, for the "Original" profile)
+
+Read from `SKIPIT.EXE` in Ghidra. The addresses, field layout and evidence are in `docs/DECOMP_LOG.md` (2026-11-26). Units: 512 per MAP cell; headings in degrees with **0 = +y, 90 = +x** (Likely). **A speed value v moves 12·v units per second** (`0x10844`; 16 units = 1 m, so cruise 20 = 15 m/s and a walker's 3 = 2.25 m/s). The game's timer tables count in 1/12 s. Some rules count raw frames (noted below); the original's frame rate is Unknown. Confidence: **V** = Verified in code, **L** = Likely.
+
+**Spawning and despawning**
+- One spawn attempt per 5 frames for cars and one for pedestrians. **V**
+- **Cars:**
+  - The cap is **10** (actor slots 0–9). **V**
+  - A car spawns **5 road cells** from the player, found by walking the road graph from the player's cell. Successive attempts rotate through N/E/S/W. **V**
+  - The target cell needs **TRIGDAT = 1 or 3** and no actor within 384 units. **V**
+  - It spawns heading toward the player, in its lane (below). **L**
+- **Pedestrians:**
+  - The cap is 10 (slots 10–19), shared with MAP-marker actors. **V**
+  - A ped spawns **4–5 road cells** ahead along the player's heading, on a cell with **TRIGDAT = 2 or 3**. **V**
+  - Mix: ⅓ standing figure, ⅓ walker, ⅓ armed thug. PCITY has no walkers (thugs instead). **V**
+- **Despawn:** an actor is removed when it is ≥ **6 cells** from the player on either axis (wrecks: ≥ 4). **V** Its marker cell can spawn again afterwards. **V**
+- TRIGDAT.DAT, per district row of 128 block IDs, is the spawn class: **0 none, 1 cars, 2 pedestrians, 3 both**. **V**
+
+**Car driving**
+- **Lanes:** one lane per direction, **80 units (5 m) right of the centre line** when y points south on the city map:
+
+  | Heading | Lane line |
+  |---|---|
+  | +y | x = 176 |
+  | −y | x = 336 |
+  | +x | y = 336 |
+  | −x | y = 176 |
+
+  - The side is fixed relative to travel. **V** for the numbers. **L** for "right": it depends on the y axis pointing south, which isn't checked by eye. If the original shows cars on the left, flip the sign.
+  - On some KCITY blocks, cars change lanes at random. **V**
+- **Route choice** by COLLDAT road class, per cell: **V**
+  - **Straights:** keep going.
+  - **Corners:** take the only exit.
+  - **T-junctions:** a random exit.
+  - **Crossroads:** half the cars **brake to a stop in the junction, then drive on**; the others take a random exit (left, right or straight, a third each). A 60-frame cooldown stops the car deciding again in the same junction. The turn starts 164 units into the cell, as an arc.
+  - **Open areas:** wander, turning around when blocked.
+  - **Non-road:** the car crashes.
+- **Speed:**
+  - Each kind has a cruise speed, acceleration and deceleration in **ENEMY.ENC**, per district. **V**
+  - Typical cruise values are 10–40 (CAB1SPR in CITY: 18–22) plus rand(0–7); accel 1–8 and decel 8 per frame. **V**
+  - So the CAB1SPR kind in CITY cruises at 18–29 × 12 = 216–348 units/s = **13.5–21.8 m/s**. **V**
+  - Acceleration and deceleration are per frame, so they depend on the Unknown frame rate (port: `TrafficTuning.originalFrameRate`, default 20).
+- **Following:** a car looks 48–512 units ahead within ±32 laterally:
+  - if the car ahead is slower, it **overtakes** (changes lane);
+  - if the car ahead is stopped or wrecked, a 1-in-4 chance per frame to turn off (L).
+  - There is no braking queue as such. **V/L**
+- **Probe:** a car checks 224 units ahead; if the next block is not road, it turns. **V**
+- **Horn:** when the player is right in front or behind and either is fast. **V**
+- **Vehicle kinds per district** (ENEMY.ENC, sprite bank by type; **L**):
+
+  | District | Vehicle banks |
+  |---|---|
+  | CITY | CAB1SPR, BTANKER, CYCTSPR, CYCTWIN, MAKOCAM, YZBKSPR, BLIMSPR |
+  | KCITY | CAB1SPR, PUMTFR1, CYCTSPR, CYCTWIN, COMPSPR, FALCSPR, BLIMSPR |
+  | PCITY | MONSTSPR, RMBKSPR, YZBKSPR; 4X4SPR1 and OFF2 off-road only; SPINSPR never as traffic |
+  | JCITY | CAB1SPR, NOMTSPR, CHOPSPR1, BOSSGUY, SPINSPR, MAKOCAM |
+  | WCITY | BLIMSPR, TARGSPR, CUBVSPR, JITNSPR, RMBKSPR, CHOPSPR1 |
+
+  The spawner cycles through the kinds in order. Some kinds are limited to road or off-road cells.
+- **Parked cars:** MAP marker 34 places a stationary vehicle aligned with the road (the parked cab in shots 3–4), and 35 a stopped one at a random angle. **L**
+- **Aggression:** decoded; see "Original weapons" below. The review's "rams you, drops mines" is confirmed: CYCTSPR-type cars ram from behind and drop rear weapons when ahead, and most armed cars fire when they're head-on or right behind you. **V**
+
+**Pedestrians**
+- **Walkers (type 7):**
+  - Speed 3; they walk the road graph like cars, but on the **sidewalk lines ±160 from the centre** (±112 on narrow blocks). **V**
+  - At corners and junctions they turn as the road does. **V**
+  - Random turns of ±30–89° on a timer. **V**
+  - On straights, a **1/128 chance per frame to cross to the other sidewalk**, then carry on. **L**
+  - They die in one hit. **V**
+- **Standing figures (type 4):** stand still and animate. **L**
+- **Armed thugs (type 8):**
+  - Speed 4. **V**
+  - When the player is 64–480 units in front and within 192 laterally, they throw a grenade (1 in 8) or shoot, then wait a cooldown. **L**
+  - Some are **dropped from above** by spawner markers 37 and 40, then turn to face the player. **L**
+- **Waiting fares** (markers 60–63): hail animation; the fare starts when the cab enters that cell. **V**
+- **Sprite banks:**
+  - CITY, KCITY, SCITY: PEDH1–4.
+  - PCITY, WCITY: PEDK1–3 + PEDH4 + HOVRSET.
+  - JCITY: PEDL1–3 + PEDH4 + SLUMLORD.
+  - Walkers use the 2nd bank, thugs the 1st. **V**
+
+**MAP markers:** the full list of what each marker spawns is in `docs/DECOMP_LOG.md`. In short:
+- 1–30: mines and road hazards, with combinations from 19 up;
+- 31–35: wrecks and parked or stopped vehicles;
+- 36–45: gunners, spawners, turrets, thugs, standing figures, flyers;
+- 48–55: flyers and turrets;
+- 60–63: fares.
+
 ## Hazards (step 15, S15-T02)
 Code: `Formats/Hazards.cs` (`HazardTables`), Unity `Runtime/Traffic/HazardSystem.cs` (on the Player; `PlayerRig.Awake` adds it like `CabDamage`, so the prefab is unchanged and a district switch destroys it with the Player). Test: `Editor/HazardTest.cs`. Tables are in `docs/FORMATS.md` (MAP marker bits, Wall guns).
 - **Window (as the original):** a mine or gun is live only while its cell is within ±5 cells of the cab's cell (the 11×11 actor window, `actor_outside_activation_range`). Our scan is simpler than the original's five-phase sampler (`0x25240`, 5 cells ahead by heading): whenever the cab changes cell we retire everything outside the window and spawn every marker 1–3 / gun cell inside it. *Shortcut: no 20-actor cap (the original shares 20 slots between mines and guns); our pool is bounded by the window instead.*
@@ -285,6 +373,227 @@ Code: `Formats/Hazards.cs` (`HazardTables`), Unity `Runtime/Traffic/HazardSystem
 | `ETRACERS.SPR` (4) | a fire ball: round (head-on) to long (side-on) | **tracers**, 9 views 0,1,2,3,3,3,2,1,0 as SB picks them |
 | `EXPLO.SPR` | fire burst | **mine explosion**, 1 unit/px (our scale) |
 
+## AI profiles (step 22, in progress)
+Settings **Car AI** and **Pedestrian AI** (`GameSettings.carAi`/`pedAi`), each Calm / Original / Smart / Gentle. The step 15 "Traffic aggression" setting migrated to Car AI (a saved Original becomes Car AI Original). Each profile is a data object (`Runtime/Traffic/AiProfiles.cs`: `CarAiProfile`, `PedAiProfile`) read every tick by the shared `TrafficSystem`/`PedestrianSystem` code. There are no forked copies of the lane or walkway logic, and every profile keeps the shared safety rules (junction reservations, the following brake, braking for peds, wall checks).
+
+**Built: Calm** (unchanged, the step 08/09 AI) **and Original** (the step 11 decode, rules in `Formats/OriginalAi.cs`):
+
+| | Calm | Original |
+|---|---|---|
+| Spawning | Density × radius around the camera, out of view | At most **10 cars / 10 peds**. Cars spawn 5 road cells from the cab, every other try along its heading, the rest N/E/S/W in turn, on TRIGDAT car blocks, heading toward the cab. Peds spawn 4–5 road cells ahead on TRIGDAT ped blocks. One try each per 5 original frames. Actors are retired at **6 cells**. Pop-in at about 160 m is the original's behaviour. |
+| Vehicle mix and speeds | Uniform over our banks, 30% cabs; cruise 18–25 m/s | ENEMY.ENC kinds per district, in round-robin order. Cruise (+ rand 0–7) × 12 units/s; per-kind accel and decel. Kinds with no bank in our list (BOSSGUY, CYCTWIN, MAKOCAM, COMPSPR, OFF2) are skipped. |
+| Junctions | Straight ×2, turns ×1 | Left/right/straight equal; U-turns only at dead ends; **half the cars brake to a stop at a crossroads, then go** (at the stop line, not inside the junction: our reservations keep the box clear) |
+| Hostile drivers | none | step 15's (our design, from the review), unchanged; to be replaced by the decoded attack modes below |
+| Peds | wander, idle, hail, flee, wait at crosswalks | a third each standing / walking (2.25 m/s, the series' 2nd file) / armed (3 m/s, 1st file; no attacks yet). One PED series per district. No fleeing, idling, hailing or waiting to cross. |
+
+Shortcuts in Original (in code comments):
+- Armed peds don't attack yet.
+- Parked/stopped cars from markers 34/35 and the marker pedestrians (36–45) are not spawned.
+- A pooled car keeps the 3D prefab of the type it was created with.
+- Frame-counted rules use `TrafficTuning.originalFrameRate` (20, Unknown).
+
+**Planned: Smart** (the original's personality without the 1994 limits; measurably smarter than Original):
+- Cars:
+  - plan a route a few cells ahead on the lane graph (A* to a random goal on the same island, with dead ends penalised);
+  - re-plan when queued for more than 3 s;
+  - overtake a slow car through the oncoming lane when the corridor ahead is clear;
+  - at junctions, treat the cab's predicted path (its speed and heading) as a reservation;
+  - hostile cars coordinate: one cuts in ahead while another holds alongside, instead of all tailgating.
+- Peds:
+  - look before crossing (time gap to each car from its speed, not a fixed radius);
+  - scatter perpendicular to the cab's velocity;
+  - gather (8–12 m) around a wreck for a while;
+  - hailers step to the kerb node when a slow cab comes within 40 m.
+- Profile fields to add: `routePlanning`, `overtake`, `yieldToCabPath`, `coordinatedHostiles`; for peds `gapAcceptance`, `scatterSideways`, `gatherAtWrecks`, `kerbHail`.
+
+**Planned: Gentle:**
+- Cars:
+  - no hostile drivers;
+  - double gap and headway;
+  - give way to the cab at junctions;
+  - pull toward the kerb and slow when the cab tailgates (within 10 m for 2 s).
+- Peds:
+  - never start crossing in front of the cab;
+  - flee at twice the radius and from a slower cab.
+- Profile fields: `gapScale`, `headwayScale`, `yieldToCab`, `pullAside`; for peds `cabAware`, `fleeScale`.
+
+Tests (step 22 prompt):
+- `Editor/AiProfileTest.OriginalSoakBatch` checks the Original window: the 10/10 caps, nothing live at 6+ cells, cars on the road, spawns happen, and a live Original → Calm → Original switch.
+- Still to do: the shared-invariant soak per profile, Smart < Original on stuck respawns and queues, Gentle = zero hostile events, Calm equals today's numbers, and the four-way live switch.
+
+
+## Original weapons (step 11 decode, details in docs/DECOMP_LOG.md "Vehicle weapons and attack modes")
+Every armed car fires only when the cab is in a narrow zone, and waits **6.7 s** between shots. Distances are from the cab.
+
+**Who carries what.** ENEMY.ENC lists front gun / rear weapon for variants 0–3 of each kind (one variant is rolled per spawn). A dash means none.
+
+| District | Kind (bank): variants 0 / 1 / 2 / 3 |
+|---|---|
+| CITY | CAB1SPR: – / – / –,rocket back / –. BTANKER: – / – / –,mine / –,bombs. CYCTSPR and CYCTWIN: – / –,spin / volley,spin / volley,spin. MAKOCAM: – / –,rocket back / volley,rocket back ×2. YZBKSPR: – / volley,spin ×3. |
+| KCITY | CAB1SPR: unarmed. PUMTFR1: – / – / volley / volley. CYCTSPR and CYCTWIN: – / – / volley,spin ×2. COMPSPR: – / volley / volley,rocket back ×2. FALCSPR: – / –,rocket back / volley,rocket back ×2. |
+| PCITY | MONSTSPR: – / – / volley,mine ×2. RMBKSPR and YZBKSPR: – / –,spin / volley,spin ×2. (4X4SPR1 and OFF2 are off-road kinds.) |
+| JCITY | CAB1SPR: unarmed. NOMTSPR: volley,rocket back ×4. CHOPSPR1 and BOSSGUY: volley,spin ×4. MAKOCAM: volley,spin ×2 / homing,spin ×2. |
+| WCITY | TARGSPR1: unarmed. CUBVSPR: volley,mine ×4. JITNSPR: – / –,rocket back / volley,rocket back / missile,rocket back. RMBKSPR and CHOPSPR1: volley,spin ×4. |
+
+**Weapons:**
+- **Volley:** a burst of bullets. Bullets fly at 48 m/s for 1.5 s.
+- **Rocket:** 36 m/s, slowing down; it bounces the cab.
+- **Missile:** 72 m/s.
+- **Homing missile:** slower, and steers at the cab.
+- **Spin:** the car spins once in about a second and fires backward; straights only.
+- **Bombs:** a trail of shots dropped behind.
+- **Mine:** dropped behind and lies there 8.3 s. It bounces the cab up; it does no damage.
+
+**Damage per hit:**
+
+| | Bullet | Rocket / map mine | Missile |
+|---|---|---|---|
+| CITY | 9 | 40 | 80 |
+| KCITY | 7 | 30 | 70 |
+| PCITY | 8 | 40 | 75 |
+| JCITY | 10 | 50 | 85 |
+| WCITY | 15 | 60 | 45 |
+
+On Seabrook's 400-point cab scale, a missile in CITY takes 20 % of the cab's integrity.
+
+**Driving attitude** (attack mode, by vehicle type):
+- **Opportunist** (most types): fires the front gun when head-on or tailing the cab at 12–48 m and lined up, and the rear weapon when driving ahead of the cab at 6–36 m.
+- **Ram and mine** (CYCTSPR, CYCTWIN, CHOPSPR1, RMBKSPR, YZBKSPR):
+  - Behind the cab, it goes flat out (rams).
+  - Oncoming or far ahead, it U-turns to get in front.
+  - In front within about 130 m, it uses the rear weapon.
+- **Rival cab** (CAB1SPR): overtakes the cab flat out, and U-turns to come back when it is far ahead or passing the other way. It never fires.
+- **Tail and shoot** (set by something not yet found): sits 30–80 m behind the cab and fires when lined up.
+
+**Contact:**
+- Cars bounce off each other by mass, lose a hit point and spin out.
+- A car rammed by the cab loses up to 5 hit points.
+- A side hit damages the cab by mass × speed.
+
+**Port plan:** the Original car profile should replace step 15's hostile share with these rules: per-kind weapons from ENEMY.ENC, the three attitudes, the fire zones and cooldown, and the per-district damage. Step 15's mine, tracer and explosion objects can be reused.
+
+## Original weapons in Unity (roadmap B1, 2026-11-26)
+In the **Original** car profile every car spawned from ENEMY.ENC gets its variant's front gun and rear weapon and its type's attack mode. Settings ▸ "Enemy weapons (Original)" turns the firing off (default on). The step 15 hostile drivers are now an extra on top, "Extra hostile drivers (Original, our design)", which has a new Off option.
+
+Code: `OriginalAi.Decide`/`AttackFor` and `EnemyTables.Weapons`/`Damage` (Formats); `TrafficSystem.OriginalAttack`/`Fire`; projectiles in `HazardSystem` (`EnemyShots.cs`).
+
+**As decoded:**
+- the fire zones per mode (opportunist head-on/tailing front gun at 12–48 m within 4 m, rear weapon ahead at 6–36 m), the ram-and-mine and rival-cab flat-out rule;
+- the 6.7 s cooldown (5/12 s after a rear missile), the 10–15 s rest after a volley or spin, and 1–3 s after a bomb trail;
+- speeds and lives: bullet 48 m/s for 1.5 s, rocket 36 m/s losing 1 speed value per frame, missile 72 m/s for 100 frames, homing 24 m/s, spin shot 36–41 m/s ±4°;
+- damage per district from ENEMY.ENC (bullet word 0, rocket word 3, missile word 4, spin shot word 5, dropped mine word 9 = 0), on the 400-point cab scale;
+- dropped mines lie 8.3 s and bounce the cab up; rockets bounce it up too.
+
+**Our design / shortcuts (marked `shortcut:` in the code):**
+- volley and bomb trail: 5 bullets 0.1 s apart (the pattern tables `DS:5B60`/`DS:5C34` are not decoded);
+- the homing turn rate (90°/s), the hit radius (2.5 m) and the bounce (6 m/s up);
+- "flat out" uses our `chaseSpeed`; no U-turns (lane cars only turn at junctions);
+- the spin itself is not animated, only its backward shot;
+- rockets and missiles use the tracer sprite and explode without area damage;
+- BOSSGUY is an opportunist (the original's close-range bomb trail is skipped); car-car bounces are not ported (step 13's bumps stay).
+- Test: `AiProfileTest.WeaponsSoakBatch`.
+
+## Marker actors in Unity (roadmap B2, first slice, 2026-11-26)
+In the **Original** car profile, `TrafficSystem` now runs the marker scan as the original does:
+- two scans per 5-frame scanner cycle;
+- each looks at one MAP cell 5 cells ahead of the cab, with the column pattern from `DS:60B4`;
+- a marker spawns only while no live actor holds its cell.
+
+Settings ▸ "Map-marker actors (Original)" turns it off (default on).
+
+**Ported markers:**
+- **34, parked car:** the district's kind from `DS:42C6`, variant 3, standing still at the cell centre beside its lane. It still uses its weapons (B1): parked variant-3 cars are armed.
+- **35, stopped car:** one of the district's two kinds (`DS:42D0`), random variant and heading, standing still.
+- **42/45, armed thug, and 43, standing figure:** placed on a walkway node of the marker cell through `PedestrianSystem.SpawnMarkerPed`. The armed thugs walk like the ambient armed pedestrians (they don't shoot yet).
+- Marker actors retire at 6 cells like everything else, and the cell can spawn again afterwards.
+
+**Shortcuts:**
+- **Slots:** marker cars share the 10 pedestrian slots; ambient cars keep their own 10. The original takes any free slot of its 20-entry list.
+- **Cells without a lane edge** (plazas, lots) get no marker car.
+- **Parked heading:** cars face along the lane. The raw `DS:42B2` value is an open question (FORMATS.md).
+- **Missing sprite bank:** JCITY's parked kind (BOSSGUY) and its other missing types have no traffic sprite bank yet, so they don't spawn.
+
+**Not ported yet:**
+- wrecks (31–33);
+- the gunner (36) and grenadier (44);
+- the droppers (37/40);
+- the pop-up turret (41);
+- the flyers (38/48);
+- the trap and missile posts (39, 51/55);
+- the turrets (50/53);
+- the PCITY lump (54).
+
+These need the pedestrian combat (shots and grenades) or sprites that aren't decoded yet.
+
+Test: `AiProfileTest.MarkerSoakBatch`.
+
+## Pedestrian combat in Unity (2026-11-27)
+In the **Original** pedestrian profile, with "Enemy weapons (Original)" on, `PedestrianSystem` (`PedCombat.cs`) runs these attacks:
+- **Armed thugs** (ambient and markers 42/45, and the ones droppers drop):
+  - with the cab 4–30 m away, under 12 m across, and the thug facing it head-on: a grenade (1 in 8) or a 2-bullet burst (1 in 8), then a 5–10 s rest;
+  - from behind the cab: a burst, then 10–15 s.
+- **Gunners (marker 36):** stand still; first shot after 1.5 s, then a 2-bullet burst every 2.5 s.
+- **Grenadiers (marker 44):** stand still and throw when the cab is within 64 m in depth and 16 m across.
+- **Droppers (markers 37/40):** invisible. They drop an armed thug from 6 m up every 1.5 s (37: every 0.75–1.5 s while the cab is within about 2 cells).
+- **Bullets** fly back along the cab's line at 48 m/s for the district's bullet damage. **Grenades** follow the decoded arc: thrown at the cab, slowing, falling at 25 m/s² (1 unit per frame each 1/12 s, a whole frame at 20 fps). They burst on the cab within 3 m for damage word 7 (CITY 40, KCITY 40, PCITY 35, JCITY 50, WCITY 60).
+
+**Our design / shortcuts:**
+- **Sprites:** no throw or shoot frames. Gunners and grenadiers draw as armed walkers standing on a walkway node.
+- **Thug fall:** uses the grenade's gravity.
+- **Grenades and walls:** a grenade stops at a wall (the original's passes through; no wall test was found).
+- **Floor bursts** do no damage.
+- **Frame rate:** frame counts run at our assumed 20 fps.
+- **Dropper 37's range** is measured in whole cells.
+
+Test: `AiProfileTest.PedCombatSoakBatch`.
+
+## Marker hazards in Unity (2026-11-27)
+In the **Original** car profile, the marker scan now also spawns these hazards (in `HazardSystem`, `MarkerHazards.cs`):
+- **Pop-up turret (41):** a PEDx3 turret near the cell centre. It wakes 1.67 s after spawning, once the cab is within 28 m on both axes. Then it rises, fires 2 bullets back along the cab's line (the bullet damage word), holds, lowers, and rests 2.5–4.9 s.
+- **Low bomber (50 mines, 53 bombs):** EMISSILE frames 7–15, 5–6 m up. It flies at 36 m/s toward the cab along the road and drops a mine (8.3 s, bounces the cab) or a bomb every 2/3 s, for 8.3 s. A bomb hitting the cab costs damage word 8 (CITY 30, KCITY 30, PCITY 30, JCITY 50, WCITY 50).
+- Both are quiet while "Enemy weapons" is off. They retire at 6 cells, and switching to Calm clears them.
+
+**Shortcuts:**
+- **Animation steps:** the turret's run at one frame each (1/12 s rounds to a frame at our assumed 20 fps).
+- **Bomber view 0:** taken as EMISSILE frame 15, because its table entry is broken.
+- **No sounds:** the turret's sound 11 isn't played.
+
+**Not ported yet** (decoded in outline, DECOMP_LOG "marker hazards, flyers and wrecks"):
+- **Flyers (38/48):** their projectile damage is Unknown.
+- **Wrecks (31–33):** sprites not mapped.
+- **Grenade trap (39) and missile posts (51/55):** decoded behaviour; their projectiles' damage and the missile flight are not decoded.
+- **The PCITY lump (54):** a job object.
+
+Test: `AiProfileTest.MarkerHazardsBatch`.
+
+## Traps, posts and flyers in Unity (2026-11-27)
+The Original marker scan now also spawns:
+- **Grenade trap (39):** invisible. It throws a grenade at the cab (damage word 7) whenever the cab is in the trap's aligned 3-cell block (4 when the cab is fast), then waits 1.67 s. Only on the road classes the original allows.
+- **Missile post (51/55):** invisible, 5 m up. Every 2.5 s it fires a homing missile east or west toward the cab, sweeping 0/±5/±10°, at speed 10 (damage word 4).
+- **Flyers (38/48):** marker 38 is the district's flyer kind 13.75 m up, marker 48 is kind 5 at 7.5 m. Both hover over the cell.
+  - PCITY/JCITY spinners: within 40 relation steps they turn to the cab and, once within 15°, drop a spinner bomb every 2/3 s (a flat 3 points).
+  - WCITY blimps: within 32 steps they fire a shell every 5/12 s (a flat 20 points).
+  - The blimps of other districts never attack.
+
+**Shortcuts / our design:**
+- **Placement:** the trap sits at the cell centre and throws like a thug; its own throw values (`0x4D184`) are not decoded.
+- **Spinner bomb speed:** set so the bomb lands on the cab (the original's distance scale is a float at `DS:3300` we did not read).
+- **Flyer motion:**
+  - the turn rate is 90°/s;
+  - no patrol (marker 48's selector 1);
+  - no spin, crash or climb-away modes;
+  - no blimp bob.
+- **Flyer cells:** a flyer needs a lane in its cell for the floor height.
+- **Sprites:** shells and spinner bombs use the tracer sprite.
+
+**Still not ported:** the wrecks (31–33: sprites not mapped) and the PCITY lump (54, a job object).
+
+Test: `AiProfileTest.MarkerHazardsBatch` (now also checks the post, trap and flyers).
+
+## Wrecks in Unity (2026-11-27)
+- **Markers 31/32:** a wreck at a random spot in the cell. 31 burns (PEDx3 26/27, flickering every frame), 32 lies still (PEDx3 28). After 8.3 s it sinks out of sight. It is scenery only; it does no damage.
+- **Marker 33:** a stationary, unarmed kind-0 car. shortcut: drawn as an ordinary car (the vehicle wreck frames are not mapped), and placed on its cell's lane, not at the original's random spot.
+- With this, every map marker the original spawns from is ported except the PCITY job object (54).
 ## Fares (step 17, Free Roam; `Runtime/Player/FareSystem.cs`, `Formats/Fares.cs`)
 What the original does comes from the step 11 decomp branch (`docs/DECOMP_LOG.md` there, not merged, not checked against the game): **from decomp, unverified** unless marked.
 - **Original (from decomp):** fares are map-marker 60–63 actors that wave until the cab is in their cell with |speed| < 10; the passenger is `rand % 80 + 1` from FARE.ENC (or a story job from FARE%d.ENC); the destination is another marker 60–63 cell **8–49 cells** away; price = rate × cells ± 3 % (GAME.ENC rates, Verified values); limit = 30 + rand%10 s + time factor × cells·1.1 / 100; late = −10 per second. The map screen shows the BODA figure on boarding.

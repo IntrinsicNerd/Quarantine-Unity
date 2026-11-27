@@ -60,6 +60,10 @@ namespace Quarantine.Editor
             static void Step()
             {
                 if (!EditorApplication.isPlaying) return;
+                // As FreeRoamTest/CampaignTest: Error Pause trips on the editor's Search-indexer exception, and the project's
+                // runInBackground is off; either stalls play mode while the editor is unfocused.
+                if (EditorApplication.isPaused) EditorApplication.isPaused = false;
+                Application.runInBackground = true;
                 try { Tick(); }
                 catch (Exception e) { log.AppendLine("EXCEPTION " + e); pass = false; End(); }
             }
@@ -77,6 +81,9 @@ namespace Quarantine.Editor
                         if (t > 60) throw new InvalidOperationException("KCITY not ready after 60 s");
                         return;
                     }
+                    // The HUD is the subject, not the AI: Calm traffic and peds whatever the saved profiles are (Original peds are
+                    // few, and the fare below needs a walker or hailer).
+                    rig.Settings.carAi = AiProfile.Calm; rig.Settings.pedAi = AiProfile.Calm; rig.Settings.pedestrians = true;
                     if (t < 2) return; // let peds spawn
                     stage = 1;
                     Setup(traffic);

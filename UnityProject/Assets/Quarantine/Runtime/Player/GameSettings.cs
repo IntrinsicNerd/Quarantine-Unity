@@ -14,7 +14,7 @@ namespace Quarantine
     public enum DisplayFilter { None, CRT, VGA }
     public enum TimeOfDay { Day, Dusk, Night }
     /// <summary>Step 12. Free Roam: every district open, no missions. A later Campaign adds its own rules; gameplay features read this.</summary>
-    public enum GameMode { FreeRoam }
+    public enum GameMode { FreeRoam, Campaign }
     /// <summary>Step 14. Reduced = corpse frame only, no gibs or splat.</summary>
     public enum Gore { Full, Reduced }
     /// <summary>Step 15 (BACKLOG Q4). Calm = the step 08 AI; Original = a share of drivers chase, ram and drop mines.</summary>
@@ -100,10 +100,19 @@ namespace Quarantine
         public Gore gore = Gore.Full;
         public float corpseSeconds = 60f;      // corpses and splats fade after this; at most 30 at once
         // Hostile traffic and hazards (step 15)
+        [Tooltip("Step 15 setting, read only to migrate old saves into carAi.")]
         public Aggression aggression = Aggression.Calm;
         public float hostileShare = 0.3f;       // share of hostile drivers in Original
         public Hazards hazards = Hazards.Auto;
-        public Hazards EffectiveHazards => hazards != Hazards.Auto ? hazards : aggression == Aggression.Original ? Hazards.MinesAndGuns : Hazards.Off;
+        public bool enemyWeapons = true;        // roadmap B1: Original cars fire their ENEMY.ENC weapons
+        public bool markerActors = true;
+        /// <summary>Step 24 (our design, user request): the exit gate refuses every code until the district's password has
+        /// been unlocked in play (its last job won, step 27). Off = any code works, as in the original.</summary>
+        public bool requireEarnedPasswords = false;        // roadmap B2: MAP-marker cars and pedestrians in the Original car profile
+        public Hazards EffectiveHazards => hazards != Hazards.Auto ? hazards : carAi == AiProfile.Original ? Hazards.MinesAndGuns : Hazards.Off;
+        // AI profiles (step 22): "Traffic aggression" became Car AI.
+        public AiProfile carAi = AiProfile.Calm, pedAi = AiProfile.Calm;
+        public int aiVersion;                   // 0 = saved before step 22 (migrate aggression)
         // Audio
         public float masterVolume = 1f, effectsVolume = 0.8f, musicVolume = 0.6f;
         public MusicSource musicSource = MusicSource.CD; // legacy (before step 21): migrated into the two toggles on Load
@@ -161,6 +170,7 @@ namespace Quarantine
                 catch (Exception e) { Debug.LogWarning("Quarantine: settings reset, could not read them: " + e.Message); }
             }
             s.prefix = prefix;
+            if (s.aiVersion < 1) { if (s.aggression == Aggression.Original) s.carAi = AiProfile.Original; s.aiVersion = 1; }
             return s;
         }
 

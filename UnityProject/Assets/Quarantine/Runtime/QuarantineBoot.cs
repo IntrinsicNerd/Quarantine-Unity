@@ -131,21 +131,28 @@ namespace Quarantine
             main.contentContainer.style.flexDirection = FlexDirection.Row; // one row under the logo
             main.contentContainer.style.justifyContent = Justify.SpaceBetween;
             main.style.top = new Length(91, LengthUnit.Percent);
-            main.Add(Menus.Button("Free Roam", () => Page("district-select")));
+            // Step 24: the campaign starts in KCITY with GAME.ENC's cash; Free Roam leaves it (its save stays for Continue).
+            main.Add(Menus.Button("New campaign", () => { var s = CampaignState.StartNew(g); SetMode(GameMode.Campaign); FreeRoam.Go(s.Stem); }));
+            var contCampaign = Menus.Button("Continue campaign", () => { if (CampaignState.ContinueSaved()) { SetMode(GameMode.Campaign); FreeRoam.Go(CampaignState.Current.Stem); } });
+            contCampaign.SetEnabled(CampaignState.HasSaved);
+            main.Add(contCampaign);
+            main.Add(Menus.Button("Free Roam", () => { CampaignState.End(); SetMode(GameMode.FreeRoam); Page("district-select"); }));
             string last = FreeRoam.LastDistrict;
             var lastInfo = Textures.ForStem(last);
-            var cont = Menus.Button(lastInfo != null ? $"Continue ({System.Globalization.CultureInfo.InvariantCulture.TextInfo.ToTitleCase(lastInfo.Name.ToLowerInvariant())})" : "Continue", () => FreeRoam.Go(last));
+            var cont = Menus.Button(lastInfo != null ? $"Continue ({System.Globalization.CultureInfo.InvariantCulture.TextInfo.ToTitleCase(lastInfo.Name.ToLowerInvariant())})" : "Continue", () => { CampaignState.End(); SetMode(GameMode.FreeRoam); FreeRoam.Go(last); });
             cont.SetEnabled(lastInfo != null);
             main.Add(cont);
             main.Add(Menus.Button("Settings", () => Page("settings-menu")));
             main.Add(Menus.Button("Quit", Application.Quit));
-            foreach (var c in main.contentContainer.Children()) c.style.width = 230;
+            foreach (var c in main.contentContainer.Children()) c.style.width = 155;
             root.Add(main);
 
             titleSettings = GameSettings.Load();
             root.Add(PlayerUI.BuildSettings(titleSettings, () => { titleSettings.Apply(loadingCamera); titleSettings.Save(); }, null, null, () => Page("title-menu")));
             root.Add(FreeRoam.DistrictSelect(null, FreeRoam.Go, null, () => Page("title-menu")));
             Page("title-menu");
+
+            void SetMode(GameMode m) { var s = titleSettings ?? GameSettings.Load(); s.gameMode = m; s.Save(); }
 
             void Page(string name)
             {

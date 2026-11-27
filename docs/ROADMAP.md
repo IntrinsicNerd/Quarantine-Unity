@@ -23,7 +23,7 @@ Missing: anything that hurts or scores, menus beyond settings, and all game logi
 | 15 | Hostile traffic ("Original" aggression) and map-marker hazards (mines, wall guns) | M |
 | 16 | Map screen (KEMOMAP) and a working dash radar | M |
 | 17 | Optional fares as a free-roam activity (no story, no unlocks) | M |
-| 18 | Weapons sandbox (optional): hood guns, uzi, missiles, explosions; guessed stats until step 11+ | L |
+| 18 | Weapons sandbox (optional): hood guns, uzi, missiles, explosions; stats now decoded (DECOMP_LOG "cab weapons") | L |
 | 19 | QoL toggles from `docs/BACKLOG.md` (damage ×, unlimited ammo, rear view, bounce, hover drift) | S each |
 | 20 | Fidelity gaps: roof fill, distance darkening, sky panorama, animated walls, SCITY traffic, open map questions | M |
 | 21 | Music jukebox: original + custom music together, shuffle/in order, exclude tracks, play now, queue | S |
@@ -38,24 +38,56 @@ Order: **12 → 13 → 14 → 16** gives a playable free roam fastest. 15, 17, 1
 - **22 AI profiles (with Reactive aggression):** needs **14** (ped kills) and **15** (hostile drivers, which heat scales); better after **18** if weapons are wanted, so weapon hits count as attacks (without 18, rams and kills drive it). Do it after **15** (it generalises Calm/Original) and after 23 (its heat meter goes on the Clean HUD), so the Smart AI can be judged with the minimap. It's the best late Phase A step. If step 11 runs, re-tune its "Original" profile from the decoded rules.
 - Recommended full order: **15 → 16 (+21 in parallel) → 17 → 19 → 23 → 22 → 20**, with 18 optional anywhere after 13. Each step only adds features behind toggles; Original visuals stay pixel-identical.
 
-## Phase B: Reverse engineering (step 11, optional; the campaign depends on it)
-Step 11 as written covers traffic and pedestrian AI. The campaign also needs:
-- damage and weapon formulas (`BSTOCK.ENC`, `ENEMY.ENC`)
-- the 64 map-marker callbacks
-- `TRIGDAT`
-- fare pay and timer rules
-- the traffic/ped AI rules, to re-tune step 22's "Original" profile
-- mission scripting
-- `GAME.ENC`, `JUNK.SET`, `MISSIL*.IMG`
+## Phase B: Reverse engineering (step 11; the campaign depends on it)
+Started 2026-11-26 on branch `ClC/step11-decomp-b79025` (Ghidra MCP working). Status per item; details in `docs/DECOMP_LOG.md`:
+- **Done:** the traffic/ped AI rules, used by step 22's "Original" profile.
+- **Done:** the map-marker callbacks (31 distinct; 4 handlers still Unknown).
+- **Done:** `TRIGDAT` = per-block spawn class.
+- **Done:** enemy-vehicle weapons and damage (`ENEMY.ENC`).
+- **Done:** shop stock and prices (`BSTOCK.ENC`, GAME.ENC tables; DECOMP_LOG "shops").
+- **Done (mostly):** the cab's own weapons: damage, ammo, reloads and behaviour per item (DECOMP_LOG "cab weapons"). Step 18 can use these instead of guessed stats.
+- **Done:** fare pay and timer rules (GAME.ENC rate and time factor per district, destinations, the late penalty; DECOMP_LOG "fares"). Step 17 can use them.
+- **Done (mostly):** mission scripting: special jobs = FARE%d.ENC dialogue + MISSIL%d.IMG records + a fixed state machine with 7 job kinds in the shipped data (DECOMP_LOG "mission scripting"). `MISSIL*.IMG` is decoded with it.
+- **Done:** bays, the exit password, the SCITY access tunnel and the campaign order KCITY → PCITY → CITY → JCITY → WCITY → ending (DECOMP_LOG "bays, the exit password").
+- **Done:** `JUNK.SET` is not used by the game (only the installer copies it), and GAME.ENC words 1–4 are never read (DECOMP_LOG "JUNK.SET and GAME.ENC words 1–4"). GAME.ENC is fully accounted for.
 
-That's the least predictable part of the project. It can run alongside Phase A. The Ghidra MCP server was not connecting on 2026-11-25; fix it before starting.
+**Porting the decoded rules (Free Roam)**
+- **B1: Original enemy weapons** — **DONE 2026-11-26** (see `docs/TRAFFIC.md` ▸ "Original weapons in Unity" for what is decoded and what is our design). Original plan: In the Original car profile, replace step 15's hostile share with the decoded rules:
+  - per-kind front/rear weapons from ENEMY.ENC (variant rolled at spawn);
+  - the attack attitudes by vehicle type (opportunist, ram and mine, rival cab);
+  - the fire zones and the 6.7 s cooldown;
+  - projectile speeds and lifetimes;
+  - per-district damage (bullet / explosion / missile);
+  - car-car bounces.
+  
+  Reuse step 15's mine, tracer and explosion objects, and step 18's projectiles if it exists. Calm stays unarmed. Settings stay as they are, plus an "Enemy weapons" toggle. Spec: `docs/TRAFFIC.md` ▸ "Original weapons".
+- **B2: Marker actors** (size M) — **DONE (2026-11-27)**, wrecks included (marker 33 drawn as a plain car): the marker scan, parked/stopped cars (34/35), all marker pedestrians with combat (36, 42–45), droppers (37/40), the pop-up turret (41), the low bomber (50/53), the grenade trap (39), missile posts (51/55) and flyers (38/48). See `docs/TRAFFIC.md` ▸ "Marker actors in Unity", "Pedestrian combat in Unity", "Marker hazards in Unity", "Traps, posts and flyers in Unity". Still to do: the PCITY job object 54 (belongs with the campaign's special jobs). Original plan:
+  - parked/stopped cars (markers 34/35), wrecks (31–33);
+  - marker pedestrians (36, 42–45) and droppers (37/40);
+  - pop-up turrets (41), flyers (38/48).
+  
+  Spec: `docs/DECOMP_LOG.md` marker table.
 
-## Phase C: Campaign (prompts not written yet; size depends on Phase B)
-- **Fares** with timers and pay, plus the "two more fares on failure" rule (keep it as a toggle; see BACKLOG G4).
-- **Story missions and bosses per level.** Order from the review: Downtown (KCITY) → Parklands (PCITY) → Old Kemo (CITY) → Projects (JCITY) → Wharf (WCITY) → escape ending. The Underground's (SCITY) role is unknown.
-- **Shops:** weapons, repair, armor, nitro, battery/power grid. Shop screens are `WEAPKING.IMG`/`REPAIRMA.IMG` with `BAY*.KPG` animations.
-- **Mission guidance** reuses step 23's route arrow/lines (`Guidance.SetTarget`).
-- **Passwords** (all three final spellings, BACKLOG B3/G8), saves (`GAM`), cutscenes (`INTRO`/`END.FLI`, intro AVIs), title and option menus.
+It can keep running alongside Phase A.
+
+## Phase C: Campaign (steps 24–28, prompts written 2026-11-27 from the Phase B decode)
+Phase B decoded the campaign's rules, so each step ports decoded behaviour; the few Unknowns are named in the prompts.
+
+| Step | Feature | Needs | Size |
+|---|---|---|---|
+| 24 | Campaign foundation: `GameMode.Campaign`, `CampaignState`, the district order KCITY → PCITY → CITY → JCITY → WCITY, the SCITY access tunnel, bays as wall faces, the exit password screen | 12, 16 | M |
+| 25 | Campaign fares: markers 60–63, the decoded destination, price, time limit, late decay and cooldown | 24, 17 | M |
+| 26 | Shops: weapons and repair bays, GAME.ENC/BSTOCK stock and prices, the inventory rows driving step 18's weapons with the decoded stats | 24, 18 | M–L |
+| 27 | Special jobs: MISSIL records + FARE dialogue + the 7 shipped job kinds, job clocks, A/B re-offers, passwords from the last job; guidance via `Guidance.SetTarget` | 24, 25, 23 | L |
+| 28 | Story flow: saves (our JSON; the original's GAM if decoded), intro/END.FLI and the credits, game over | 24–27 | M |
+
+**Order:** 24 → 25 → 26 → 27 → 28. Step 23 (Phase A) must land before 27.
+
+**Notes:**
+- The decode replaces two earlier guesses:
+  - the SCITY "Underground" is the access tunnel between districts;
+  - "two more fares on failure" is not the original's rule. The original re-offers a failed job's B text after its cooldown, so BACKLOG G4 stays an optional toggle at most.
+- Already ported for the campaign (roadmap B1/B2): enemy weapons, every map-marker actor, and the pedestrian combat.
 
 ## Phase D: Release polish
 Controller support, accessibility, the texture-upscaling decision (S10-T06, pending the client), a build check that no game data ships, and the README.

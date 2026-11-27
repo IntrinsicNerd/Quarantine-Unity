@@ -139,7 +139,7 @@ The original notes from SB (RESEARCH §3) are kept below.
   - Flags at 0x0A & 0x87 = 0x87 in all 43, i.e. a global 256-colour table at 0x0D.
   - Then come standard GIF blocks and LZW. Our own decoder in `Img.cs` reads them.
   - **Verified:** all 43 are identical in structure: one 320×200 image at 0,0, no extensions, no local table, not interlaced, LZW min code size 8, and every stream ends with the end code, with nothing after the trailer.
-- 5 files, `MISSIL0-4.IMG`, are **text**, not images. They're colon/comma-separated integers, e.g. `:` `,60` `,41,41,24,24` `,500,10`. Their meaning is unknown.
+- 5 files, `MISSIL0-4.IMG`, are **text**, not images. They're colon/comma-separated integers, e.g. `:` `,60` `,41,41,24,24` `,500,10`. Their meaning is decoded in `docs/DECOMP_LOG.md` "mission scripting": one record per special job (target box, pay, target vehicles).
 - Floor atlases (`*FLOOR.IMG`): 5×3 tiles of 64×64 (Documented).
 
 ## DAT: small data and config files (43) — **Verified** (all 43 parse and round-trip byte-exact), meanings Documented
@@ -213,7 +213,8 @@ The original notes from SB (RESEARCH §3) are kept below.
 ## GAM: save slots (5) — **Verified** empty form
 - An empty slot is 16 bytes: `0NO GAME SAVED\r\n`. The layout of an occupied slot depends on the EXE (Documented). Out of scope.
 
-## SET (`JUNK.SET`, 62,998 bytes) — unknown
+## SET (`JUNK.SET`, 62,998 bytes) — unknown, and unused by the game
+No program in the install reads it; only the CD's `INSTALL.EXE` copies it (DECOMP_LOG 2026-11-27). Its structure stays unknown.
 - Binary. It starts with what look like u16 tuples (`80 00 05 00 00 00 08 00 50 00 …`). No reference decodes it. Open question.
 
 ## Executables and drivers — not parsed
@@ -253,6 +254,7 @@ Checked by eye in renders kept outside the repo (scratchpad), with both the line
 Sounds: `HOODGUN.VOC` (hood gun, uzi, missile launch: our pick), `FLAMTHRO.VOC` (flamethrower), `FUSION.VOC` (plasma: our pick by name), `EXPLO1/2.VOC` (blasts). Several VOC names match shop items (`PUNISHER`, `SHOCKER`, `CANMAN`, `FIREBELC`, `THRASHER`/`THRASHIT`, `DEVASTAT`, `SPINNER`), so each shop weapon probably has its own sound; unused for now. Not found in the data: any player tracer sprite (we use GUN1.NEW), a hood-gun sprite mounted on the cab, or which sound the missile launch uses.
 
 ## Open questions
+- **Parked-car heading table `DS:42B2` (SKIPIT.EXE, 2026-11-26):** marker 34 reads its heading from this table by the cell's COLLDAT class: class 1 → 270, class 2 → 0. By our naming class 1 is a N–S straight, but heading 270 is along −x. So either parked cars face across the road, or the class-to-axis naming differs for this table. The port faces parked cars along the lane. Check by eye in the original (see DECOMP_LOG "marker scan").
 0. **CITY placements overrun OBJECTS.SPR.** CITY.BLK placements use images 0–48, but OBJECTS.SPR has 23 entries, so 14 of 539 don't resolve: slots 0, 1, 3, 9, 10, 15, 16, 19, 21, 78, 79 and 80, images 23/26/43/48, all in cells the MAP uses.
    - CITYOBJ.SPR has 14 entries (19 in the DOS release), so it doesn't explain them.
    - `KOBJECTS.SPR` has exactly 49 entries. Maybe a coincidence, maybe the real bank.

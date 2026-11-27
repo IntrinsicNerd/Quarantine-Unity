@@ -276,12 +276,17 @@ namespace Quarantine.Editor
             {
                 var s = rig.Settings;
                 s.weapons = false; // the player's guns are off: hostile cars still fire (the original's behaviour)
-                s.aggression = aggression; s.hostileShare = 1f; s.hazards = Hazards.Off; s.damageMultiplier = 1f;
-                int shots = ws.EnemyShots, hits = ws.EnemyHits; float pct = ws.EnemyDamagePercent; int fired = ws.ShotsFired;
+                // Since step 22 the live setting is carAi (aggression only migrates old saves). In Original, cars with ENEMY.ENC
+                // weapons fire through HazardSystem (roadmap B1); step 18's WeaponSystem stand-in fires for the rest. Count both.
+                s.aggression = aggression; s.carAi = aggression == Aggression.Original ? AiProfile.Original : AiProfile.Calm;
+                s.hostileShare = 1f; s.hazards = Hazards.Off; s.damageMultiplier = 1f;
+                var hz = HazardSystem.Instance;
+                int shots = ws.EnemyShots + (hz != null ? hz.EnemyShots : 0), hits = ws.EnemyHits + (hz != null ? hz.EnemyHits : 0);
+                float pct = ws.EnemyDamagePercent; int fired = ws.ShotsFired;
                 float lost = 0;
                 Drive(120, () => { }, ref lost);
-                int n = ws.EnemyShots - shots, k = ws.EnemyHits - hits;
-                bool pass = aggression == Aggression.Original ? n > 0 && k > 0 && ws.EnemyDamagePercent > pct : n == 0;
+                int n = ws.EnemyShots + (hz != null ? hz.EnemyShots : 0) - shots, k = ws.EnemyHits + (hz != null ? hz.EnemyHits : 0) - hits;
+                bool pass = aggression == Aggression.Original ? n > 0 && k > 0 && (ws.EnemyDamagePercent > pct || lost > 0) : n == 0;
                 pass &= ws.ShotsFired == fired;
                 log.AppendLine($"  {aggression}: 2 min drive, hostile shots {n}, hits {k}, damage {ws.EnemyDamagePercent - pct:0.0}% " +
                                $"(bullet {ws.BulletDamagePercent:0.##}%, missile {ws.MissileDamagePercent:0.##}%), integrity lost {lost:0.0}%, wrecks {dmg.Wrecks}, player shots {ws.ShotsFired - fired} → {(pass ? "PASS" : "FAIL")}");

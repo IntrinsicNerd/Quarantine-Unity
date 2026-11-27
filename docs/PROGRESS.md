@@ -1,5 +1,186 @@
 # Progress
 
+## Step 24: campaign foundation — DONE (2026-11-27, branch ClC/step11-decomp-b79025)
+- **Decoded** (DECOMP_LOG "the tunnel exit, the exit screen texts and the bay banks"):
+  - the block-script table;
+  - the tunnel exit: stay in a SCITY block-8 cell for 149 stepper ticks;
+  - the exit screen's 8 texts, including "TAMPERING DETECTED" on the third try;
+  - the bay bank numbering (the EXE's own bank index: one exit-gate cell per district).
+- **Corrected:** the password check is a prefix match, and the screen only types capitals. It is not an exact, case-sensitive compare.
+- **Formats** (`Campaign.cs`):
+  - the order, tunnel starts, job counts, bay table, texts and passwords (all read from SKIPIT.EXE, never stored);
+  - `ExitGate` (3 tries, abort, the "passwords must be earned" lock) and `TunnelExitCounter`.
+
+  Tests: `CampaignTests` (EXE tables, an exit gate per district, block-8 cells near every tunnel start).
+- **Extra codes (user request):**
+  - every district also takes one numeric international code from a list the user found online (levels 2–5 and End = the exits of KCITY, PCITY, CITY, JCITY, WCITY);
+  - WCITY also takes "KEMO CITY IS A NICE PLACE TO VISIT" and the "KEMO SITY" easter egg (BACKLOG B3/G8).
+
+  The numeric codes are **unverified**: neither known build (CD SKIPIT.EXE, DOS Q.EXE) contains them.
+- **Unity:**
+  - `CampaignState` (district, cash, job progress, cooldown, passwords known, inventory slots; mirrored to PlayerPrefs for Continue);
+  - `CampaignDirector` on the Player:
+    - bays are wall faces matched by texture; touching or passing through one raises its type;
+    - the exit password screen (IMGUI, texts from the EXE);
+    - the SCITY tunnel at the decoded start cell, then the exit to the next district, or an ending stub after WCITY;
+    - an F8 debug panel.
+  - Title: "New campaign" and "Continue campaign". The pause menu hides "Change district" in a campaign.
+  - Settings ▸ Gameplay: "Campaign: passwords must be earned" (off by default). When on, every code is refused until the district's password is unlocked in play (step 27; the debug panel can grant it).
+- **Verified:** `CampaignTest.FoundationBatch` PASS (play mode, with graphics, no `-quit`; the harness turns on `runInBackground` and clears the editor's Error Pause). New campaign → KCITY with 10 cash. In every district, driving into the exit bay wall opens the screen; three wrong tries close it; with "passwords must be earned" on, the real password is refused until unlocked. The right password lands at the decoded tunnel start (KCITY (58,7), PCITY (85,4), CITY (3,1), JCITY (90,2), WCITY (118,3)). Parking on a block-8 cell leaves for PCITY → CITY → JCITY → WCITY → the ending stub. Free Roam afterwards has no director; 0 errors.
+- Regressions: `FreeRoamTest.SwitchBatch` PASS (identical counts between rounds; slowest switch 4.49 s), after two harness fixes it needed too (Error Pause, `runInBackground`). It also caught a texture leak from roadmap B2 (the turret, wreck and bomber banks were never freed): fixed. `FareTest` PASS; Formats 633 PASS.
+- **Unverified:** the look of the exit screen (IMGUI, not the original's BAYLINK.KPG art); the ending is a stub until step 28.
+
+## Phase C started: main merged, step prompts 24–28 written (2026-11-27, branch ClC/step11-decomp-b79025)
+- **Merged main** (steps 16, 17, 18, 21) into the decomp branch. The overlap with roadmap B1/B2 is resolved:
+  - **Car fields:** one set of fire/burst fields on `Car`, plus step 18's `hp`.
+  - **Hit points:** in the Original profile, cars take them from ENEMY.ENC (10–56, the scale of step 18's decoded weapon damage). Step 18's `CarHitPoints` stays for Calm.
+  - **Hostile fire:** step 18's stand-in (`TrafficWeapons.HostileFire`) now runs only for hostile cars without decoded weapons. The B1 weapons fire the rest, so no car fires twice.
+  - **Muzzle:** one shared `Muzzle(Car, int)`.
+  - **WeaponTest:** the return-fire check sets `carAi` (the live setting since step 22) and counts both projectile systems (step 18's WeaponSystem and B1's HazardSystem shots).
+- **Known overlap, not merged:** there are two enemy projectile systems. Step 18's `WeaponSystem.FireEnemy` serves the stand-in hostile guns; `HazardSystem.FireEnemy` serves B1/B2. Unifying them is a follow-up for step 26, when the campaign weapons land.
+- **Phase C prompts** (`Prompts/24_…` to `28_…`, ROADMAP Phase C): campaign foundation, campaign fares, shops and bays, special jobs, story/saves/cutscenes. They are grounded in the Phase B decode. Step 23 must land before 27.
+- **Verified after the merge:** the Formats tests (626), and the Music, Weapons, Marker, MarkerHazards, PedCombat, OriginalSoak, Hostile, Hazard, PedSoak, PedHit and Calm TrafficSoak tests. WeaponTest (5 min), FareTest, MapTest and RadarTest all PASS too.
+- `Prompts/STATE.md` is not touched: the runner adds steps 24–28 to its board when Phase C starts there.
+
+## Phase B leftovers: JUNK.SET and GAME.ENC words 1–4 — CLOSED (2026-11-27)
+- `JUNK.SET` is never read by the game; only the installer copies it.
+- GAME.ENC words 1–4 are never read (word 1 is skipped; words 2–4 are only written).
+- With roadmap B1/B2 done, Phase B is complete. What remains is in DECOMP_LOG "How to close the unknowns": the frame rate, the volley/bomb patterns and some sprite mappings.
+
+## Wrecks (markers 31–33) — DONE (2026-11-27, branch ClC/step11-decomp-b79025)
+- **Decoded:** the type-1 wreck's sprites (PEDx3 26/27 burning, 28 still) and the 31/32 selectors (checked against SKIPIT.EXE).
+- **Unity:** `HazardSystem.SpawnWreck` (31/32: flicker, then sink after 8.3 s). Marker 33 is a stationary, unarmed kind-0 car (its wreck frames are not mapped).
+- **Verified:** `AiProfileTest.MarkerHazardsBatch` PASS in all 5 districts: the burning wreck flickers, the still one stays on its frame, and both are gone 8.3–9.3 s after spawning. MarkerSoak, OriginalSoak, Hazard and the Calm TrafficSoak still PASS.
+- **Roadmap B2 is done**, except the PCITY job object (54).
+
+## Traps, posts and flyers — DONE (2026-11-27, branch ClC/step11-decomp-b79025)
+- **Decoded** (DECOMP_LOG "grenade trap, missile posts and flyer weapons"):
+  - the marker 39 trap trigger (the aligned 3- or 4-cell block);
+  - the marker 51/55 missile post and its sweep table;
+  - the spinner bomb (a flat 3 points) and the WCITY blimp shell (a flat 20 points).
+- **Formats:** `OriginalAi.Trap*`, `Post*`, `Spinner*`, `Blimp*`, `Marker38/48*`, and the marker kinds GrenadeTrap, MissilePost and Flyer. Test: `Trap_post_and_flyer_tables_match_the_exe`.
+- **Unity:**
+  - the traps and posts (`MarkerHazards.cs`);
+  - the flyers as hovering marker cars (`TrafficSystem.SpawnMarkerFlyer`/`FlyerTick`). The blimp bank is now in the car bank list (after the ambient weights, so Calm traffic is unchanged);
+  - spinner bombs and shells (`EnemyShots.cs`).
+- **Verified:** `AiProfileTest.MarkerHazardsBatch` PASS in all 5 districts:
+  - every post fired 3 missiles and every trap threw 2 grenades;
+  - the spinners dropped 11 bombs in PCITY and JCITY, and the blimp fired 19 shells in WCITY;
+  - the CITY and KCITY blimps stayed passive.
+
+  The MarkerSoak, PedCombat, Weapons, OriginalSoak, Hazard, Hostile, PedSoak, PedHit and Calm TrafficSoak tests still PASS.
+- **Not ported:** wrecks 31–33 (sprites) and the PCITY lump 54.
+
+## Marker hazards: pop-up turret and low bomber — DONE (2026-11-27, branch ClC/step11-decomp-b79025)
+- **Decoded** (DECOMP_LOG "marker hazards, flyers and wrecks"):
+  - the pop-up turret (41) cycle and sprites (PEDx3 17–23);
+  - markers 50/53, which are a low bomber, not turrets: mines or bombs, EMISSILE 7–15, damage word 8 = its bombs;
+  - timers round to whole frames, so the grenade gravity is corrected to 25 m/s² at 20 fps;
+  - the flyers and wrecks in outline.
+- **Formats:** `OriginalAi.Popup*`, `Bomber*`, `Bomb*`, `TimerFrames`, and the marker kinds PopupTurret and Bomber. Test: `Marker_hazard_tables_match_the_exe`.
+- **Unity:** `MarkerHazards.cs` (turret and bomber), bombs in `EnemyShots.cs`, and spawning from `TrafficSystem.ScanMarker`.
+- **Verified:** `AiProfileTest.MarkerHazardsBatch` PASS in all 5 districts:
+  - the turret's first shot comes at 1.91 s, as expected;
+  - both bombers drop 12 times in 8.3 s and are then gone;
+  - a bomb hits the cab;
+  - nothing fires with weapons off.
+
+  The Marker, PedCombat, Weapons, Hazard and Hostile tests still PASS.
+- **Not ported yet:** flyers (38/48: projectile damage Unknown) and wrecks (31–33: sprites Unknown). Also markers 39, 51/55 and 54.
+
+## Pedestrian combat (Original) — DONE (2026-11-27, branch ClC/step11-decomp-b79025)
+- **Decoded** (DECOMP_LOG "pedestrian combat"): the armed-thug attack rules (`0x1B7EC`), the shooting and throwing sequences (`DS:5890`, `DS:594C`), the grenade flight (`0x4D2A0`), the gunner loop, and the grenadier and dropper rules. ENEMY.ENC damage word 7 turned out to be the grenade (it was first logged as the wall-gun tracers).
+- **Formats:** `OriginalAi.ThugDecide`, `GrenadeThrow`, the sequences, timers and constants, and the new marker kinds (Gunner, Grenadier, Dropper). New tests: `Ped_combat_tables_match_the_exe` and `Thug_attacks`.
+- **Unity** (`PedCombat.cs`, grenades in `EnemyShots.cs`):
+  - armed thugs shoot and throw grenades;
+  - marker 36 gunners and 44 grenadiers;
+  - marker 37/40 droppers drop thugs from above.
+  
+  Gated by "Enemy weapons (Original)".
+- **Verified:** `AiProfileTest.PedCombatSoakBatch` PASS. Over 3 minutes per district: 22 ped bullets and 10 grenades in total, and 28 thugs dropped in KCITY. Damage is always the district's word; Calm and weapons-off fire nothing. The Marker, Weapons, OriginalSoak, Hostile, Hazard, PedSoak and PedHit tests still PASS.
+- **Unverified:** how it looks in play. There are no throw or shoot animation frames yet. The thug's "shoot" roll is Likely (garbled compare).
+
+## Roadmap B2: marker actors — FIRST SLICE DONE (2026-11-26, branch ClC/step11-decomp-b79025)
+- **Decoded:**
+  - the marker scan (`select_actor_scan_cell` `0x25590`: 5 cells ahead, column pattern `DS:60B4`, offsets `DS:6064`);
+  - the parked and stopped car kinds (`DS:42C6`, `DS:42D0`);
+  - the flyer kinds (`DS:B4EC`).
+
+  See DECOMP_LOG "the marker scan and marker vehicles".
+- **Open question:** the parked-car heading table `DS:42B2` (FORMATS.md).
+- **Formats:** `OriginalAi.MarkerScanColumns`, `MarkerScanOffset`, `ParkedKind`, `StoppedKinds`, `FlyerKind`, `MarkerKind`. Test `Marker_tables_match_the_exe` checks them against SKIPIT.EXE.
+- **Unity:**
+  - `TrafficSystem.ScanMarker` spawns parked and stopped cars (34/35), which stand still and use their B1 weapons;
+  - `PedestrianSystem.SpawnMarkerPed` spawns marker 42/45 thugs and 43 standing figures;
+  - a new setting, "Map-marker actors (Original)".
+- **Verified:** `AiProfileTest.MarkerSoakBatch` PASS. Over 2 minutes per district on a scripted lane route:
+  - a few marker cars and up to 22 marker pedestrians (WCITY);
+  - no marker car moved;
+  - no marker cell was used twice;
+  - nothing was live 6+ cells away, and nothing was live in Calm.
+
+  The OriginalSoak, Weapons, Hostile and Hazard tests still PASS.
+- **Unverified:** how often marker actors appear in real play. The scripted route rarely puts a marker cell exactly in the scanned row. Not checked by eye.
+- **Not ported yet:** markers 31–33, 36–41, 44, 48, 50–55 (see TRAFFIC.md).
+
+## Roadmap B1: Original enemy weapons — DONE (2026-11-26, branch ClC/step11-decomp-b79025)
+- **Formats:** `EnemyTables.Weapons` (front gun and rear weapon per variant) and `Damage` (per-district damage words); `OriginalAi.AttackFor`, `Decide` (the fire zones), and the weapon constants. Tests: `Enemy_weapons_and_damage_match_the_decoded_values`, `Attack_modes_and_fire_zones`.
+- **Unity:** Original cars roll their weapons at spawn, use the decoded attack modes, and fire bullets, rockets, missiles, homing missiles, spin shots and mines (`TrafficSystem.OriginalAttack`, `HazardSystem` `EnemyShots.cs`). New setting "Enemy weapons (Original)"; the step 15 hostile share is now "Extra hostile drivers" with an Off option.
+- **Verified:** xUnit tests; `AiProfileTest.WeaponsSoakBatch` PASS in all 5 districts (2 min each: 3–14 shots, 1–10 cab hits per district, damage always the district word; Calm and weapons-off fire nothing). HazardTest, HostileTest and AiProfileTest still PASS. HostileTest now checks "cars were live at some point" instead of "live at the end" (the Original window can be empty for a moment).
+- **Unverified:** how it feels in play; the volley/bomb-trail patterns, homing turn rate, hit radius and bounce are our design (TRAFFIC.md lists them).
+
+## Step 11: reverse engineering (decompilation) — PARTLY DONE (2026-11-26, branch ClC/step11-decomp-b79025)
+**Done** (details and addresses in `docs/DECOMP_LOG.md`, porting summaries in `docs/TRAFFIC.md`)
+- Ghidra 12.1.4 + LX loader project with Seabrook's names. About 110 more functions named over the Ghidra MCP; none of the project files are committed.
+- **Actor system:** 50 slots with per-frame handler pointers (record at `DS:FC20`), the 5-phase scanner, retirement at 6 cells, the slot ranges.
+- **Traffic AI:**
+  - ambient spawn (10 cars, 5 road cells out);
+  - the lane rule (80 units right of the centre line);
+  - junction rules;
+  - per-kind speeds from ENEMY.ENC.
+- **Pedestrian AI:**
+  - spawn mix (standing / walker / armed);
+  - sidewalk lines;
+  - per-district PED series;
+  - waiting fares (markers 60–63).
+- **Map markers:** all 31 marker callbacks mapped to what they spawn.
+- **Data files:** TRIGDAT = the per-block spawn class. ENEMY.ENC layout (vehicle kinds, stats, weapons, damage). District index order.
+- **Units:** speed value v = 12·v units/s; timers in 1/12 s (`0x10844`).
+- **Vehicle weapons and attack modes:**
+  - front and rear weapon per kind;
+  - projectile speeds;
+  - the 6.7 s cooldown;
+  - per-district damage;
+  - opportunist / ram-and-mine / rival-cab / tail-and-shoot attitudes;
+  - car-car and car-cab contact.
+- **Fares:** per-district rate and time factor from GAME.ENC, price = rate × distance ±3 %, time limit, −10 per second when late, destinations = fare-marker cells 8–49 cells away, payout and special-job results.
+- **Shops:** BSTOCK.ENC = per-district stock flags for the weapons and repair shops; GAME.ENC price tables and price formulas; item names from the EXE's shop texts.
+- **Cab weapons:** inventory and firing per weapon row; GAME.ENC item words = price, damage, max ammo, ammo price; reload table; per-item behaviour.
+- **Missions:** special jobs: FARE%d.ENC kind/record digits, MISSIL%d.IMG records (target box, pay, target vehicles), job order and cooldown, the job kinds and their win/lose rules, the job clock.
+- **Exit flow:** bay types (exit gate, district links, shops), the exit password check, the passwords from each district's last job, SCITY as the access tunnel, the district order and the ending, the package/bomb drop.
+- **Loose ends:**
+  - driving keys (fire, weapon select, roof gun, nitro, drop/eject);
+  - bays as wall textures, with types 1 repair / 3 weapons / 4 exit;
+  - the remaining ENEMY.ENC damage words;
+  - the bumper, bomber and photon weapons;
+  - attack mode 1 never used;
+  - job kinds 6 and 9;
+  - markers 39/51/54/55 and types 11–15.
+- **Corrections:** BODA sprites are the passenger portrait, not traffic. TRAFFIC.md's marker callback addresses are +0x10000.
+- Started step 22 on the same branch: Car AI / Pedestrian AI settings with Calm and **Original** built from the decode (`Formats/OriginalAi.cs`, `Runtime/Traffic/AiProfiles.cs`); step 15's aggression setting migrates to Car AI.
+
+**Verified**
+- Everything above is read from the code and the real data files. Confidence per item is in DECOMP_LOG.
+- Formats tests 609 pass (incl. OriginalAiTests against ENEMY.ENC).
+- `AiProfileTest.OriginalSoakBatch` 3 min × 5 districts PASS: ≤ 10 cars / 10 peds, none at 6+ cells, no off-road, live switch.
+- `HostileTest` (1 min, Calm and Original) and `HazardTest` PASS.
+
+**Not verified / Unknown**
+- Nothing confirmed at run time or by eye: which side cars drive on, pop-in, crossroads stops, how many pedestrians the original shows in PCITY/JCITY/WCITY.
+- The original's frame rate (`TrafficTuning.originalFrameRate` guesses 20).
+- Some vehicle sub-states, who sets attack mode 1, the volley/bomb pattern tables, types 11–15, markers 39/51/54/55.
+- Calm was not re-compared number-for-number after the step 22 changes (it is unchanged by construction).
+- How to close each unknown: DECOMP_LOG "How to close the unknowns".
 ## Step 23: clean HUD and route guidance — DONE (2026-11-27)
 **Done** (defaults keep the old behaviour: guidance Off, Original HUD unchanged)
 - **Clean HUD** (`Runtime/Player/CleanHud.cs`, UI Toolkit, our design), owned by `PlayerUI`. Shown in cab mode whenever the dash is not (Clean HUD, chase view, or no CAB.IMG), hidden under the menus, map and passenger screen. Four corners, top centre left free for the step 19 rear inset:

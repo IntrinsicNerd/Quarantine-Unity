@@ -1,0 +1,66 @@
+using System;
+using Quarantine.Formats;
+using UnityEngine;
+
+namespace Quarantine
+{
+    /// <summary>
+    /// Step 24: what the campaign carries between districts, as the original keeps it (docs/DECOMP_LOG.md "fares", "mission
+    /// scripting", "cab weapons"). Plain data: steps 25–27 fill in fares, jobs and the shop inventory, and step 28 adds real
+    /// saves. Until then the one running campaign lives in <see cref="Current"/> (survives scene loads) and is mirrored to
+    /// PlayerPrefs so "Continue campaign" works after a restart.
+    /// </summary>
+    [Serializable]
+    public sealed class CampaignState
+    {
+        /// <summary>The district the campaign is in (0 CITY … 4 WCITY); while in the tunnel, the one it was entered from.</summary>
+        public int district = Campaign.FirstDistrict;
+        public int cash;
+        /// <summary>DS:38D8 per district: low 7 bits = the next special job, bit 7 = offer its B variant.</summary>
+        public int[] jobProgress = new int[Campaign.Districts];
+        /// <summary>DS:37AC: special jobs are offered when this is below 0.</summary>
+        public int fareCooldown;
+        /// <summary>Exit passwords the player has been given (the district's last job's success text, step 27).</summary>
+        public bool[] passwordKnown = new bool[Campaign.Districts];
+        /// <summary>DS:15B8 rows 0–5: fitted item (1-based, 0 = none) and ammo; DS:258C repair stock (step 26).</summary>
+        public int[] weaponItem = new int[6], weaponAmmo = new int[6], repairStock = new int[4];
+        /// <summary>True between the exit gate and the tunnel's far end (the cab is in SCITY).</summary>
+        public bool inTunnel;
+
+        const string Key = "Quarantine.Campaign";
+        public static CampaignState Current { get; private set; }
+        public static bool Active => Current != null;
+        public static bool HasSaved => PlayerPrefs.HasKey(Key);
+
+        /// <summary>A new campaign: KCITY, GAME.ENC word 0 as cash.</summary>
+        public static CampaignState StartNew(GameData g)
+        {
+            int cash = 10;
+            try { if (g != null && g.Has("GAME.ENC")) { var b = System.IO.File.ReadAllBytes(g.PathOf("GAME.ENC")); cash = (short)(b[0] | b[1] << 8); } } // plain u16 words (load_game_enc 0x455FC)
+            catch (Exception e) { Debug.LogWarning("Quarantine campaign: GAME.ENC not read, starting cash 10: " + e.Message); }
+            Current = new CampaignState { cash = cash };
+            Current.Save();
+            return Current;
+        }
+
+        public static bool ContinueSaved()
+        {
+            try
+            {
+                var s = JsonUtility.FromJson<CampaignState>(PlayerPrefs.GetString(Key, ""));
+                if (s == null || s.district < 0 || s.district >= Campaign.Districts) return false;
+                Current = s;
+                return true;
+            }
+            catch (Exception e) { Debug.LogWarning("Quarantine campaign: saved campaign unreadable: " + e.Message); return false; }
+        }
+
+        /// <summary>Leaves campaign mode (Free Roam, the title after the ending). The saved copy stays for Continue.</summary>
+        public static void End() => Current = null;
+
+        public void Save() { PlayerPrefs.SetString(Key, JsonUtility.ToJson(this)); PlayerPrefs.Save(); }
+
+        /// <summary>The stem to load for this state: SCITY while in the tunnel, else the district.</summary>
+        public string Stem => Textures.Districts[inTunnel ? Campaign.Tunnel : district].Stem;
+    }
+}

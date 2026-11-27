@@ -463,3 +463,16 @@ Documented-by-SB. Little is recovered. SB lists traffic and pedestrians as **not
 7. Which district stems map to indices 2–5?
 8. README:802 says "District 2" for the Core, but the Core is district 1.
 9. Do our file counts match §2 (555 files, 366 SPR, …)? Any difference suggests a different release or patch level.
+
+## 22. Step 11 decompilation results (2026-11-26)
+
+Verified in `SKIPIT.EXE` with Ghidra; details and addresses in `docs/DECOMP_LOG.md`, porting summary in `docs/TRAFFIC.md` ▸ "Original AI".
+- **§19 correction:** `select_traffic_vehicle_sprite_parts` (`0x44D40`) is only called by `show_city_map`. The layered BODA figure is the passenger portrait. Traffic uses ordinary vehicle SPR banks chosen per district from **ENEMY.ENC**.
+- **§21 Q6/Q7 answered:**
+  - TRIGDAT.DAT is the per-block spawn class (0 none, 1 cars, 2 pedestrians, 3 both).
+  - The PED banks per district are listed in TRAFFIC.md.
+  - The district index is **0 CITY, 1 KCITY, 2 PCITY, 3 JCITY, 4 WCITY, 5 SCITY** (MAP name table `DS:66B0`).
+- **ENEMY.ENC** is plain 16-bit words. It holds the district → vehicle-type tables and per-kind hit points, cruise speed, acceleration and deceleration (layout in DECOMP_LOG).
+- **Actor records** start at `DS:FC20` with a per-frame handler pointer. `DS:FC28` (Seabrook's pool base) is the x field.
+- **Fares** (2026-11-26): price = per-district rate (GAME.ENC words 173–177: 20/15/15/30/40) × straight-line distance in cells, ±3 %. Time limit = 30–39 s + time factor (words 178–182: 70/140/55/90/100) × 1.1 × distance / 100 s. Once the limit passes, the fare loses 10 per second. Destinations are other fare-marker (60–63) cells 8–49 cells away. Starting cash: GAME.ENC word 0 = 10.
+- **BSTOCK.ENC** (2026-11-26): 50 0/1 flags per district: a weapons-shop stock grid (6 rows × 5) and a repair-shop grid (4 × 5). Prices are in GAME.ENC words 5–124 (30 weapon items × 4) and 125–172 (12 repair items × 4). Item list and formulas: DECOMP_LOG "shops".
