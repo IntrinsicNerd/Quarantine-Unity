@@ -146,6 +146,7 @@ namespace Quarantine
                 source = gameObject.AddComponent<AudioSource>();
                 source.playOnAwake = false; source.spatialBlend = 0;
             }
+            InitMarkerHazards(g, d);
             ReleaseAll();
             consumed.Clear(); SpawnedMineCells.Clear(); SpawnedGunCells.Clear();
             cabX = cabY = int.MinValue;
@@ -213,6 +214,7 @@ namespace Quarantine
                 t.active = false; t.go.SetActive(false);
             }
             TickShots(dt, wrecked);
+            TickMarkerHazards(dt, cx, cy);
         }
 
         void Rescan(int cx, int cy, Hazards mode)
@@ -408,6 +410,7 @@ namespace Quarantine
             foreach (var g in guns) ReleaseGun(g);
             foreach (var t in tracers) { t.active = false; t.go.SetActive(false); }
             ReleaseShots();
+            ReleaseMarkerHazards();
             mineAt.Clear(); gunAt.Clear();
         }
 
@@ -418,6 +421,8 @@ namespace Quarantine
             foreach (var g in guns) if (g.active) g.bb.Face(cam);
             foreach (var t in tracers) if (t.active) t.bb.Face(cam);
             foreach (var p in shots) if (p.active) p.bb.Face(cam);
+            foreach (var t in popups) if (t.active) t.bb.Face(cam);
+            foreach (var b in bombers) if (b.active) b.bb.Face(cam);
         }
     }
 }

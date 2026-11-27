@@ -138,7 +138,7 @@ public class OriginalAiTests
         }
         Assert.Equal(OriginalAi.MarkerActor.ParkedCar, OriginalAi.MarkerKind(34));
         Assert.Equal(OriginalAi.MarkerActor.None, OriginalAi.MarkerKind(47));
-        Assert.Equal(OriginalAi.MarkerActor.Other, OriginalAi.MarkerKind(41));
+        Assert.Equal(OriginalAi.MarkerActor.Other, OriginalAi.MarkerKind(39));
     }
     [GameDataFact]
     public void Ped_combat_tables_match_the_exe()
@@ -165,5 +165,24 @@ public class OriginalAiTests
         Assert.Equal((5, 63), OriginalAi.GrenadeThrow(false, 1, 15));
         Assert.Equal(OriginalAi.MarkerActor.Gunner, OriginalAi.MarkerKind(36));
         Assert.Equal(OriginalAi.MarkerActor.Dropper, OriginalAi.MarkerKind(40));
+    }
+    [GameDataFact]
+    public void Marker_hazard_tables_match_the_exe()
+    {
+        var exe = System.IO.File.ReadAllBytes(TestData.PathOf("SKIPIT.EXE"));
+        int Word(int ds) => (short)(exe[0x7D600 + ds] | exe[0x7D600 + ds + 1] << 8);
+        void Table(int[] t, int ds) { for (int i = 0; i < t.Length; i++) Assert.Equal(t[i], Word(ds + 2 * i)); Assert.Equal(99, Word(ds + 2 * t.Length)); }
+        Table(OriginalAi.PopupRise, 0x5838);
+        Table(OriginalAi.PopupFire, 0x5842);
+        Table(OriginalAi.PopupHold, 0x5858);
+        Table(OriginalAi.PopupLower, 0x587A);
+        // Marker table (12 bytes per marker from DS:5D64): selector word at +4.
+        Assert.Equal(0, Word(0x5D68 + 12 * 50));
+        Assert.Equal(1, Word(0x5D68 + 12 * 53));
+        Assert.False(OriginalAi.BomberDropsBombs(50));
+        Assert.True(OriginalAi.BomberDropsBombs(53));
+        Assert.Equal(OriginalAi.MarkerActor.PopupTurret, OriginalAi.MarkerKind(41));
+        Assert.Equal(OriginalAi.MarkerActor.Bomber, OriginalAi.MarkerKind(53));
+        Assert.True(SprFile.Load(TestData.PathOf("EMISSILE.SPR")).Frames.Count >= OriginalAi.BomberFirstViewFrame + OriginalAi.BomberViews);
     }
 }

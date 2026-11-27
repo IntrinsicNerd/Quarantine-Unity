@@ -12,6 +12,9 @@ namespace Quarantine.Formats
         public const float UnitsPerSecondPerSpeed = 12f;
         /// <summary>0x10844: the game's timer tables count in twelfths of a second.</summary>
         public const float TimerUnitSeconds = 1f / 12f;
+        /// <summary>0x10844: DS:F790[i] = fps·i/12 frames, at least 1, so short timers round to whole frames (1/12 s is one
+        /// frame at 20 fps).</summary>
+        public static int TimerFrames(int units, float fps) => Math.Max(1, (int)(fps * units / 12));
 
         /// <summary>Actor slots 0–9 are ambient vehicles, 10–19 pedestrians and marker actors.</summary>
         public const int VehicleSlots = 10, PedSlots = 10;
@@ -131,12 +134,13 @@ namespace Quarantine.Formats
         public static readonly int[] FlyerKind = { 6, 6, 5, 4, 0 };
 
         /// <summary>What a marker spawns, for the markers ported so far (B2 first slice).</summary>
-        public enum MarkerActor { None, Mine, ParkedCar, StoppedCar, ArmedThug, StandingFigure, Gunner, Grenadier, Dropper, Other }
+        public enum MarkerActor { None, Mine, ParkedCar, StoppedCar, ArmedThug, StandingFigure, Gunner, Grenadier, Dropper, PopupTurret, Bomber, Other }
         public static MarkerActor MarkerKind(int marker) =>
             marker >= 1 && marker <= 3 ? MarkerActor.Mine :
             marker == 34 ? MarkerActor.ParkedCar : marker == 35 ? MarkerActor.StoppedCar :
             marker == 42 || marker == 45 ? MarkerActor.ArmedThug : marker == 43 ? MarkerActor.StandingFigure :
             marker == 36 ? MarkerActor.Gunner : marker == 44 ? MarkerActor.Grenadier : marker == 37 || marker == 40 ? MarkerActor.Dropper :
+            marker == 41 ? MarkerActor.PopupTurret : marker == 50 || marker == 53 ? MarkerActor.Bomber :
             marker == 0 || marker == 46 || marker == 47 || marker == 49 || marker == 52 || marker >= 56 && marker <= 59 || marker > 63 ? MarkerActor.None :
             MarkerActor.Other;
 
@@ -188,6 +192,30 @@ namespace Quarantine.Formats
         /// <summary>Droppers (0x1D1BC m40, 0x1D318 m37): a type-6 thug falls from 100 units up and becomes an armed thug.
         /// m40 drops one every 30 frames; m37 every 15–30 frames while the cab is within 17 steps.</summary>
         public const int DropHeight = 100, Dropper40Frames = 30, Dropper37MinFrames = 15, Dropper37MaxFrames = 30, Dropper37Range = 17;
+
+        // ---------- Marker hazards: pop-up turret (41) and low bomber (50/53) ----------
+
+        /// <summary>Type 3 pop-up turret (0x1CAEC): animation steps of 1/12 s. Values pick PEDx3 frame 17 + value (the
+        /// district's third ped file, slot DS:133B4); 7 = the firing frame (PEDx3 20, flash) and fires a bullet.</summary>
+        public static readonly int[] PopupRise = { 0, 1, 2, 2 }, PopupFire = { 7, 3, 3, 3, 3, 3, 7, 3, 3, 3 },
+            PopupHold = { 4, 5, 5, 6, 6, 5, 5, 6, 6, 5, 5, 6, 6, 5, 5, 4 }, PopupLower = { 2, 1, 0 };
+        public const int PopupFirstFrame = 17, PopupFireValue = 7, PopupFireFrame = 20;
+        /// <summary>Waits DS:F7B8 = 20 timer units after spawning, then wakes when the cab is within 14 relation steps on both
+        /// axes; after lowering it rests DS:F7CC[rand % 30] = 30–59 units (2.5–4.9 s). The bullets go along the cab's heading
+        /// + 180° (as the pedestrians'), sound 11 after firing.</summary>
+        public const int PopupFirstWaitUnits = 20, PopupRange = 14, PopupRestMinUnits = 30, PopupRestMaxUnits = 59;
+
+        /// <summary>Markers 50/53 (0x4EDF0, handler 0x4ECDC): a low bomber, 80–99 units up, flying at speed 48 toward the cab
+        /// (along the road on COLLDAT class 1/2, else straight at it). Every DS:F7A0 (8 units, 2/3 s) it drops a mine
+        /// (selector 0: marker 50, drop_enemy_mine 0x22FBC) or a bomb (selector 1: marker 53, 0x4EF90). After DS:F858
+        /// (100 units, 8.3 s) it is gone. Both it and its bombs draw from EMISSILE.SPR frames 7–15 (9 views, DS:63E8).</summary>
+        public const int BomberMinHeight = 80, BomberHeightSpread = 20, BomberSpeed = 48, BomberDropUnits = 8, BomberLifeUnits = 100;
+        public const int BomberFirstViewFrame = 7, BomberViews = 9;
+        /// <summary>0x4F07C: a bomb falls straight down, its fall speed growing 1 unit per frame up to DS:F9C0 (speed value 16),
+        /// spinning; on the cab (within 48 units across, no more than 25 up) it costs damage word 8, on the floor it bursts.</summary>
+        public const int BombFallCapSpeed = 16, BombDamage = 8;
+        /// <summary>Marker table selector (DS:5D68 + 12·marker) of 50 and 53.</summary>
+        public static bool BomberDropsBombs(int marker) => marker == 53;
 
         // ---------- Vehicle weapons and attack modes (docs/DECOMP_LOG.md "Vehicle weapons and attack modes") ----------
 
@@ -303,7 +331,7 @@ namespace Quarantine.Formats
         }
 
         /// <summary>Damage word <paramref name="word"/> of a district (0xA9160: words 195 + 10·district): 0 bullet,
-        /// 3 explosion (rocket, map mine), 4 missile, 5 spin-attack shot, 7 grenade, 8 marker turret, 9 dropped mine.
+        /// 3 explosion (rocket, map mine), 4 missile, 5 spin-attack shot, 7 grenade, 8 low-bomber bomb (markers 50/53), 9 dropped mine.
         /// In the cab's 400-point scale.</summary>
         public int Damage(int district, int word)
         {

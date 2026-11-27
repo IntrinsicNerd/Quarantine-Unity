@@ -17,9 +17,9 @@ namespace Quarantine
 
         // shortcut: per-frame sequences run at TrafficTuning.originalFrameRate's default; read it if that is ever measured.
         const float CombatFps = 20f;
-        // OUR DESIGN: a dropped thug falls at the grenade's gravity (1 unit per frame each 1/12 s = 15 m/s²); the type-6 fall
-        // rate is not decoded.
-        static readonly float Gravity = QuarantineWorld.Metres(12 * CombatFps);
+        // OUR DESIGN: a dropped thug falls at the grenade's gravity (1 unit per frame each 1/12 s, a whole frame at 20 fps:
+        // 25 m/s²); the type-6 fall rate is not decoded.
+        static readonly float Gravity = QuarantineWorld.Metres(CombatFps * CombatFps / OriginalAi.TimerFrames(1, CombatFps));
 
         sealed class Dropper { public bool active, near; public int cell, x, y; public float timer; }
         readonly List<Dropper> droppers = new List<Dropper>();

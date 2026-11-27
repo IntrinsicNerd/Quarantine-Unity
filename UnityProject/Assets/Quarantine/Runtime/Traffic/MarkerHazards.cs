@@ -1,0 +1,212 @@
+using System.Collections.Generic;
+using Quarantine.Formats;
+using UnityEngine;
+using NVec3 = System.Numerics.Vector3;
+
+namespace Quarantine
+{
+    /// <summary>
+    /// Map-marker hazards in the Original profile (docs/TRAFFIC.md "Marker hazards in Unity"): the marker 41 pop-up turret
+    /// (type 3, 0x1CAEC) and the marker 50/53 low bomber (0x4ECDC). Spawned by TrafficSystem's marker scan; they fire only
+    /// while GameSettings.enemyWeapons is on, and retire 6 cells from the cab like every actor.
+    /// </summary>
+    public sealed partial class HazardSystem
+    {
+        public sealed class Popup { public GameObject go; public DirectionalBillboard bb; public bool active; public int cell, x, y, state, step; public Vector3 pos; public float timer, stepTime; }
+        public sealed class Bomber { public GameObject go; public DirectionalBillboard bb; public bool active, bombs; public int cell, x, y; public Vector3 pos, dir; public float life, dropTimer; }
+
+        public readonly List<Popup> popups = new List<Popup>();
+        public readonly List<Bomber> bombers = new List<Bomber>();
+        /// <summary>Marker hazards spawned and what they released (tests, debug HUD).</summary>
+        public int PopupsSpawned, BombersSpawned, PopupShots, BomberMines, BomberBombs;
+
+        SpriteBank popupBank, bomberBank;
+        TrafficSystem traffic;
+        float StepSeconds => OriginalAi.TimerFrames(1, Fps) / Fps; // one 1/12 s animation step, in whole frames
+
+        void InitMarkerHazards(GameData g, DistrictInfo d)
+        {
+            traffic = GetComponent<TrafficSystem>() ?? FindAnyObjectByType<TrafficSystem>();
+            ReleaseMarkerHazards();
+            if (popupBank != null) { Destroy(popupBank.Texture); popupBank = null; }
+            if (bomberBank != null) { Destroy(bomberBank.Texture); bomberBank = null; }
+            var pal = g.GetPalette(d);
+            var teal = new[] { 1 };
+            // The pop-up turret draws PEDx3 17–23 (slot DS:133B4 = the district's third ped file), front-only.
+            string ped3 = $"PED{OriginalAi.PedSeries(d.Index)}3.SPR";
+            if (g.Has(ped3))
+            {
+                var f = g.GetSprite(ped3).Frames;
+                if (f.Count >= OriginalAi.PopupFirstFrame + 7)
+                    popupBank = VehicleSprites.Build("POPUP", f.GetRange(OriginalAi.PopupFirstFrame, 7), teal, pal, QuarantineWorld.Metres(1f));
+            }
+            // The bomber and its bombs: EMISSILE 7–15 as 9 views (DS:63E8). shortcut: view 0 taken as frame 15 (its table
+            // entry points into the neighbouring table), the rest 14..7.
+            if (g.Has("EMISSILE.SPR"))
+            {
+                var f = g.GetSprite("EMISSILE.SPR").Frames;
+                if (f.Count >= OriginalAi.BomberFirstViewFrame + OriginalAi.BomberViews)
+                {
+                    var nine = new List<SprFrame>();
+                    for (int i = OriginalAi.BomberViews - 1; i >= 0; i--) nine.Add(f[OriginalAi.BomberFirstViewFrame + i]);
+                    bomberBank = VehicleSprites.Build("EMISSILE-BOMB", nine, teal, pal, QuarantineWorld.Metres(0.75f));
+                }
+            }
+        }
+
+        public bool MarkerInUse(int cell)
+        {
+            foreach (var t in popups) if (t.active && t.cell == cell) return true;
+            foreach (var b in bombers) if (b.active && b.cell == cell) return true;
+            return false;
+        }
+
+        GameObject NewBillboard(string name, out DirectionalBillboard bb)
+        {
+            var go = new GameObject(name, typeof(MeshFilter), typeof(MeshRenderer)) { hideFlags = HideFlags.DontSave };
+            go.transform.SetParent(transform, false);
+            bb = go.AddComponent<DirectionalBillboard>();
+            return go;
+        }
+
+        // ---------- Pop-up turret (marker 41) ----------
+        /// <summary>marker_init_m41 (0x1DF98): at the cell corner + 224–287 units on each axis; waits 20 units, then the cycle.</summary>
+        public bool SpawnPopupTurret(int x, int y, int cell)
+        {
+            if (map == null || popupBank == null) return false;
+            Popup t = null;
+            foreach (var q in popups) if (!q.active) { t = q; break; }
+            if (t == null) { t = new Popup(); t.go = NewBillboard("Pop-up Turret", out t.bb); popups.Add(t); }
+            t.cell = cell; t.x = x; t.y = y;
+            t.pos = Ground(x * DistrictLayout.CellSize + 224 + rng.Next(64), y * DistrictLayout.CellSize + 224 + rng.Next(64));
+            t.state = 1; t.step = 0; t.stepTime = 0;
+            t.timer = OriginalAi.TimerFrames(OriginalAi.PopupFirstWaitUnits, Fps) / Fps;
+            t.bb.Init(popupBank, 0, material);
+            t.bb.fixedFrame = 0;
+            t.go.transform.SetPositionAndRotation(t.pos, Quaternion.identity);
+            t.go.SetActive(true);
+            t.active = true;
+            PopupsSpawned++;
+            return true;
+        }
+
+        static readonly int[][] PopupTables = { null, null, OriginalAi.PopupRise, OriginalAi.PopupFire, OriginalAi.PopupHold, OriginalAi.PopupLower };
+
+        void TickPopup(Popup t, float dt, bool armed)
+        {
+            var cab = rig.cab;
+            if (t.state == 1)
+            {
+                t.bb.fixedFrame = 0;
+                if (t.timer > 0) { t.timer -= dt; return; }
+                if (!armed) return;
+                var rel = t.pos - cab.position; var f = cab.Forward;
+                float step = QuarantineWorld.Metres(OriginalAi.RelationStep);
+                float depth = (rel.x * f.x + rel.z * f.z) / step, lat = (rel.x * f.z - rel.z * f.x) / step;
+                if (Mathf.Abs(depth) < OriginalAi.PopupRange && Mathf.Abs(lat) < OriginalAi.PopupRange) { t.state = 2; t.step = 0; t.stepTime = 0; }
+                return;
+            }
+            var table = PopupTables[t.state];
+            t.stepTime += dt;
+            while (t.stepTime >= StepSeconds && t.state != 1)
+            {
+                t.stepTime -= StepSeconds;
+                int v = table[t.step];
+                if (t.state == 3 && v == OriginalAi.PopupFireValue && armed)
+                {
+                    var muzzle = t.pos + Vector3.up * popupBank.Size.y * 0.6f;
+                    FireEnemy(ShotKind.Bullet, muzzle, -cab.Forward, OriginalAi.BulletSpeed, traffic != null ? traffic.EnemyDamage(EnemyTables.BulletDamage) : 0);
+                    PopupShots++;
+                }
+                if (++t.step < table.Length) continue;
+                t.step = 0;
+                if (++t.state > 5)
+                {
+                    t.state = 1;
+                    t.timer = OriginalAi.TimerFrames(rng.Next(OriginalAi.PopupRestMinUnits, OriginalAi.PopupRestMaxUnits + 1), Fps) / Fps;
+                }
+                else table = PopupTables[t.state];
+            }
+            if (t.state != 1)
+            {
+                int v = table[Mathf.Min(t.step, table.Length - 1)];
+                t.bb.fixedFrame = v == OriginalAi.PopupFireValue ? OriginalAi.PopupFireFrame - OriginalAi.PopupFirstFrame : v;
+            }
+        }
+
+        // ---------- Low bomber (markers 50/53) ----------
+        /// <summary>marker_init_m50_m53 (0x4EDF0): at the cell centre, 80–99 units up, heading toward the cab along a straight
+        /// (COLLDAT 1: along y, 2: along x) or straight at it elsewhere.</summary>
+        public bool SpawnBomber(int x, int y, int cell, int roadClass, bool bombs)
+        {
+            if (map == null || bomberBank == null) return false;
+            Bomber b = null;
+            foreach (var q in bombers) if (!q.active) { b = q; break; }
+            if (b == null) { b = new Bomber(); b.go = NewBillboard("Low Bomber", out b.bb); bombers.Add(b); }
+            b.cell = cell; b.x = x; b.y = y; b.bombs = bombs;
+            var floor = Ground(x * DistrictLayout.CellSize + 256, y * DistrictLayout.CellSize + 256);
+            b.pos = floor + Vector3.up * QuarantineWorld.Metres(OriginalAi.BomberMinHeight + rng.Next(OriginalAi.BomberHeightSpread));
+            var to = rig.cab.position - b.pos; to.y = 0;
+            // Engine +y is Unity −z (QuarantineWorld), engine +x is Unity +x.
+            b.dir = roadClass == 1 ? new Vector3(0, 0, Mathf.Sign(to.z)) : roadClass == 2 ? new Vector3(Mathf.Sign(to.x), 0, 0) : to.normalized;
+            if (b.dir == Vector3.zero) b.dir = Vector3.forward;
+            b.life = OriginalAi.TimerFrames(OriginalAi.BomberLifeUnits, Fps) / Fps;
+            b.dropTimer = 0;
+            b.bb.Init(bomberBank, 0, material);
+            b.go.transform.SetPositionAndRotation(b.pos, Quaternion.LookRotation(b.dir));
+            b.go.SetActive(true);
+            b.active = true;
+            BombersSpawned++;
+            return true;
+        }
+
+        void TickBomber(Bomber b, float dt, bool armed)
+        {
+            b.life -= dt;
+            if (b.life <= 0) { b.active = false; b.go.SetActive(false); return; }
+            b.pos += b.dir * QuarantineWorld.Metres(OriginalAi.BomberSpeed * OriginalAi.UnitsPerSecondPerSpeed) * dt;
+            b.go.transform.SetPositionAndRotation(b.pos, Quaternion.LookRotation(b.dir));
+            b.dropTimer -= dt;
+            if (b.dropTimer > 0 || !armed) return;
+            b.dropTimer = OriginalAi.TimerFrames(OriginalAi.BomberDropUnits, Fps) / Fps;
+            var e = DistrictLayout.UnityToEngine(new NVec3(b.pos.x, b.pos.y, b.pos.z) * QuarantineWorld.EngineUnitsPerMetre);
+            var floor = Ground(e.X, e.Y);
+            if (!b.bombs)
+            {
+                DropEnemyMine(floor, traffic != null ? traffic.EnemyDamage(EnemyTables.DroppedMineDamage) : 0);
+                BomberMines++;
+                return;
+            }
+            var p = FireEnemy(ShotKind.Bomb, b.pos, Vector3.zero, 0, traffic != null ? traffic.EnemyDamage(OriginalAi.BombDamage) : 0);
+            if (p == null) return;
+            p.bb.Init(bomberBank, 0, material);
+            p.counter = 0; p.vy = 0; p.floorY = floor.y; p.life = float.MaxValue;
+            BomberBombs++;
+        }
+
+        void TickMarkerHazards(float dt, int cx, int cy)
+        {
+            if (rig == null || rig.cab == null) return;
+            bool armed = Settings != null && Settings.enemyWeapons;
+            foreach (var t in popups)
+            {
+                if (!t.active) continue;
+                if (OriginalAi.Retire(t.x - cx, t.y - cy)) { t.active = false; t.go.SetActive(false); continue; }
+                TickPopup(t, dt, armed);
+            }
+            foreach (var b in bombers)
+            {
+                if (!b.active) continue;
+                CellOf(b.pos, out int bx, out int by);
+                if (OriginalAi.Retire(bx - cx, by - cy)) { b.active = false; b.go.SetActive(false); continue; }
+                TickBomber(b, dt, armed);
+            }
+        }
+
+        public void ReleaseMarkerHazards()
+        {
+            foreach (var t in popups) { t.active = false; t.go.SetActive(false); }
+            foreach (var b in bombers) { b.active = false; b.go.SetActive(false); }
+        }
+    }
+}

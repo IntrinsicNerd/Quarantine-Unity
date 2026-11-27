@@ -1,5 +1,22 @@
 # Progress
 
+## Marker hazards: pop-up turret and low bomber — DONE (2026-11-27, branch ClC/step11-decomp-b79025)
+- **Decoded** (DECOMP_LOG "marker hazards, flyers and wrecks"):
+  - the pop-up turret (41) cycle and sprites (PEDx3 17–23);
+  - markers 50/53, which are a low bomber, not turrets: mines or bombs, EMISSILE 7–15, damage word 8 = its bombs;
+  - timers round to whole frames, so the grenade gravity is corrected to 25 m/s² at 20 fps;
+  - the flyers and wrecks in outline.
+- **Formats:** `OriginalAi.Popup*`, `Bomber*`, `Bomb*`, `TimerFrames`, and the marker kinds PopupTurret and Bomber. Test: `Marker_hazard_tables_match_the_exe`.
+- **Unity:** `MarkerHazards.cs` (turret and bomber), bombs in `EnemyShots.cs`, and spawning from `TrafficSystem.ScanMarker`.
+- **Verified:** `AiProfileTest.MarkerHazardsBatch` PASS in all 5 districts:
+  - the turret's first shot comes at 1.91 s, as expected;
+  - both bombers drop 12 times in 8.3 s and are then gone;
+  - a bomb hits the cab;
+  - nothing fires with weapons off.
+
+  The Marker, PedCombat, Weapons, Hazard and Hostile tests still PASS.
+- **Not ported yet:** flyers (38/48: projectile damage Unknown) and wrecks (31–33: sprites Unknown). Also markers 39, 51/55 and 54.
+
 ## Pedestrian combat (Original) — DONE (2026-11-27, branch ClC/step11-decomp-b79025)
 - **Decoded** (DECOMP_LOG "pedestrian combat"): the armed-thug attack rules (`0x1B7EC`), the shooting and throwing sequences (`DS:5890`, `DS:594C`), the grenade flight (`0x4D2A0`), the gunner loop, and the grenadier and dropper rules. ENEMY.ENC damage word 7 turned out to be the grenade (it was first logged as the wall-gun tracers).
 - **Formats:** `OriginalAi.ThugDecide`, `GrenadeThrow`, the sequences, timers and constants, and the new marker kinds (Gunner, Grenadier, Dropper). New tests: `Ped_combat_tables_match_the_exe` and `Thug_attacks`.

@@ -11,7 +11,7 @@ namespace Quarantine
     /// </summary>
     public sealed partial class HazardSystem
     {
-        public enum ShotKind { Bullet, Rocket, Missile, Homing, Grenade }
+        public enum ShotKind { Bullet, Rocket, Missile, Homing, Grenade, Bomb }
 
         public sealed class Shot
         {
@@ -96,7 +96,7 @@ namespace Quarantine
                     if (f >= blastBank.Frames) { p.active = false; p.go.SetActive(false); } else p.bb.fixedFrame = f;
                     continue;
                 }
-                if (p.kind == ShotKind.Grenade) { TickGrenade(p, cab, dt, wrecked); continue; }
+                if (p.kind == ShotKind.Grenade || p.kind == ShotKind.Bomb) { TickGrenade(p, cab, dt, wrecked); continue; }
                 if (p.kind == ShotKind.Rocket) p.speedValue -= Fps * dt; // loses 1 speed value per frame
                 if (p.kind == ShotKind.Homing)
                 {
@@ -134,7 +134,11 @@ namespace Quarantine
         {
             if (p.counter > 0) p.counter = Mathf.Max(0, p.counter - Fps * dt);
             float h = QuarantineWorld.Metres(p.counter / 2f * OriginalAi.UnitsPerSecondPerSpeed) * dt;
-            p.vy = Mathf.Max(p.vy - QuarantineWorld.Metres(12 * Fps) * dt, -QuarantineWorld.Metres(Fps * Fps));
+            // Grenade: +1 unit per frame every DS:F792 frames (1/12 s, rounded to whole frames), up to fps units per frame.
+            // Bomb (0x4F07C): +1 unit per frame every frame, up to speed value 16.
+            float gravity = p.kind == ShotKind.Bomb ? Fps * Fps : Fps * Fps / OriginalAi.TimerFrames(1, Fps);
+            float cap = p.kind == ShotKind.Bomb ? OriginalAi.BombFallCapSpeed * OriginalAi.UnitsPerSecondPerSpeed : Fps * Fps;
+            p.vy = Mathf.Max(p.vy - QuarantineWorld.Metres(gravity) * dt, -QuarantineWorld.Metres(cap));
             var next = p.pos + p.dir * h + Vector3.up * (p.vy * dt);
             if (Physics.Raycast(p.pos, next - p.pos, out var hit, (next - p.pos).magnitude, rig.cab.mask, QueryTriggerInteraction.Ignore) && !hit.collider.transform.IsChildOf(rig.transform))
                 next = hit.point; // shortcut: a wall stops it where it hits; the original's grenade passes walls (no wall test found)

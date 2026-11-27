@@ -534,7 +534,7 @@ In the **Original** pedestrian profile, with "Enemy weapons (Original)" on, `Ped
 - **Gunners (marker 36):** stand still; first shot after 1.5 s, then a 2-bullet burst every 2.5 s.
 - **Grenadiers (marker 44):** stand still and throw when the cab is within 64 m in depth and 16 m across.
 - **Droppers (markers 37/40):** invisible. They drop an armed thug from 6 m up every 1.5 s (37: every 0.75–1.5 s while the cab is within about 2 cells).
-- **Bullets** fly back along the cab's line at 48 m/s for the district's bullet damage. **Grenades** follow the decoded arc: thrown at the cab, slowing, falling at 15 m/s². They burst on the cab within 3 m for damage word 7 (CITY 40, KCITY 40, PCITY 35, JCITY 50, WCITY 60).
+- **Bullets** fly back along the cab's line at 48 m/s for the district's bullet damage. **Grenades** follow the decoded arc: thrown at the cab, slowing, falling at 25 m/s² (1 unit per frame each 1/12 s, a whole frame at 20 fps). They burst on the cab within 3 m for damage word 7 (CITY 40, KCITY 40, PCITY 35, JCITY 50, WCITY 60).
 
 **Our design / shortcuts:**
 - **Sprites:** no throw or shoot frames. Gunners and grenadiers draw as armed walkers standing on a walkway node.
@@ -545,3 +545,22 @@ In the **Original** pedestrian profile, with "Enemy weapons (Original)" on, `Ped
 - **Dropper 37's range** is measured in whole cells.
 
 Test: `AiProfileTest.PedCombatSoakBatch`.
+
+## Marker hazards in Unity (2026-11-27)
+In the **Original** car profile, the marker scan now also spawns these hazards (in `HazardSystem`, `MarkerHazards.cs`):
+- **Pop-up turret (41):** a PEDx3 turret near the cell centre. It wakes 1.67 s after spawning, once the cab is within 28 m on both axes. Then it rises, fires 2 bullets back along the cab's line (the bullet damage word), holds, lowers, and rests 2.5–4.9 s.
+- **Low bomber (50 mines, 53 bombs):** EMISSILE frames 7–15, 5–6 m up. It flies at 36 m/s toward the cab along the road and drops a mine (8.3 s, bounces the cab) or a bomb every 2/3 s, for 8.3 s. A bomb hitting the cab costs damage word 8 (CITY 30, KCITY 30, PCITY 30, JCITY 50, WCITY 50).
+- Both are quiet while "Enemy weapons" is off. They retire at 6 cells, and switching to Calm clears them.
+
+**Shortcuts:**
+- **Animation steps:** the turret's run at one frame each (1/12 s rounds to a frame at our assumed 20 fps).
+- **Bomber view 0:** taken as EMISSILE frame 15, because its table entry is broken.
+- **No sounds:** the turret's sound 11 isn't played.
+
+**Not ported yet** (decoded in outline, DECOMP_LOG "marker hazards, flyers and wrecks"):
+- **Flyers (38/48):** their projectile damage is Unknown.
+- **Wrecks (31–33):** sprites not mapped.
+- **Grenade trap (39) and missile posts (51/55):** decoded behaviour; their projectiles' damage and the missile flight are not decoded.
+- **The PCITY lump (54):** a job object.
+
+Test: `AiProfileTest.MarkerHazardsBatch`.

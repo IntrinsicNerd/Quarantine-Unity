@@ -574,7 +574,7 @@ These results correct or complete the earlier sections. Confidence: Verified unl
   - word 4: enemy missiles;
   - word 5: the spin-attack shots (`0x21E90`);
   - word 7: **pedestrian grenades** (`0x4D488`, inside the grenade handler `0x4D2A0`; corrected 2026-11-27, it was first logged as the wall-gun tracers);
-  - word 8: the marker-50/53 turrets (`0x4F17F`);
+  - word 8: the bombs of the marker-53 low bomber (`0x4F17F`, inside the bomb handler `0x4F07C`);
   - word 9: dropped mines (0).
   
   Each is read as a dword shifted right 16, i.e. the next word.
@@ -673,6 +673,45 @@ Confidence: Verified (decompile) unless marked. The two animation tables are che
 - Marker 40 (`0x1D1BC`) drops a type-6 thug every 30 frames from 100 units up.
 - Marker 37 (`0x1D318`) drops one every 15–30 frames while the cab is within 17 steps.
 - The thug lands and becomes a type 8 facing the cab.
+
+## 2026-11-27: marker hazards, flyers and wrecks
+Confidence: Verified (decompile) unless marked. The turret tables and the 50/53 selectors are checked against SKIPIT.EXE by `Marker_hazard_tables_match_the_exe`.
+
+**Timers round to whole frames.** `DS:F790[i]` = fps·i/12 frames, at least 1. So "1/12 s" is one frame at 20 fps, and the grenade's gravity (+1 unit per frame every `F792`) is 25 m/s² there, not 15. `OriginalAi.TimerFrames` does this rounding.
+
+**Marker 41, pop-up turret (type 3, `0x1CAEC`):**
+- **Placement:** cell corner + 224–287 units on each axis.
+- **Wait:** `F7B8` (20 units, 1.67 s), then until the cab is within 14 relation steps on both axes.
+- **Animation:** steps of 1/12 s (`F792`) through four tables, each ending in 99: rise `DS:5838` = 0,1,2,2; fire `DS:5842` = 7,3,3,3,3,3,7,3,3,3; hold `DS:5858` (16 steps, after sound 11); lower `DS:587A` = 2,1,0.
+- **Rest:** `F7CC[rand % 30]` = 2.5–4.9 s.
+- **Firing:** on each 7 it fires `spawn_enemy_bullet` along the cab's heading + 180°: 2 bullets per cycle.
+- **Sprites:** the values pick frames from pointer table `DS:56B8`, which are **PEDx3 frames 17 + value**. Value 7 is frame 20, drawn with a flash flag. Slot `DS:133B4` is the third ped file.
+
+**Markers 50 and 53, low bomber** (`0x4EDF0`, handler `0x4ECDC`). These are not turrets as first logged.
+- **Placement:** cell centre, 80–99 units up.
+- **Heading:** toward the cab along a straight (COLLDAT class 1: 0° or 180°; class 2: 90° or 270°), or straight at the cab elsewhere.
+- **Flight:** speed 48 (36 m/s). Every `F7A0` (2/3 s) it drops a mine (selector 0, marker 50: `drop_enemy_mine` `0x22FBC`) or a bomb (selector 1, marker 53: `0x4EF90`). After `F858` (8.3 s) it is gone.
+- **Bombs** (`0x4F07C`): fall straight down, the fall speed growing 1 unit per frame up to `DS:F9C0` (speed value 16), spinning. On the cab (`0x2694C`: within 48 units, no more than 25 up) a bomb costs **damage word 8**. On the floor it bursts.
+- **Sprites:** the bomber and its bombs both draw 9 views from pointer table `DS:63E8` = **EMISSILE.SPR frames 7–15** (slot `DS:13378`, `load_shared_sprite_assets` `0x2C328`). The table's view-0 entry points into the neighbouring table at `DS:6344`.
+
+**Flyers, markers 38/48 and the ambient flyer** (vehicle sub-state 22, `0x48E8C`). Likely in outline; not ported yet.
+- **Marker 38** spawns the district's flyer kind (`DS:B4EC`) at the cell centre, 220 units up.
+- **Marker 48** spawns kind 5 at 120 units. With selector 1 it patrols toward a cell 5 cells along the road.
+- **Ambient flyer** (`0x48A40`, every 40 scanner frames in PCITY/JCITY): 140–203 units up, facing the cab.
+- **Blimps** (`0x49968`, every district but PCITY/JCITY): bob on the table `DS:B516`. In WCITY only, when the cab is within 32 steps on both axes, they turn to it and fire `0x49AF4` every `F79A` (5/12 s): a shell 32 units below the blimp, aimed at the cab ±16°, speed 4–35, handler `0x21A38` (Unknown).
+- **Spinners** (PCITY/JCITY, mode `+0x84`):
+  - 0 (`0x48EF4`): idles on the heading table `DS:B4F6`. Within 40 steps it turns to the cab; once within 15° it fires `0x4969C` every 2/3 s. That is a projectile (handler `0x49778`, Unknown) along its heading, with a speed scaled by the distance to the cab. Past 56 steps it goes back to idling.
+  - 1 (`0x4947C`): flies to its patrol target.
+  - 2 (`0x49158`): spins 1° per frame, playing sound 10 near the cab.
+  - 3 (`0x493D4`): descends 12 per frame and crashes (`0x48694`).
+  - 4 (`0x49228`): climbs 8 per frame and is removed above 400.
+  - 5 (`0x49290`): an attack run, firing within 32 steps when low, then mode 4.
+- **Unknown:** the damage of both flyer projectiles (`0x49778`, `0x21A38`).
+
+**Wrecks:**
+- **Markers 31/32** (`0x1DF04`): a type-1 small actor at a random spot in the cell, sub-state 2 or 3 by the selector, with the 8.3 s timer (`F858`). It sinks when the timer ends.
+- **Marker 33** (`0x1788C`): an ENEMY.ENC kind-0 vehicle at a random spot, sub-state 3, which is the vehicle handler's wreck state.
+- **Unknown:** the sprites of both.
 
 ## How to close the unknowns
 | Unknown | Method | Who | Cost |

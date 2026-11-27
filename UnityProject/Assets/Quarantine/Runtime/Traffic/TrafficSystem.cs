@@ -586,6 +586,15 @@ namespace Quarantine
             if (what == OriginalAi.MarkerActor.None || what == OriginalAi.MarkerActor.Mine || what == OriginalAi.MarkerActor.Other) return;
             for (int i = 0; i < cars.Count; i++) if (cars[i].active && cars[i].markerCell == cell) return;
             if (peds != null && peds.MarkerInUse(cell)) return;
+            if (HazardSystem.Instance != null && HazardSystem.Instance.MarkerInUse(cell)) return;
+            if (what == OriginalAi.MarkerActor.PopupTurret || what == OriginalAi.MarkerActor.Bomber)
+            {
+                var h = HazardSystem.Instance;
+                if (h != null && (what == OriginalAi.MarkerActor.PopupTurret ? h.SpawnPopupTurret(x, y, cell)
+                                                                              : h.SpawnBomber(x, y, cell, map.Pieces[cell], OriginalAi.BomberDropsBombs(cellMarker[cell]))))
+                    MarkerPedsSpawned++;
+                return;
+            }
             if (what == OriginalAi.MarkerActor.Dropper)
             {
                 if (peds != null && peds.AddDropper(x, y, cellMarker[cell] == 37)) MarkerPedsSpawned++;
@@ -718,7 +727,7 @@ namespace Quarantine
             if (Profile != lastProfile || share != lastShare)
             {
                 lastProfile = Profile; lastShare = share;
-                if (!Profile.originalWindow) for (int i = 0; i < cars.Count; i++) if (cars[i].parked) Release(cars[i]);
+                if (!Profile.originalWindow) { for (int i = 0; i < cars.Count; i++) if (cars[i].parked) Release(cars[i]); HazardSystem.Instance?.ReleaseMarkerHazards(); }
                 for (int i = 0; i < cars.Count; i++) if (cars[i].active) RollHostile(cars[i]);
             }
             if (Profile.originalWindow) OriginalWindowTick(dt);

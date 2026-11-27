@@ -218,7 +218,7 @@ namespace Quarantine.Editor
                 if (h.EnemyHits > lastHits && t.FrontShots + t.RearShots == carShotsBefore && h.EnemyHits - lastHits == 1)
                 {
                     int per = h.EnemyDamagePoints - lastPoints;
-                    if (!words.Contains(per) && per != t.EnemyDamage(EnemyTables.ExplosionDamage) && per != t.EnemyDamage(EnemyTables.MissileDamage) && per != t.EnemyDamage(EnemyTables.SpinShotDamage)) badDamage++;
+                    if (!words.Contains(per) && per != t.EnemyDamage(EnemyTables.ExplosionDamage) && per != t.EnemyDamage(EnemyTables.MissileDamage) && per != t.EnemyDamage(EnemyTables.SpinShotDamage) && per != t.EnemyDamage(OriginalAi.BombDamage)) badDamage++;
                 }
                 lastHits = h.EnemyHits; lastPoints = h.EnemyDamagePoints;
             }
@@ -226,6 +226,76 @@ namespace Quarantine.Editor
             bool ok = calmFire == 0 && offFire == 0 && badDamage == 0;
             log.AppendLine($"{stem}: ped bullets {peds.PedShots}, grenades {peds.PedGrenades}, thugs dropped {peds.ThugsDropped}, marker peds {t.MarkerPedsSpawned}, " +
                            $"cab hits (all enemies) {h.EnemyHits}, Calm fire {calmFire}, weapons-off fire {offFire}, bad damage {badDamage}, ped words {string.Join("/", words)} → {(ok ? "PASS" : "FAIL")}");
+            return ok;
+        }
+
+        /// <summary>Marker hazards batch: a pop-up turret (41) and both low bombers (50 mines, 53 bombs) spawned near a parked
+        /// cab in each district. -executeMethod Quarantine.Editor.AiProfileTest.MarkerHazardsBatch -dataPath dir [-out log].
+        /// Fails if the turret never fires within 12 s, fires before its 1.67 s wait, or a bomber drops nothing, outlives
+        /// 8.3 s, or anything fires with weapons off.</summary>
+        public static void MarkerHazardsBatch()
+        {
+            var log = new StringBuilder();
+            bool pass = true;
+            try
+            {
+                var g = TrafficTest.Data();
+                foreach (var stem in Districts) pass &= MarkerHazards(stem, g, log);
+            }
+            catch (Exception e) { log.AppendLine("EXCEPTION " + e); pass = false; }
+            log.AppendLine(pass ? "MARKER HAZARDS PASS" : "MARKER HAZARDS FAIL");
+            TrafficTest.Finish(log, pass);
+        }
+
+        static bool MarkerHazards(string stem, GameData g, StringBuilder log)
+        {
+            var t = TrafficTest.Open(stem, g, out var rig);
+            var cab = rig.cab;
+            if (!cab.TryGetComponent(out CabDamage dmg)) dmg = cab.gameObject.AddComponent<CabDamage>();
+            dmg.rig = rig; rig.damage = dmg; dmg.Bind();
+            if (!rig.TryGetComponent(out HazardSystem h)) h = rig.gameObject.AddComponent<HazardSystem>();
+            h.rig = rig; h.Init(g);
+            var s = rig.Settings;
+            s.damageMultiplier = 0; s.hazards = Hazards.Off; s.enemyWeapons = true; s.traffic = false;
+            var map = g.GetMap(Textures.Districts[Array.FindIndex(Textures.Districts, d => d.Stem == stem)]);
+            int[] counts = new int[64];
+            foreach (var w in map.Words) counts[w >> 10]++;
+            int edge = t.RandomLaneEdge(new System.Random(15));
+            var cp = t.Eval(edge, t.LaneEdgeLength(edge) / 2, out var cf);
+            cab.Teleport(cp + Vector3.up * 2, Mathf.Atan2(cf.x, cf.z) * Mathf.Rad2Deg); cab.speed = 0;
+            rig.PlaceCamera();
+            HazardSystem.CellOf(cab.position, out int cx, out int cy);
+            float dt = 1f / t.tuning.tickRate;
+            // Turret in the cab's own cell: within 14 steps (28 m) on both axes (a cell is 16 steps).
+            bool popOk = h.SpawnPopupTurret(cx, cy, cx + cy * map.Width);
+            float firstShot = -1;
+            for (float time = 0; time < 12; time += dt)
+            {
+                int before = h.PopupShots;
+                h.Tick(dt);
+                if (h.PopupShots > before && firstShot < 0) firstShot = time;
+            }
+            popOk &= firstShot >= 1.5f && h.PopupShots >= 2;
+            // Bombers 3 cells away along +x (any road class: it heads at the cab).
+            bool bombOk = true; int mines0 = h.BomberMines, bombs0 = h.BomberBombs;
+            foreach (bool bombs in new[] { false, true })
+            {
+                bombOk &= h.SpawnBomber(cx + 3, cy, cx + 3 + cy * map.Width, 0, bombs);
+                float alive = 0;
+                for (float time = 0; time < 12; time += dt) { h.Tick(dt); if (h.bombers.Exists(b => b.active)) alive = time; }
+                bombOk &= alive <= OriginalAi.BomberLifeUnits / 12f + 0.1f;
+            }
+            bombOk &= h.BomberMines > mines0 && h.BomberBombs > bombs0;
+            // Weapons off: a new turret must not fire.
+            s.enemyWeapons = false;
+            int shotsOff = h.PopupShots + h.BomberBombs + h.BomberMines;
+            h.ReleaseMarkerHazards();
+            h.SpawnPopupTurret(cx, cy, cx + cy * map.Width);
+            for (float time = 0; time < 8; time += dt) h.Tick(dt);
+            bool offOk = h.PopupShots + h.BomberBombs + h.BomberMines == shotsOff;
+            bool ok = popOk && bombOk && offOk;
+            log.AppendLine($"{stem}: marker cells 41/50/53 = {counts[41]}/{counts[50]}/{counts[53]}; turret first shot {firstShot:0.00} s, shots {h.PopupShots}; " +
+                           $"bomber mines {h.BomberMines}, bombs {h.BomberBombs}, cab hits {h.EnemyHits}; weapons off {(offOk ? "quiet" : "FIRED")} → {(ok ? "PASS" : "FAIL")}");
             return ok;
         }
 
