@@ -474,6 +474,59 @@ There is no script language. A mission is a **special fare**: a dialogue line in
 - How the bomb is dropped (which key, `DS:31BC`).
 - What winning the district's last job unlocks (the exit/password flow: `WELCOME TO THE EXIT` strings at `DS:411C`).
 
+## 2026-11-26: bays, the exit password and the district order
+Builds on Seabrook's `level_exit` functions (the password text input and compare). Confidence: Verified unless marked.
+
+**Bays.** `check_enter_bay` (`0x26514`) runs when the cab moves into a new cell.
+- It looks the cell up in the district's bay table (`DS:625C[district]`: triples of cell x, cell y, type; 99 ends the list).
+- The cab's heading must be within ±30° of the bay's own heading. If not, nothing happens.
+- What the bay type opens, through the screen request `DS:380C`, which `game_main` dispatches (table `0x1014C`):
+
+| Bay type | Opens |
+|---|---|
+| 4 | The **exit gate** (request 3, `run_exit_password_screen`). |
+| 10–14 | A **bay link** straight to another district (`bay_link_to_district` `0x31D70`, table `0x310D0`): 10 → CITY, 11 → KCITY, 12 → JCITY, 13 → PCITY, 14 → WCITY. `0x31174` places the cab at the matching bay. |
+| Anything else | A **shop** (request 1, `run_shop_screen` `0x10DF4`, Likely; weapons or repair, by bay). |
+
+- Request 2 is the city map (a fare boarding or delivering). Request 4 is leaving the tunnel (below).
+
+**The exit gate** (`run_exit_password_screen` `0x12D04`, `exit_password_screen_tick` `0x12F94`, `process_exit_password_input` `0x1317C`, `compare_exit_password` `0x13374`):
+- It plays `BAYLINK.KPG` and asks for a password of up to 40 characters. The check is case-sensitive against the district's entry in `DS:413C`.
+- **Wrong:** "INCORRECT...2 ATTEMPTS LEFT", then "THIS IS YOUR FINAL ATTEMPT". The third failure throws you out of the screen; the code shows no other penalty. **Escape** aborts.
+- **Right:** "ACCESS TUNNEL OPENED", or in WCITY "EXTERNAL ACCESS GRANTED". Then `enter_access_tunnel` (`0x2C750`) runs:
+  - it saves the current district in `DS:313E`;
+  - it loads **district 5, SCITY** (the access tunnel: SCITY is the link between districts, not a district of its own);
+  - it puts the cab at a tunnel start cell that depends on the district you came from (`DS:6D78`): CITY (3, 1), KCITY (58, 7), PCITY (85, 4), JCITY (90, 2), WCITY (118, 3).
+- **The passwords** are the exit table's strings. The game hands each one out in the success text of that district's **last job** (`FARE%d.ENC`):
+
+  | District | Password |
+  |---|---|
+  | CITY | 'THE MEEK SHALL INHERIT ZILCH' |
+  | KCITY | 'OMNICORP IS ALL KNOWING' |
+  | PCITY | 'KEEP THE OPRESSOR OPRESSING' (sic) |
+  | JCITY | 'HAVE YOU HAD YOUR HYDERGINE TODAY' |
+  | WCITY | 'KEMO CITY A NICE PLACE TO VISIT' (the final one) |
+
+  A failed last job's text says "NO EXIT PASSWORD FOR YOU!".
+
+**Leaving the tunnel.** Request 4 is raised at `0x3FD2F` when a per-block state byte (`DS:A1570`, reset per district by `reset_district_state_table`) goes above 0x94. Likely: when the cab reaches the tunnel's far end. `game_main` (`0x10574`) then:
+- **from WCITY** (saved district 4): `play_ending` (`0x10918`), which plays `END.FLI`, the story stills, the scrolling ending text and the 4 credit images (`CRED1.IMG`…);
+- **otherwise:** `leave_tunnel_to_next_district` (`0x2C854`) loads the next district from `DS:6DA0[saved]` = [3, 2, 0, 4, 1].
+
+**So the campaign order is KCITY → PCITY → CITY → JCITY → WCITY → ending** (Downtown → Parklands → Old Kemo → Projects → Wharf). This matches the review order in the roadmap. Each move goes through the SCITY tunnel.
+
+**Dropping a package or bomb.** In `handle_driving_action_keys` (`0x2CE2F`), an action key calls `job_drop_package` (`0x3224C`). It works only in job states 2, 3 and 7 (box drop, bomb, delivery), once per job (`DS:E9C8`), with sound 38.
+- The package is thrown from the cab with the cab's velocity ÷ 8, upward speed −5 and forward speed 48.
+- `dropped_package_update` (`0x32324`) lets it fall. When it lands it records its cell (`DS:31BC/31BE`), and `update_special_job_state` checks that cell against the job box.
+- Dropping the package in a delivery job (state 7) cancels the job (Likely).
+
+**Unknown:**
+- Which key drops; the scan code is read before `0x2CDF0`.
+- The exact tunnel-end trigger.
+- Bay tables `DS:625C` per district (not dumped).
+- What the third failed password does beyond closing the screen.
+- How SCITY's own map is used (traffic is off there: `actor_scanner_5phase` skips district 5).
+
 ## How to close the unknowns
 | Unknown | Method | Who | Cost |
 |---|---|---|---|

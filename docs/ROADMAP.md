@@ -48,6 +48,7 @@ Started 2026-11-26 on branch `ClC/step11-decomp-b79025` (Ghidra MCP working). St
 - **Done (mostly):** the cab's own weapons: damage, ammo, reloads and behaviour per item (DECOMP_LOG "cab weapons"). Step 18 can use these instead of guessed stats.
 - **Done:** fare pay and timer rules (GAME.ENC rate and time factor per district, destinations, the late penalty; DECOMP_LOG "fares"). Step 17 can use them.
 - **Done (mostly):** mission scripting: special jobs = FARE%d.ENC dialogue + MISSIL%d.IMG records + a fixed state machine with 7 job kinds in the shipped data (DECOMP_LOG "mission scripting"). `MISSIL*.IMG` is decoded with it.
+- **Done:** bays, the exit password, the SCITY access tunnel and the campaign order KCITY → PCITY → CITY → JCITY → WCITY → ending (DECOMP_LOG "bays, the exit password").
 - To do: `JUNK.SET`; GAME.ENC words 1–4 (Unknown). The rest of GAME.ENC is decoded (fares, shops).
 
 **Porting the decoded rules (Free Roam)**

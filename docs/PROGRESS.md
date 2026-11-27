@@ -28,6 +28,7 @@
 - **Shops:** BSTOCK.ENC = per-district stock flags for the weapons and repair shops; GAME.ENC price tables and price formulas; item names from the EXE's shop texts.
 - **Cab weapons:** inventory and firing per weapon row; GAME.ENC item words = price, damage, max ammo, ammo price; reload table; per-item behaviour.
 - **Missions:** special jobs: FARE%d.ENC kind/record digits, MISSIL%d.IMG records (target box, pay, target vehicles), job order and cooldown, the job kinds and their win/lose rules, the job clock.
+- **Exit flow:** bay types (exit gate, district links, shops), the exit password check, the passwords from each district's last job, SCITY as the access tunnel, the district order and the ending, the package/bomb drop.
 - **Corrections:** BODA sprites are the passenger portrait, not traffic. TRAFFIC.md's marker callback addresses are +0x10000.
 - Started step 22 on the same branch: Car AI / Pedestrian AI settings with Calm and **Original** built from the decode (`Formats/OriginalAi.cs`, `Runtime/Traffic/AiProfiles.cs`); step 15's aggression setting migrates to Car AI.
 
