@@ -25,6 +25,9 @@ namespace Quarantine
         static MapDisplay display;
         static SprFile mapIcons;
         MapView view;
+        FareSystem fare;
+        /// <summary>The composer for the current district (null until <see cref="Load"/> succeeds).</summary>
+        public MapView View => view;
         TrafficMap roads;
         int district = -1;
         [NonSerialized] public int zoom = 1; // 1, 2 or 4
@@ -71,7 +74,9 @@ namespace Quarantine
         }
 
         /// <summary>Composes the screen for the cab (or the fly camera) where it is now into <see cref="Frame"/>.</summary>
-        public void Render()
+        /// <param name="overlay">Step 17: draws over the composed 320×200 indices before upload (the passenger screen).</param>
+        /// <param name="passenger">Step 17: leave the location text out (the dialogue goes in that box).</param>
+        public void Render(Action<byte[]> overlay = null, bool passenger = false)
         {
             if (view == null) return;
             bool cabMode = rig.mode == PlayerRig.Mode.Cab;
@@ -93,7 +98,19 @@ namespace Quarantine
                 Textures.Districts[district].Name,
                 !onMap ? "OFF THE CITY MAP" : road.HasValue ? $"BLOCK {road.Value.x},{road.Value.y}" : $"OFF ROAD {cx},{cy}",
             };
-            var px = view.Compose(left, top, zoom, cab, 180.0 - yaw, Lines, "$" + DashReadouts.Money);
+            // Step 17: the fare's destination and the DIST / FARE / TIME box.
+            if (fare == null) fare = GetComponent<FareSystem>();
+            (double X, double Y)? target = null; string[] box = null;
+            if (fare != null && fare.Riding)
+            {
+                var t = DistrictLayout.UnityToEngine(new NVec3(fare.Destination.x, fare.Destination.y, fare.Destination.z) * QuarantineWorld.EngineUnitsPerMetre);
+                if (onMap) target = display.ToMapFitted(district, t.X, t.Y);
+                bool timed = rig.Settings != null && rig.Settings.fareTimer;
+                int left2 = Mathf.Max(0, Mathf.CeilToInt(fare.SecondsLeft));
+                box = new[] { $"{fare.DistanceKm:0.00}KM", "$" + fare.Price, timed ? $"{left2 / 60:00}:{left2 % 60:00}" : "" };
+            }
+            var px = view.Compose(left, top, zoom, cab, 180.0 - yaw, passenger ? Array.Empty<string>() : Lines, "$" + DashReadouts.Money, target, box);
+            overlay?.Invoke(px);
             if (Frame != null && lastPx != null && px.AsSpan().SequenceEqual(lastPx)) return;
             lastPx = px;
             if (Frame == null) Frame = new Texture2D(MapView.ScreenW, MapView.ScreenH, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp, name = "Map screen (runtime)", hideFlags = HideFlags.DontSave };

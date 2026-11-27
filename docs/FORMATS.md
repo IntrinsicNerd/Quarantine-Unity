@@ -130,6 +130,7 @@ The original notes from SB (RESEARCH §3) are kept below.
   - **Linear:** wall banks, *OBJECTS, CITYOBJ, BLAMMOG, CITYGUN, ETRACERS, FONT (from SB's code).
   - **Planar** (4 VGA planes, `w/4` bytes per row): COPYFONT, SAVEFONT, ASKFONT, OPTIONC, WAYP2, MAPICONS, WHEELSPR.
   - **Unknown:** the other 266, including BODA* (vehicles) and PED* (pedestrians). Step 03's Explorer decides by eye.
+  - **Step 17 (checked by eye and against the reference shots):** `BODA*` planar (passenger figure, `docs/TRAFFIC.md`); `FONT2` planar (4×5 glyphs, char − 32, green ink 34: the dash's "FOR HIRE" in image0001-raw); `WAYP2` planar (0-7 lit arrows, 8-15 the dim arrows that CAB.IMG already contains at the same spots, 16-20 REPAIR / PICK UP / WEAPON / EXIT / DROP OFF, 21 '.', 22-31 the blue digits, index 116, of the dash's "00.00KM"); `FONT` linear byte masks, 96 proportional glyphs 7 rows tall for chars 32-127, mask values 35-43 (all drawn as ink by us).
 - **New: `GUN1.NEW` (179 bytes) is an SPR-format file.** It's 1 entry of 11×16, and `1+2+176 = 179`. (Verified)
 
 ## IMG: full-screen picture (48 files) — **Verified**
@@ -166,10 +167,14 @@ The original notes from SB (RESEARCH §3) are kept below.
 | `CD`, `CDTYPE`, `NORMAL` | written by the installer: `D:\`, `01 00`, `C:\Q ` | CD drive, install type, install path |
 
 ## ENC: game text and tables (10) — **Verified** encoding
-- `FARE.ENC`, `FARE0-4.ENC`: **XOR 0x55** on every byte, which gives CRLF text (`/ SPEAKER` lines plus quoted lines). Fully printable after decoding. Gameplay text: out of scope except as flavour.
+- `FARE.ENC`, `FARE0-4.ENC`: **XOR 0x55** on every byte, which gives CRLF text (`/ SPEAKER` lines plus quoted lines). Fully printable after decoding.
+- **Blocks (Verified, step 17, `Fares.cs`, `FareTests`):** each block is a `/ NAME` header line followed by quoted lines (`"TEXT",`, sometimes with leading or trailing spaces). FARE.ENC has **80 blocks, all of exactly 6 lines** (the original picks `rand % 80 + 1`, from decomp). FARE0-4 have 14/14/18/22/16 = **84 blocks**; two FARE1 blocks have 5 and 7 lines.
+- **Story vs. ambient fares (Verified):** every one of the 84 FARE0-4 blocks starts its first line with **two hex digits** (`70`, `31`, `B3`, `5A`, …), and none of the 80 FARE.ENC blocks does. The decomp reads those digits as job kind + `MISSIL%d.IMG` record (from decomp, unverified). So: **ambient fares = FARE.ENC blocks without a hex job code** (all 80); story/mission fares = FARE0-4. Free Roam uses only the ambient set.
+- **Line roles (Likely, from reading the decoded text; not decoded from the EXE):** 0 the request for a ride, 1 the reply when refused, 2 the reply when accepted, 3 a complaint while the ride drags, 4 thanks on arrival, 5 the angry late arrival. Free Roam shows 0 on pick-up and 4 on arrival (5 when the fare timer is on and you're late).
+- The text is never stored in the repo, not even in tests: tests compare lines with an independent XOR decode of the same file and log only file, block and line indices.
 - `PW.ENC`: decodes as u16 records XOR 0x5555 (Documented). Copy protection, not needed.
 - **`BSTOCK.ENC` and `ENEMY.ENC` are *not* XOR-encoded.** They're plain binary u16 tables (e.g. `01 00 01 00 …`). XOR 0x55 turns them into a "TUTU" pattern, which is clearly wrong. This matches Qwebgpu reading ENEMY.ENC directly. (Verified)
-- `GAME.ENC`: binary, encoding unclear (XOR 0x55 is only 90% printable). Unknown.
+- `GAME.ENC`: 366 bytes = 183 **plain u16** words (not XOR). **Verified in the bytes:** word 0 = 10, words 173-177 = 20/15/15/30/40 and 178-182 = 70/140/55/90/100 (districts CITY…WCITY). The decomp names them start cash, fare rate per cell and fare time factor (from decomp, unverified); the shop-like tables at words 5-172 are unknown. `FareRules` reads them.
 
 ## VOC: sound effects (38) — **Verified**
 - Every file is exactly one type-1 block (codec 0, 8-bit unsigned mono) plus a terminator, with no trailing bytes. Header version 0x010A, data offset 0x1A.

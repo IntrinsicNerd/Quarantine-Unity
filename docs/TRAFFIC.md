@@ -64,7 +64,8 @@ Seabrook's tracer code uses the same rule: `side = 0..15; flip = side > 8; image
   - layer order: `BODA1`, then `BODA2+rand%16`, `BODA18+rand%45`, `BODA63+rand%14`*, `BODA77+rand%6`*, `BODA83+rand%13`*, `BODA96+rand%7`
   - The starred layers are skipped when their selector is −1. Ranges total exactly 1+16+45+14+6+13+7 = **102 files**.
 - `sassy version` (flag `DS:29150`) picks one of four patterns that drop some clothing layers or limit layer 4 to BODA74–76. In other words, it is an undress easter egg, not traffic variety.
-- The layer pixel offsets are passed to the draw routine `0x23361` and are not decoded.
+- **Layer placement (Verified from the asm, step 17):** `0x44EE0` passes the same x and y to `blit_transparent_map_sprite` (`0x23361`) for all 7 layers, with the frame number (= body type) packed above the row. So every layer is drawn at **one top-left**, index 0 transparent; the files are cut so that this lines up (checked by eye on 6 figures: heads, hair, tops, trousers, jackets and shoes sit right). With the map palette (the screen that draws them) the colours are natural skin and clothing, not thermal.
+- The normal path always draws all 7 layers; only the "sassy" patterns set some selectors to −1.
 
 **Recommendation for `DirectionalBillboard`:**
 - Use 16 directions from 9 frames.
@@ -283,3 +284,14 @@ Code: `Formats/Hazards.cs` (`HazardTables`), Unity `Runtime/Traffic/HazardSystem
 | `TARGSPR2.SPR` (9 views) | a teal/grey twin-barrel turret on a base, front (0) to rear (8) | **wall guns** (as the step prompt asks), directional like the cars, 0.75 units/px (SB's gun quad scale). SB draws `CITYGUN.SPR` frame 0 (a pole turret) instead; see FORMATS.md open question 9. |
 | `ETRACERS.SPR` (4) | a fire ball: round (head-on) to long (side-on) | **tracers**, 9 views 0,1,2,3,3,3,2,1,0 as SB picks them |
 | `EXPLO.SPR` | fire burst | **mine explosion**, 1 unit/px (our scale) |
+
+## Fares (step 17, Free Roam; `Runtime/Player/FareSystem.cs`, `Formats/Fares.cs`)
+What the original does comes from the step 11 decomp branch (`docs/DECOMP_LOG.md` there, not merged, not checked against the game): **from decomp, unverified** unless marked.
+- **Original (from decomp):** fares are map-marker 60–63 actors that wave until the cab is in their cell with |speed| < 10; the passenger is `rand % 80 + 1` from FARE.ENC (or a story job from FARE%d.ENC); the destination is another marker 60–63 cell **8–49 cells** away; price = rate × cells ± 3 % (GAME.ENC rates, Verified values); limit = 30 + rand%10 s + time factor × cells·1.1 / 100; late = −10 per second. The map screen shows the BODA figure on boarding.
+- **Pick-up (ours):** our step 09 hailers are the fares (not markers 60–63). Stop (|speed| < 10 engine units/s = 0.625 m/s) with a waving ped within **8 m** and they get in (the ped leaves the street). With Settings ▸ Fares off, no ped waves (checked by `FareTest`) and nobody gets in; switching it off mid-ride drops the passenger unpaid.
+- **Destination (fixes BACKLOG B2):** `TrafficSystem.PickDestination` takes the lane node nearest the cab (in an island big enough for cars), then the middle of a random non-junction lane edge in the **same strongly connected island** whose cell is 8–49 cells away in a straight line (2–49 if the island has none that far). So it is always on a drivable lane that the cab can reach and leave.
+- **Pay:** the original's formula with the GAME.ENC rates (CITY 20, KCITY 15, PCITY 15, JCITY 30, WCITY 40 per cell; e.g. a 30-cell CITY ride ≈ $600). **Timer** (Settings ▸ Fare timer, default Off): the original's limit; arriving in time adds a **20 % tip** (our design); late changes only the passenger's line. Nothing ever fails or locks.
+- **Drop-off:** stop (same speed test) within 16 m (half a cell) of the destination. Money goes straight into `DashReadouts.Money` (the original counts it in 5 per frame).
+- **Passenger screen:** the map screen (time stopped) with the BODA figure 90 px right of and 90 px above the cab marker (`show_city_map` passes x+0x5A, y−0x5A at 0x50D80; Likely), kept inside the view, and the line in FONT.SPR wrapped into the panel's big black box (≤ 4 lines; every FARE.ENC line fits, `FareTests`). Any key or click closes it, or 8 s.
+- **Dash (only while riding; otherwise byte-identical):** WAYP2 "DROP OFF" where the shots show "FOR HIRE", the straight-line distance as `dd.dd` km in WAYP2's blue digits before the art's "KM", and the lit WAYP2 arrow toward the destination on the dash's diamond (8 directions, ahead = up). With the timer on, the clock shows the time left as MM:SS. The radar shows the destination as a white dot, pinned to the screen's edge when out of range. The map marks it with MAPICONS 118 (a cross, our pick) and fills DIST / FARE / TIME.
+- **Not done:** story fares, the "two more fares" rule, refusing a fare, the late penalty, throwing a passenger out (E), fares in SCITY (no peds).

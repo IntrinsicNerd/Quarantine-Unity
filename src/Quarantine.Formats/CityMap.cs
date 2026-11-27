@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Text;
 
 namespace Quarantine.Formats
@@ -77,12 +79,21 @@ namespace Quarantine.Formats
 
         /// <summary>Composes the screen. <paramref name="cab"/> is the cab in fitted map pixels (null = not on the map) and
         /// <paramref name="engineHeadingDeg"/> its heading (engine degrees: 0 south, 90 east). Up to 3 text lines go in the panel.</summary>
-        public byte[] Compose(int left, int top, int zoom, (double X, double Y)? cab, double engineHeadingDeg, string[] lines, string money)
+        /// <param name="target">Step 17: a fare destination in fitted map pixels, drawn as MAPICONS <see cref="TargetMark"/> (our pick).</param>
+        /// <param name="fareBox">Step 17: up to 3 values for the panel's DIST / FARE / TIME box.</param>
+        public byte[] Compose(int left, int top, int zoom, (double X, double Y)? cab, double engineHeadingDeg, string[] lines, string money,
+            (double X, double Y)? target = null, string[]? fareBox = null)
         {
             var o = new byte[ScreenW * ScreenH];
             for (int y = 0; y < ViewH; y++)
                 for (int x = 0; x < ScreenW; x++)
                     o[y * ScreenW + x] = Background[(top + y / zoom) * CityMap.Width + left + x / zoom];
+            CabScreen = null;
+            if (target.HasValue)
+            {
+                var (tw, th, _) = icons[TargetMark];
+                StampClip(o, TargetMark, (int)Math.Floor((target.Value.X - left) * zoom) - tw / 2, (int)Math.Floor((target.Value.Y - top) * zoom) - th / 2, ViewH);
+            }
             if (cab.HasValue)
             {
                 int oct = (int)Math.Floor((((engineHeadingDeg + 22) % 360 + 360) % 360) / 45) & 7;
@@ -91,11 +102,55 @@ namespace Quarantine.Formats
                 // As the EXE: the arrow's top-left 4 px up-left of the road position (RoadFit), the diamond of image0007 3 px further.
                 StampClip(o, TargetIcon, fx - 7, fy - 7, ViewH);
                 StampClip(o, icon, fx - 4, fy - 4, ViewH);
+                CabScreen = (fx, fy);
             }
             for (int y = 0; y < CityMap.PanelHeight; y++) Buffer.BlockCopy(map.Pixels, y * CityMap.Width, o, (ViewH + y) * ScreenW, ScreenW);
             for (int i = 0; i < lines.Length && i < 3; i++) Text(o, lines[i], 52, ViewH + 5 + 8 * i);
             Text(o, money, 9, ViewH + 20);
+            if (fareBox != null) for (int i = 0; i < fareBox.Length && i < 3; i++) Text(o, fareBox[i], FareBoxX, FareBoxY + 7 * i);
             return o;
+        }
+
+        /// <summary>MAPICONS frame for a fare destination: the 8×5 cross (our pick; what the original marks it with is unknown).</summary>
+        public const int TargetMark = 118;
+        /// <summary>The panel's DIST/FARE/TIME value box (black x 240-273) and the label rows 170/177/184, measured on image0007-raw.</summary>
+        public const int FareBoxX = 242, FareBoxY = ViewH + 10;
+        /// <summary>The panel's big black box (x 48-210, rows 163-195 of the screen, image0007-raw) and the wrap width inside it.</summary>
+        public const int DialogueX = 51, DialogueY = ViewH + 4, DialogueWidth = 158, DialogueLines = 4;
+
+        /// <summary>The cab marker's position on the last composed screen (null if it was not on the map).</summary>
+        public (int X, int Y)? CabScreen { get; private set; }
+
+        /// <summary>The map's own text colour: the commonest ink of MAPICONS 'A' (char − 32).</summary>
+        public byte TextInk
+        {
+            get
+            {
+                var n = new int[256];
+                foreach (var v in icons['A' - 32].Px) if (v != 0) n[v]++;
+                return (byte)Array.IndexOf(n, n.Max());
+            }
+        }
+
+        /// <summary>Step 17 passenger screen, drawn over a composed map screen with an empty location text: the BODA figure with its
+        /// top-left 90 px right of and 90 px above the cab marker (as show_city_map passes x+0x5A, y−0x5A at 0x50D80; Likely),
+        /// kept inside the 320×160 view, and the dialogue in FONT.SPR, wrapped into the panel's big box (at most 4 lines).
+        /// Returns the lines drawn and the figure's rect.</summary>
+        public (List<string> Lines, int X, int Y) DrawPassenger(byte[] screen, (int W, int H, byte[] Px) figure, MaskFont font, string text)
+        {
+            var c = CabScreen ?? (ScreenW / 2, ViewH / 2);
+            int x = Clamp(c.X + 90, 0, ScreenW - figure.W), y = Clamp(c.Y - 90, 0, Math.Max(0, ViewH - figure.H));
+            for (int fy = 0; fy < figure.H; fy++)
+                for (int fx = 0; fx < figure.W; fx++)
+                {
+                    byte v = figure.Px[fy * figure.W + fx];
+                    if (v != 0 && y + fy < ViewH) screen[(y + fy) * ScreenW + x + fx] = v;
+                }
+            var lines = font.Wrap(text, DialogueWidth);
+            if (lines.Count > DialogueLines) lines.RemoveRange(DialogueLines, lines.Count - DialogueLines);
+            byte ink = TextInk;
+            for (int i = 0; i < lines.Count; i++) font.Draw(screen, ScreenW, ScreenH, lines[i], DialogueX, DialogueY + 8 * i, ink);
+            return (lines, x, y);
         }
 
         void Text(byte[] o, string s, int x, int y)

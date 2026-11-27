@@ -1,5 +1,26 @@
 # Progress
 
+## Step 17: free roam fares — DONE (2026-11-27)
+**Done**
+- **Fares** (`Runtime/Player/FareSystem.cs`, added to the Player by `PlayerRig.Awake`): stop by a waving pedestrian and they get in; a destination 8–49 cells away on a lane of the same connected road island (`TrafficSystem.PickDestination`, fixes BACKLOG B2); stop there to be paid. No story, no unlocks, nothing fails. Details in `docs/TRAFFIC.md` "Fares".
+- **Passenger screen:** the map screen with the layered BODA figure (7 layers at one top-left, Verified from the asm) and the passenger's FARE.ENC line in FONT.SPR inside the panel's big box; a thanks line on arrival.
+- **Story fares skipped:** FARE0–4 blocks all start with a hex job code, FARE.ENC blocks never do (Verified, `docs/FORMATS.md` ENC). Only FARE.ENC is used.
+- **Pay:** the original's rate × cells ± 3 % with GAME.ENC rates (values Verified in the bytes, formula from decomp, unverified). **Fare timer** setting (default Off): the original's limit, 20 % tip when on time (our design).
+- **Dash** (only while riding): WAYP2 "DROP OFF", the distance `dd.dd` km and the lit direction arrow in the bottom-right panel (positions Verified against CAB.IMG and image0001-raw); the clock shows time left with the timer on. **Radar:** destination as a white dot (edge-pinned). **Map:** destination cross and DIST/FARE/TIME filled.
+- Hailers only spawn waving when Fares is On. F3 HUD line: fares done, earned, current ride.
+- Formats: `Fares.cs` (`FareText`, `FareRules`, `BodaFigure`, `MaskFont`), `MapView` destination/fare box/`DrawPassenger`.
+
+**Verified**
+- xUnit: 615 pass (6 new `FareTests`: 80 ambient / 84 job blocks, the index check against an independent XOR decode, every ambient line wraps into ≤ 4 lines of the box, GAME.ENC constants, BODA composition, passenger-screen pixels only in the figure and the box).
+- `FareTest.RunBatch` PASS in CITY, KCITY (also with the timer), PCITY, JCITY, WCITY: boarded, dialogue = its decoded FARE.ENC line (by index), screen renders (figure in view, text only in the box), destination on a road lane reachable both ways, money rises by exactly the price (price + tip with the timer), thanks line matches; dash panel changes only its corner and goes back to identical; hailers: 29 with fares on, 0 with fares off (hailShare 1).
+- Looked at 6 passenger screens (KCITY, WCITY, CITY arrival, PCITY, JCITY, KCITY timer): layers line up, text fits in the box, the DIST/FARE/TIME box reads right. Dash panel looked at.
+- Cockpit 1920×1080 render byte-identical to `baseline_6000.6` (no fare). `MapTest.MapBatch`, `MapTest.RadarBatch` PASS. Ped soak (10 min × 6 districts) PASS: 0 off-floor, 0 in-wall, 0 car–ped overlaps.
+
+**Not verified / known limits**
+- Nothing tried in Play mode: stopping by a hailer in real driving, the screen's key handling, the arrow's direction while driving, the timer feel.
+- Where the original draws the dialogue and the exact figure position are unknown (we put the text in the panel's big box); the line roles are read from the text, not decoded. The pay and limit formulas are from the unmerged decomp.
+- The destination is a lane point, not the original's marker 60–63 cell. Hailers are our step 09 peds, not marker actors.
+
 ## Step 16: map screen and dash radar — DONE (2026-11-26)
 - **Map screen** (Tab / M, or pause ▸ Map): KEMOMAP1–4.ZZZ assembled at runtime with the original bottom panel (money, current location + nearest block, dist/fare/time, legend). Cab icon, current district's weapon/repair bays, pan and 1×/2×/4× zoom. Details in `docs/MAP.md`.
 - **District → map transform: Verified.** Read from the EXE table (`map px = engine/256 + offset`, 2 px per cell) and confirmed by fitting COLLDAT road cells to the map's road pixels: one clear peak per district, residual ≤ 2 px. SCITY is not on the map. See `docs/FORMATS.md`.

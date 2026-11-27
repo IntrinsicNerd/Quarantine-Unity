@@ -86,7 +86,7 @@ namespace Quarantine
         bool[] edgeJunction;
         int[][] conflicts;
         int[] occupancy;
-        int[] island; int[] eligible;  // eligible: edges (non-junction cells, in a big island) used for spawning
+        int[] island, islandSize; int[] eligible;  // eligible: edges (non-junction cells, in a big island) used for spawning
         bool[] edgeEligible;
         int[] edgeHead, carNextOnEdge;
         int eligibleCells;
@@ -213,6 +213,7 @@ namespace Quarantine
                 }
             // Islands (Tarjan, iterative).
             island = StronglyConnected(n, out int[] size);
+            islandSize = size;
             var el = new List<int>();
             edgeEligible = new bool[m];
             var cells = new HashSet<int>();
@@ -303,6 +304,67 @@ namespace Quarantine
             var e = DistrictLayout.UnityToEngine(new NVec3(unityPos.x, unityPos.y, unityPos.z) * QuarantineWorld.EngineUnitsPerMetre);
             cx = Mathf.FloorToInt(e.X / DistrictLayout.CellSize); cy = Mathf.FloorToInt(e.Y / DistrictLayout.CellSize);
             return map.IsRoad(cx, cy);
+        }
+
+        // ---------- Fare destinations (step 17) ----------
+        /// <summary>The lane node nearest to p (horizontal) in an island big enough for cars, or -1.</summary>
+        public int NearestNode(Vector3 p)
+        {
+            int best = -1; float bd = float.MaxValue;
+            for (int i = 0; i < nodePos.Length; i++)
+            {
+                if (islandSize[island[i]] < tuning.minIslandNodes) continue;
+                float dx = nodePos[i].x - p.x, dz = nodePos[i].z - p.z, d = dx * dx + dz * dz;
+                if (d < bd) { bd = d; best = i; }
+            }
+            return best;
+        }
+
+        /// <summary>A fare destination: the middle of a random non-junction lane edge in the same strongly connected island as the
+        /// lane node nearest <paramref name="from"/> (so a car can drive there and back), whose cell is minCells..maxCells
+        /// (straight line, in cells) from from's cell. False if the island has none. Fixes BACKLOG B2: always a drivable lane.</summary>
+        public bool PickDestination(Vector3 from, float minCells, float maxCells, Random r, out Vector3 dest, out float cells)
+        {
+            dest = default; cells = 0;
+            int start = Ready ? NearestNode(from) : -1;
+            if (start < 0) return false;
+            IsRoadCell(from, out int sx, out int sy);
+            int isl = island[start];
+            var pick = new List<int>();
+            var dist = new List<float>();
+            foreach (int e in eligible)
+            {
+                if (island[edgeFrom[e]] != isl) continue;
+                int cx = edgeCell[e] % map.Width, cy = edgeCell[e] / map.Width;
+                float d = Mathf.Sqrt((cx - sx) * (cx - sx) + (cy - sy) * (cy - sy));
+                if (d >= minCells && d <= maxCells) { pick.Add(e); dist.Add(d); }
+            }
+            if (pick.Count == 0) return false;
+            int k = r.Next(pick.Count);
+            dest = Eval(pick[k], edgeLen[pick[k]] / 2, out _);
+            cells = dist[k];
+            return true;
+        }
+
+        /// <summary>Whether the lane graph has a path from the node nearest a to the node nearest b (breadth-first; test check).</summary>
+        public bool Reachable(Vector3 a, Vector3 b)
+        {
+            int s = NearestNode(a), t = NearestNode(b);
+            if (s < 0 || t < 0) return false;
+            var seen = new bool[nodePos.Length];
+            var q = new Queue<int>();
+            q.Enqueue(s); seen[s] = true;
+            while (q.Count > 0)
+            {
+                int v = q.Dequeue();
+                if (v == t) return true;
+                for (int k = outStart[v]; k < outStart[v + 1]; k++)
+                {
+                    int w = edgeTo[outList[k]];
+                    if (!seen[w]) { seen[w] = true; q.Enqueue(w); }
+                }
+            }
+            return false;
         }
 
         int ChooseNext(int edge)

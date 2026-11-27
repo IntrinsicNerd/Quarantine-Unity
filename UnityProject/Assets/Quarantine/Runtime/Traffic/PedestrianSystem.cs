@@ -176,7 +176,8 @@ namespace Quarantine
             ped.edge = e; ped.from = node; ped.to = Other(e, node); ped.s = 0;
             ped.speed = tuning.walkSpeed + ((float)rng.NextDouble() * 2 - 1) * tuning.walkSpeedSpread;
             ped.state = State.Walk; ped.fleeing = false; ped.anim = (float)rng.NextDouble() * 2; ped.timer = 0; ped.pending = -1;
-            if (nodeKerb[node] && rng.NextDouble() < tuning.hailShare) { ped.state = State.Hail; ped.timer = Range(tuning.hailSeconds); }
+            // step 17: hailers only with fares on
+            if (nodeKerb[node] && (Settings == null || Settings.fares) && rng.NextDouble() < tuning.hailShare) { ped.state = State.Hail; ped.timer = Range(tuning.hailSeconds); }
             ped.walker = rng.Next(PedSprites.Walkers);
             var bank = banks[rng.Next(banks.Length)];
             ped.bb.Init(bank, rng.Next(bank.Colours), material);
@@ -201,6 +202,9 @@ namespace Quarantine
             if (touched.Length < peds.Count) Array.Resize(ref touched, peds.Count * 2);
             return p;
         }
+
+        /// <summary>Step 17: a hailer gets into the cab (it leaves the street).</summary>
+        public void Board(Ped p) => Release(p);
 
         void Release(Ped p)
         {

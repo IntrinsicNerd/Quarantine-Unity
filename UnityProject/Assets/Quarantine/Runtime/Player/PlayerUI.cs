@@ -310,6 +310,10 @@ namespace Quarantine
                 sb.Append($"\npeds {(rig.Settings.pedestrians ? "on" : "off")}: {ped.LivePeds}/{ped.TargetPeds}, fleeing {ped.Fleeing} (events {ped.FleeEvents}), hailing {ped.Hailing}, waiting to cross {ped.Waiting}   {ped.Status}");
                 sb.Append($"\npeds hit {(rig.Settings.pedHits ? "on" : "off")}: killed {ped.Killed}, shoved {ped.Shoved}, corpses {ped.Corpses}/{PedestrianSystem.CorpseCap}");
             }
+            var fare = rig.GetComponent<FareSystem>();
+            if (fare != null)
+                sb.Append($"\nfares {(rig.Settings.fares ? "on" : "off")}: done {fare.Fares}, earned ${fare.Earned}" +
+                          (fare.Riding ? $", riding: {fare.Speaker?.Name} to {fare.DistanceKm:0.00} km (${fare.Price}, limit {fare.LimitSeconds} s, {fare.Elapsed:0} s)" : ""));
             var sfx = rig.GetComponent<QuarantineAudio>();
             var music = rig.GetComponent<MusicPlayer>();
             if (sfx != null) sb.Append($"\naudio: {sfx.Status}");
