@@ -103,6 +103,9 @@ namespace Quarantine
         Texture2D titleArt;
         GameSettings titleSettings;
 
+        /// <summary>Title ▸ New campaign: the intro (step 28), then a new campaign in KCITY.</summary>
+        public static void NewCampaign(GameData g) => Cutscene.PlayIntro(() => { var s = CampaignState.StartNew(g); FreeRoam.Go(s.Stem); });
+
         void ShowTitle(GameData g)
         {
             phase = Phase.Title;
@@ -133,7 +136,7 @@ namespace Quarantine
             main.contentContainer.style.justifyContent = Justify.SpaceBetween;
             main.style.top = new Length(91, LengthUnit.Percent);
             // Step 24: the campaign starts in KCITY with GAME.ENC's cash; Free Roam leaves it (its save stays for Continue).
-            main.Add(Menus.Button("New campaign", () => { var s = CampaignState.StartNew(g); SetMode(GameMode.Campaign); FreeRoam.Go(s.Stem); }));
+            main.Add(Menus.Button("New campaign", () => { SetMode(GameMode.Campaign); NewCampaign(g); }));
             var contCampaign = Menus.Button("Continue campaign", () => { if (CampaignState.ContinueSaved()) { SetMode(GameMode.Campaign); FreeRoam.Go(CampaignState.Current.Stem); } });
             contCampaign.SetEnabled(CampaignState.HasSaved);
             main.Add(contCampaign);

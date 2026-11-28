@@ -1,5 +1,31 @@
 # Progress
 
+## Step 28 (story part, S28-T01/T03/T04/T05): saves, game over, passwords — DONE (2026-11-27)
+**Done**
+- **Saves** (`CampaignSaves.cs`, our design): JSON of `CampaignState` plus the cab's integrity (`CampaignState.integrity`), one file per slot in `Application.persistentDataPath/Saves` (`save_auto.json`, `save_1…3.json`; written to a temp file, then replaced). The autosave is written on every district entry (not in the SCITY tunnel). Pause ▸ **Save / Load** (Campaign only; replaces "Change district" there): each slot's summary with Save here / Load. Title ▸ Continue campaign loads the newest slot (the old PlayerPrefs copy is the fallback). A load puts its integrity back on the cab. Batch mode (the test harnesses) writes to `%TEMP%/QuarantineTestSaves` instead, so tests never touch the player's saves.
+- **.GAM import skipped**: no occupied original save to verify a field layout against.
+- **Game over** (our design: the original's cab-destroyed path is not decoded): in a campaign a wreck no longer respawns (`CabDamage.respawnOnWreck` off). The blast plays for the wreck delay, then time stops under a GAME OVER screen with "Load last save" (the newest slot) and "Back to the title". Free Roam keeps its respawn. A job clock-out stays a job failure only (0x2FBDC(3) is a HUD ticker message, S28 board decision).
+- **Passwords** (BACKLOG B3/G8): Gameplay ▸ "Campaign: accept alternate passwords", off by default. Off: only the EXE's password, by the original's rule (prefix match; its key table types capitals only, so typed text is upper-cased). On: also `Campaign.AlsoAccepted`, which holds WCITY's "KEMO CITY IS A …" and "KEMO SITY …" (whole match, any case) and the unverified numeric codes. **Change:** the numeric codes used to be always accepted; they are now behind this setting as well.
+- **Cutscenes wired**: New campaign = `Cutscene.PlayIntro`, then KCITY (`QuarantineBoot.NewCampaign`). Leaving the tunnel after WCITY = `Cutscene.PlayEnding`, then the title; the IMGUI ending stub is gone.
+- Test: `CampaignTest.StoryBatch` (play mode, no `-quit`).
+
+**Verified**
+- `CampaignTest.StoryBatch` PASS, 7/7 checks, with the real cutscene player (each cutscene runs 10 frames, then the test skips it):
+  - the intro (DRAKESS4.IMG on screen) reaches its done and KCITY;
+  - the autosave on KCITY entry equals the live state;
+  - save slot 1 at integrity 63, change cash/job/ammo/integrity, load: JSON identical, integrity 63;
+  - a wreck shows game over, stays wrecked, stops time and doesn't respawn (3 s past the delay); Load last save (the autosave) restores cash 787 and integrity 63;
+  - 0/8 alternates open with the setting off, 8/8 with it on; the 5 EXE passwords open either way;
+  - the ending (END.FLI) reaches the title;
+  - a Free Roam wreck still respawns at 100 %.
+  - 0 errors.
+- Re-runs PASS: `CampaignTest.FoundationBatch` (with both the stub and the real ending), `FaresBatch`, `ShopsBatch`, `JobsBatch`, `FreeRoamTest.SwitchBatch` (slowest switch 4.17 s), `DriveTest.CockpitRenderBatch`: `cockpit_spawn_original_1920x1080.png` **byte-identical** to `baseline_6000.6`.
+
+**Not verified / open**
+- What the original shows when the cab is destroyed, and whether it offers a continue: not decoded (the Ghidra MCP was not connected this session).
+- Integrity is not carried between districts (a new district starts at 100 %, as before). Only a load restores it.
+- The Save / Load page and the game-over screen were not looked at by hand.
+
 ## Step 28 (cutscene part, S28-T02): FLI decoder, intro and ending — DONE (2026-11-27)
 **Done**
 - **Formats** `FliDecoder.cs`: FLI/FLC chunk decoder from the Autodesk layout (COLOR_64, COLOR_256, BLACK, BRUN, DELTA_FLI, DELTA_FLC, COPY; PSTAMP skipped). `StoryScript`: still order, credit names and both story texts read from SKIPIT.EXE, and the EXE's scroll renderer (centred FONT.SPR lines brightening the picture). Not copied from any reference repo (quarantine-decode is GPL).

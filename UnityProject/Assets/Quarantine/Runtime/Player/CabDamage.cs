@@ -10,7 +10,8 @@ namespace Quarantine
     /// <see cref="deadzone"/> costs 100 · ((closing − deadzone) / (fullSpeed − deadzone))^exponent percent, times
     /// <see cref="GameSettings.damageMultiplier"/> (0 = invulnerable). A scrape along a wall has almost no closing speed, so
     /// it costs nothing. At 0 the cab is wrecked: EXPLO.SPR plays just ahead of the nose (the cab is the camera), input stops,
-    /// and after <see cref="wreckDelay"/> the cab respawns at the district Spawn with 100%. No game over.
+    /// and after <see cref="wreckDelay"/> the cab respawns at the district Spawn with 100% (Free Roam). In a campaign
+    /// <see cref="CampaignDirector"/> clears <see cref="respawnOnWreck"/>: the cab stays wrecked and the game-over screen shows (step 28).
     /// </summary>
     public sealed class CabDamage : MonoBehaviour
     {
@@ -22,6 +23,8 @@ namespace Quarantine
         public float fullSpeed = 75f;
         public float exponent = 1.5f;
         public float wreckDelay = 2f;
+        [Tooltip("Respawn at the Spawn after a wreck (Free Roam). Off: stay wrecked (campaign game over, step 28).")]
+        public bool respawnOnWreck = true;
 
         /// <summary>Impact strength 0..1 (independent of the damage multiplier, so feedback stays when invulnerable).</summary>
         public event Action<float> Hit;
@@ -94,6 +97,7 @@ namespace Quarantine
                 if (f >= blast.Bank.Frames) blast.gameObject.SetActive(false);
                 else { blast.fixedFrame = f; if (rig != null && rig.cam != null) blast.Face(rig.cam.transform.position); }
             }
+            if (!respawnOnWreck) return; // campaign: stays wrecked under the game-over screen
             wreckTimer -= dt;
             if (wreckTimer > 0) return;
             wreckTimer = 0;

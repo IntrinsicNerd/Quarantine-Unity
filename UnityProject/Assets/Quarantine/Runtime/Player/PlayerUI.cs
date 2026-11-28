@@ -51,6 +51,7 @@ namespace Quarantine
             pause.Add(Menus.Button("Map (Tab / M)", () => { rig.MenuOpen = false; Refresh(); rig.GetComponent<MapScreen>()?.Open(); }));
             pause.Add(Menus.Button("Music", () => Show(Page.Music)));
             if (!CampaignState.Active) pause.Add(Menus.Button("Change district", () => Show(Page.Districts))); // the campaign moves on by the exit gates
+            else pause.Add(Menus.Button("Save / Load", () => Show(Page.Saves))); // step 28
             pause.Add(Menus.Button("Settings", () => Show(Page.Settings)));
             pause.Add(Menus.Button("Quit to title", FreeRoam.QuitToTitle));
             root.Add(pause);
@@ -61,9 +62,34 @@ namespace Quarantine
             Refresh();
         }
 
-        public enum Page { Pause, Settings, Districts, Music }
+        public enum Page { Pause, Settings, Districts, Music, Saves }
         public Page CurrentPage { get; private set; }
-        VisualElement pause, districts, musicPage;
+        VisualElement pause, districts, musicPage, savesPage;
+
+        /// <summary>Step 28: one row per slot (its summary, Save, Load); rebuilt each time it opens so the summaries are current.</summary>
+        VisualElement BuildSaves()
+        {
+            var panel = Menus.Panel("saves-menu", "Save / Load", 560);
+            bool wrecked = rig.damage != null && rig.damage.IsWrecked;
+            foreach (var slot in CampaignSaves.Slots)
+            {
+                var l = new Label(CampaignSaves.Describe(slot)); l.style.color = Color.white; l.style.marginTop = 10;
+                panel.Add(l);
+                var row = new VisualElement(); row.style.flexDirection = FlexDirection.Row;
+                if (slot != CampaignSaves.Auto)
+                {
+                    var save = Menus.Button("Save here", () => { CampaignSaves.Save(slot, rig.damage != null ? rig.damage.Integrity : 100); Show(Page.Saves); });
+                    save.SetEnabled(!wrecked);
+                    save.style.flexGrow = 1; row.Add(save);
+                }
+                var load = Menus.Button("Load", () => CampaignSaves.Load(slot));
+                load.SetEnabled(CampaignSaves.Exists(slot));
+                load.style.flexGrow = 1; row.Add(load);
+                panel.Add(row);
+            }
+            panel.Add(Menus.Button("Back", () => Show(Page.Pause)));
+            return panel;
+        }
         bool wasOpen;
 
         /// <summary>Switches the open pause menu to a page (the district page is built on first use: it reads the game data).</summary>
@@ -81,6 +107,12 @@ namespace Quarantine
                 musicPage = MusicPage.Build(rig.GetComponent<MusicPlayer>(), rig.Settings, () => { rig.ApplySettings(); rig.Settings.Save(); }, () => Show(Page.Pause));
                 GetComponent<UIDocument>().rootVisualElement.Add(musicPage);
             }
+            if (p == Page.Saves)
+            {
+                savesPage?.RemoveFromHierarchy();
+                savesPage = BuildSaves();
+                GetComponent<UIDocument>().rootVisualElement.Add(savesPage);
+            }
             CurrentPage = p;
             Refresh();
         }
@@ -95,6 +127,7 @@ namespace Quarantine
             menu.style.display = rig.MenuOpen && CurrentPage == Page.Settings ? DisplayStyle.Flex : DisplayStyle.None;
             pause.style.display = rig.MenuOpen && CurrentPage == Page.Pause ? DisplayStyle.Flex : DisplayStyle.None;
             if (musicPage != null) musicPage.style.display = rig.MenuOpen && CurrentPage == Page.Music ? DisplayStyle.Flex : DisplayStyle.None;
+            if (savesPage != null) savesPage.style.display = rig.MenuOpen && CurrentPage == Page.Saves ? DisplayStyle.Flex : DisplayStyle.None;
             if (districts != null) districts.style.display = rig.MenuOpen && CurrentPage == Page.Districts ? DisplayStyle.Flex : DisplayStyle.None;
             debug.style.display = rig.DebugHud ? DisplayStyle.Flex : DisplayStyle.None;
         }
@@ -288,6 +321,7 @@ namespace Quarantine
             panel.Add(Enum("Ammo", s.ammo, v => { s.ammo = v; Changed(); }));
 
             panel.Add(Toggle("Campaign: passwords must be earned", s.requireEarnedPasswords, v => { s.requireEarnedPasswords = v; Changed(); }));
+            panel.Add(Toggle("Campaign: accept alternate passwords (other spellings, numeric codes)", s.acceptAltPasswords, v => { s.acceptAltPasswords = v; Changed(); }));
 
             Section("World");
             panel.Add(Toggle("Traffic", s.traffic, v => { s.traffic = v; Changed(); }));

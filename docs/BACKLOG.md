@@ -59,6 +59,6 @@ Every toggle lives in Settings (pause ▸ Settings, or the title screen) and app
 | G5 | Delivered in step 15 (Gameplay ▸ Hazards: Auto / Off / Mines only / Mines + guns). |
 | G6 | Unlimited ammo delivered in step 18 (Gameplay ▸ Ammo). Battery (power grid) and nitro: n/a until Phase C (neither exists yet). |
 | G7 | Free Roam fares: delivered in step 17 (B2 fix). Mission markers: n/a until Phase C. |
-| G8 | n/a until Phase C (no passwords or level select). |
+| G8 | **Passwords done (step 28):** Gameplay ▸ "Campaign: accept alternate passwords" (off = the original's EXE password only) accepts all three B3 spellings case-blind, plus the unverified numeric codes. Level select: not built. |
 | G9 | n/a: the port has no copy protection. |
 | Extra | **Chase camera (step 19):** Camera ▸ Camera view Cockpit (default) / Chase, **V** (pad d-pad up) switches; the cab is CAB1SPR as a directional billboard, or the `CAB1SPR` prefab slot in TrafficTuning if one is set. **Fare subtitles (step 19):** Gameplay ▸ Fare subtitles Off (default) / Small / Medium / Large repeats the passenger's line in large text. Screen shake and dash flashes toggles: step 13. |

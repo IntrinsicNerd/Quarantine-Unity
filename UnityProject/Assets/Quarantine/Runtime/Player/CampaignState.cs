@@ -31,11 +31,14 @@ namespace Quarantine
         public int selectedWeapon;
         /// <summary>True between the exit gate and the tunnel's far end (the cab is in SCITY).</summary>
         public bool inTunnel;
+        /// <summary>Step 28: the cab's integrity when this was written to a save slot (not kept live; see <see cref="CampaignSaves"/>).</summary>
+        public float integrity = 100;
 
         const string Key = "Quarantine.Campaign";
         public static CampaignState Current { get; private set; }
         public static bool Active => Current != null;
-        public static bool HasSaved => PlayerPrefs.HasKey(Key);
+        public static bool HasSaved => CampaignSaves.Any || PlayerPrefs.HasKey(Key);
+        internal static void Use(CampaignState s) => Current = s;
 
         /// <summary>A new campaign: KCITY, GAME.ENC word 0 as cash.</summary>
         public static CampaignState StartNew(GameData g)
@@ -48,8 +51,10 @@ namespace Quarantine
             return Current;
         }
 
+        /// <summary>Title ▸ Continue campaign: the newest save slot (step 28), else the PlayerPrefs mirror from before step 28.</summary>
         public static bool ContinueSaved()
         {
+            if (CampaignSaves.Resume(CampaignSaves.Newest())) return true;
             try
             {
                 var s = JsonUtility.FromJson<CampaignState>(PlayerPrefs.GetString(Key, ""));

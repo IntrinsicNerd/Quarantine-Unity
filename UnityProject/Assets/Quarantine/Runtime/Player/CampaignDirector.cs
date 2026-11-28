@@ -14,7 +14,8 @@ namespace Quarantine
     /// its type. Exit (4) opens the password screen; repair (1) and weapons (3) raise <see cref="BayEntered"/> for step 26.</item>
     /// <item>The right password sends the cab into the SCITY access tunnel at the start cell for the district it came from.
     /// Staying in a block-8 cell there for 149 stepper ticks leaves the tunnel for the next district (DS:6DA0), or the
-    /// ending from WCITY (a stub until step 28).</item>
+    /// ending from WCITY (Cutscene.PlayEnding, then the title).</item>
+    /// <item>Step 28: an autosave on each district entry; a wreck is game over (load the last save or back to the title).</item>
     /// <item>F8: a debug panel (district, cash, job, cooldown, tunnel count; next district, give password, +1000 cash).</item>
     /// </list>
     /// The screens are IMGUI like MapScreen; texts and passwords are read from the player's SKIPIT.EXE at run time.
@@ -36,6 +37,10 @@ namespace Quarantine
         public ExitGate Gate { get; private set; }
         public bool ExitScreenOpen => Gate != null;
         public bool EndingShown { get; private set; }
+        /// <summary>Step 28: the cab was wrecked; the game-over screen is up (load the last save or back to the title).</summary>
+        public bool GameOverShown { get; private set; }
+        float gameOverTimer = -1;
+        string lastSave;
 
         sealed class BayFace { public Campaign.BayType type; public Vector3 centre, normal, u, v; public float halfU, halfV; }
         readonly List<BayFace> bayFaces = new List<BayFace>();
@@ -68,7 +73,8 @@ namespace Quarantine
         {
             if (Instance == this) Instance = null;
             if (rig != null && rig.cab != null) rig.cab.Impact -= OnImpact;
-            if (Gate != null || EndingShown) Time.timeScale = 1;
+            if (rig != null && rig.damage != null) rig.damage.Wrecked -= OnWrecked;
+            if (Gate != null || EndingShown || GameOverShown) Time.timeScale = 1;
         }
 
         public void Init(GameData g)
@@ -79,9 +85,17 @@ namespace Quarantine
             exe = System.IO.File.ReadAllBytes(g.PathOf("SKIPIT.EXE"));
             map = g.GetMap(d);
             bayFaces.Clear();
+            var dmg = rig != null ? rig.damage : null;
+            if (dmg != null)
+            {
+                if (CampaignSaves.TakeRestore()) dmg.Integrity = State.integrity; // a loaded save
+                dmg.respawnOnWreck = false; // a wreck is game over in the campaign (step 28)
+                dmg.Wrecked -= OnWrecked; dmg.Wrecked += OnWrecked;
+            }
             if (District < Campaign.Districts)
             {
                 State.district = District; State.inTunnel = false; State.Save();
+                CampaignSaves.Save(CampaignSaves.Auto, dmg != null ? dmg.Integrity : 100); // one autosave per district entry
                 var bays = Campaign.ReadBays(exe, District);
                 foreach (var (f, type) in Campaign.BayFaces(DistrictMesh.Load(g, d).BuildDistrict(), bays)) bayFaces.Add(ToWorld(f, type));
             }
@@ -157,10 +171,20 @@ namespace Quarantine
         public void OpenExitScreen()
         {
             if (District >= Campaign.Districts || Gate != null) return;
-            bool locked = rig != null && rig.Settings != null && rig.Settings.requireEarnedPasswords && !State.passwordKnown[District];
-            Gate = new ExitGate(Campaign.Password(exe, District), District, null, locked);
+            Gate = NewGate(District);
             typed = ""; focusField = true; closeTimer = -1;
             Time.timeScale = 0;
+        }
+
+        /// <summary>A password screen for a district under the current settings. Default: the EXE's password only, as the original
+        /// (prefix match; its key table types capitals only, so we upper-case). "Accept alternate passwords" (step 28, BACKLOG B3/G8)
+        /// adds <see cref="Campaign.AlsoAccepted"/>: the B3 spellings and the unverified numeric codes.</summary>
+        public ExitGate NewGate(int district)
+        {
+            var s = rig != null ? rig.Settings : null;
+            bool locked = s != null && s.requireEarnedPasswords && !State.passwordKnown[district];
+            bool alt = s != null && s.acceptAltPasswords;
+            return new ExitGate(Campaign.Password(exe, district), alt ? district : -1, null, locked); // district -1 = no AlsoAccepted
         }
 
         /// <summary>Submits a password to the open exit screen (Enter in the screen; tests call it directly).</summary>
@@ -218,7 +242,18 @@ namespace Quarantine
             FreeRoam.Go(Textures.Districts[next].Stem);
         }
 
-        void ShowEnding() { EndingShown = true; Time.timeScale = 0; }
+        /// <summary>play_ending (0x10918): the ending cutscene (Cutscene, step 28), then the title.</summary>
+        void ShowEnding()
+        {
+            EndingShown = true; Time.timeScale = 0;
+            Cutscene.PlayEnding(() => { CampaignState.End(); FreeRoam.QuitToTitle(); });
+        }
+
+        // ---------- Game over (step 28, OUR DESIGN: the original's cab-destroyed path is not decoded) ----------
+        void OnWrecked() { if (!GameOverShown && gameOverTimer < 0) gameOverTimer = rig != null && rig.damage != null ? rig.damage.wreckDelay : 2f; }
+
+        /// <summary>Game over ▸ Load last save: the newest slot (usually the autosave of this district). False if there is none.</summary>
+        public bool LoadLastSave() => CampaignSaves.Load(CampaignSaves.Newest());
 
         /// <summary>The block of the MAP cell under the cab (DS:37B0).</summary>
         public int CabBlock()
@@ -232,6 +267,9 @@ namespace Quarantine
         {
             if (!CampaignState.Active || map == null) return;
             if (placePending) { placePending = false; PlaceAtTunnelStart(); Placed = true; }
+            // The blast plays for the wreck delay (unscaled: the pause menu may be open), then the game-over screen stops time.
+            if (gameOverTimer >= 0 && (gameOverTimer -= Time.unscaledDeltaTime) < 0) { GameOverShown = true; lastSave = CampaignSaves.Newest(); }
+            if (GameOverShown) Time.timeScale = 0; // closing the pause menu must not restart the world behind it
             if (bayCooldown > 0) bayCooldown -= Time.unscaledDeltaTime;
             // Some bay faces have no collider in our build (the CITY exit gate), so passing through one counts as contact too.
             else if (Gate == null && rig != null && rig.cab != null && bayFaces.Count > 0)
@@ -259,7 +297,7 @@ namespace Quarantine
         void OnGUI()
         {
             if (Gate != null) ExitScreen();
-            else if (EndingShown) Ending();
+            else if (GameOverShown) GameOverScreen();
             if (debug) DebugPanel();
         }
 
@@ -283,14 +321,18 @@ namespace Quarantine
             GUILayout.EndArea();
         }
 
-        void Ending()
+        void GameOverScreen()
         {
-            var r = new Rect(Screen.width / 2f - 260, Screen.height / 2f - 70, 520, 140);
+            var r = new Rect(Screen.width / 2f - 220, Screen.height / 2f - 80, 440, 160);
             GUI.Box(r, "");
             GUILayout.BeginArea(new Rect(r.x + 20, r.y + 16, r.width - 40, r.height - 32));
-            GUILayout.Label(Campaign.Text(exe, Campaign.ExitText.ExternalAccess));
-            GUILayout.Label("The ending (END.FLI, story stills, credits) comes in step 28.");
-            if (GUILayout.Button("Back to the title")) { CampaignState.End(); Time.timeScale = 1; FreeRoam.QuitToTitle(); }
+            GUILayout.Label("<size=20><b>GAME OVER</b></size>", new GUIStyle(GUI.skin.label) { richText = true });
+            GUILayout.Label("Your cab was destroyed.");
+            string last = lastSave;
+            GUI.enabled = last != null;
+            if (GUILayout.Button(last != null ? "Load last save (" + (last == CampaignSaves.Auto ? "autosave" : "slot " + last) + ")" : "Load last save (none)")) LoadLastSave();
+            GUI.enabled = true;
+            if (GUILayout.Button("Back to the title")) { CampaignState.End(); FreeRoam.QuitToTitle(); }
             GUILayout.EndArea();
         }
 

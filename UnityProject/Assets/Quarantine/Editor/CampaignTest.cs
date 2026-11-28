@@ -26,7 +26,10 @@ namespace Quarantine.Editor
     {
         const string ModeKey = "Quarantine.CampaignTest", CampaignKey = "Quarantine.Campaign";
 
-        public static void FoundationBatch()
+        public static void FoundationBatch() => Launch("foundation");
+
+        /// <summary>Enters play mode from the Boot scene and runs the routine named by <paramref name="mode"/> (foundation, story).</summary>
+        static void Launch(string mode)
         {
             string data = BatchArgs.Get("-dataPath");
             if (!string.IsNullOrEmpty(data)) Environment.SetEnvironmentVariable(GameData.EnvVar, data);
@@ -34,7 +37,7 @@ namespace Quarantine.Editor
             SessionState.SetString(ModeKey + ".campaign", PlayerPrefs.GetString(CampaignKey, "\u0000"));
             if (!File.Exists(BuildTool.BootScene)) BuildTool.CreateBootScene();
             EditorSceneManager.OpenScene(BuildTool.BootScene, OpenSceneMode.Single);
-            SessionState.SetString(ModeKey, "foundation");
+            SessionState.SetString(ModeKey, mode);
             Hook();
             EditorApplication.isPlaying = true;
         }
@@ -61,7 +64,7 @@ namespace Quarantine.Editor
         {
             if (!EditorApplication.isPlaying) return;
             if (EditorApplication.isPaused) { EditorApplication.isPaused = false; unpauses++; } // Error Pause trips on the editor's own Search-indexer exception
-            if (routine == null) { if (SessionState.GetString(ModeKey, "") == "") return; routine = Foundation(); }
+            if (routine == null) { if (SessionState.GetString(ModeKey, "") == "") return; routine = SessionState.GetString(ModeKey, "") == "story" ? Story() : Foundation(); }
             bool more;
             try { more = routine.MoveNext(); }
             catch (Exception e) { lock (errors) errors.AppendLine("harness exception: " + e); Done(false); return; }
