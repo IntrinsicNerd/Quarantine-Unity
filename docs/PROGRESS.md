@@ -1,5 +1,23 @@
 # Progress
 
+## Step 28 (cutscene part, S28-T02): FLI decoder, intro and ending — DONE (2026-11-27)
+**Done**
+- **Formats** `FliDecoder.cs`: FLI/FLC chunk decoder from the Autodesk layout (COLOR_64, COLOR_256, BLACK, BRUN, DELTA_FLI, DELTA_FLC, COPY; PSTAMP skipped). `StoryScript`: still order, credit names and both story texts read from SKIPIT.EXE, and the EXE's scroll renderer (centred FONT.SPR lines brightening the picture). Not copied from any reference repo (quarantine-decode is GPL).
+- **`Cutscene.cs`** (API unchanged: `PlayIntro(done)` / `PlayEnding(done)`; added `Playing` and `Begin(dataPath, intro, done)` for tests). Its own host object and OnGUI screen (320×200 at 4:3), decoding at run time. Intro: DRAKESS4/2/3/6, INTRO.FLI, opening text over its last frame. Ending: END.FLI, ENDSS2/3, ENDSS4 with the ending text over it, CRED1–4. Esc/Enter/click skips a section, holding any key 1 s skips all. No data → `done` at once. Timings from the EXE (18 Hz timer, docs/FORMATS.md "Cutscenes").
+- Tests: `FliDecoderTests` (6), `CutsceneTest.RunBatch`.
+
+**Verified**
+- Every frame of TITLE/INTRO/END.FLI matches ffmpeg 7.1 pixel for pixel (31 + 259 + 202 frames); hashes of first/last frames in the tests.
+- The sequence (files, order, last still kept, text pointers, tails, credit hold) from the decompile of 0x10918, 0x2ADFC, 0x4A210, 0x4A104, 0x49FD0.
+- `CutsceneTest.RunBatch` PASS: INTRO/END first and last frames decode; the ending runs to done in 91.6 s simulated (9 sections in play_ending's order), the intro in 138.3 s; skip-a-section ends all 9 sections in 11 steps; skip-all ends in 2 steps; `done` is called exactly once; no data calls it at once. xUnit 657 pass.
+- Looked at: the first intro frame, an ending text frame and CRED1 (PNGs in the scratchpad, not in the repo).
+
+**Not verified / shortcuts**
+- Not compared with the running original: scroll speed, still hold and fade length are from the decompile (the 18 Hz timer rate is the PIT default, Likely). Fades are linear 0.1 s, not the EXE's per-channel steps.
+- No sound: the intro's CD audio and TITLE.FLI's voice aren't played. The intro AVIs (Duck TrueMotion) can't be played by Unity, so they are skipped.
+- TITLE.FLI (the title-screen loop) is not part of `PlayIntro`.
+- Brightening tables use the nearest palette colour (FORMATS.md Open question 28).
+
 ## Step 27: special jobs — DONE (2026-11-27)
 The story missions: a job is a special fare = FARE%d.ENC dialogue (A/B) + a MISSIL%d.IMG record + a fixed state machine per kind (docs/DECOMP_LOG.md "mission scripting").
 

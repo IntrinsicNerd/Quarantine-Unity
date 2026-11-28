@@ -186,6 +186,17 @@ The original notes from SB (RESEARCH §3) are kept below.
 - Frames: TITLE 30, INTRO 258, END 201 (matches SB).
 - Each file has exactly one extra frame after the declared ones: the standard FLI loop-back ("ring") frame. That's SB's "uncovered bytes". With it counted, the frames account for every byte.
 - ffmpeg decodes this format.
+- **Chunks (step 28, `FliDecoder.cs`, Verified):** all three files use only COLOR_64 (type 11) and BYTE_RUN (15) in frame 0, then DELTA_FLI (12) per frame (TITLE 30, INTRO 258, END 200; one END frame has no chunks). No COLOR_256, BLACK, COPY, DELTA_FLC or PSTAMP. The decoder also handles those from the Autodesk layout; they are checked only on a hand-built FLC.
+- **ffmpeg check:** every frame of all three files, ring frame included (31/259/202), matches ffmpeg 7.1's flic decoder output (`-fps_mode passthrough -pix_fmt rgb24`) pixel for pixel, palette included. `FliDecoderTests` keeps SHA-256 prefixes of the first and last declared frames.
+- **Speed:** the header says 5 (1/70 s = 14.3 fps by the Autodesk spec), but the EXE's player (`0x4B5A0`) waits speed·18/60 = 1 tick of its 18 Hz timer, so the game plays them at about 18 fps. The port uses the EXE's rule.
+
+## Cutscenes (step 28) — **Verified** (decompile + bytes), timings Likely
+Read at run time by `StoryScript` (in `FliDecoder.cs`) and played by `Cutscene.cs`. SKIPIT.EXE data pointers are DS offsets; file offset = 0x7D600 + DS.
+- **Intro** (game_main's title loop, after TITLE.FLI): `show_story_stills(0)` shows DS:64BC[0..4) = DRAKESS4, DRAKESS2, DRAKESS3, DRAKESS6 (ranges at DS:64D8: mode 0 = 0..4, mode 1 = 4..7), each faded in, held 2 × 19 ticks, faded out; a key skips the rest. Then `scroll_intro_or_ending_text(0)` plays INTRO.FLI (with CD audio) and scrolls the opening text (DS:B540, 2,036 chars) over its last frame.
+- **Ending** (`play_ending` 0x10918): END.FLI; `show_story_stills(1)` = ENDSS2, ENDSS3, ENDSS4 (the last one stays: no hold, no fade out); the ending text (DS:BD35, 502 chars) scrolls over ENDSS4; then CRED1–4 (names at DS:3C24), each faded in, held 300 retraces (4.3 s at 70 Hz), faded out. In the original only the intro can be skipped.
+- **The scroll** (`draw_story_scroll_window` 0x4A104, `draw_story_glyph_mask` 0x49FD0): FONT.SPR, 13 lines of 8 px from y = 10 − (step & 7), each line centred on x = 160 − width/2. Text is not drawn in a colour: glyph pixels remap the picture under them through 4 tables built from its palette (colour + 40 − 11k per 6-bit channel, clamped, nearest entry); k = 0 in the middle, 1–3 in bands at the window's top and bottom (y < 10/14/18, > 0x6E/0x6A/0x66), nothing outside y 6..0x72. One pixel per 3 ticks (6 px/s). It ends once the text's end has been in view for more than 0x6E (intro) or 0x28 (ending) steps.
+- **Timer:** the counter the stills and scroll use counts 18 ticks to a second (`0x30888` wraps it at 0x12 into seconds, minutes). Fades step 9 of 63 per retrace (DS:8C56), about 0.1 s.
+- The intro AVIs (`BQUAR1DK.AVI`/`BQUAR2DK.AVI`, Duck TrueMotion) are not used: they are played by the external Duck player, and Unity can't decode them.
 
 ## ZZZ: city map screens (4) — **Verified** palette
 - 768-byte 6-bit palette, then LZSS (Documented: 11-bit distance; RESEARCH §16).
@@ -283,3 +294,7 @@ Sounds: `HOODGUN.VOC` (hood gun, uzi, missile launch: our pick), `FLAMTHRO.VOC` 
    - **A/B pairing is by position, not name.** Two B blocks are labelled "A" (FARE0 TELECOM GADGET, FARE2 RING O TREES) and one pair is "HOVER BOY 2A"/"2B".
    - **FARE1.ENC's second block has 5 quoted lines and its third 7**; every other block has 6. We fall back to the A text for a missing line.
    - The kind-9 lump grid at DS:C6C2 reads as 15 (x, y) pairs from index 1 (5 × 3, 512 apart), plus (0x4700, 0x2B00): Likely.
+28. **Cutscene details (step 28):**
+   - **FONT.SPR ink:** glyph pixels hold 0 and 0x23 plus 0x25–0x2B. The scroll's glyph test (`0x49FD0`) only takes `'#'` (0x23); `MaskFont` (fare screen) treats every non-zero pixel as ink. The scroll follows the EXE. Which the fare screen's own text routine does is not checked.
+   - **Brightening search:** `find_palette_color_in_range(r, g, b, 10)` isn't decoded; we take the nearest palette entry by squared distance (Likely).
+   - **IMG palettes in the DAC:** we assume load_indexed_img loads the 8-bit GIF table as value >> 2 (Likely; the ENDSS4 tables are built from that).
