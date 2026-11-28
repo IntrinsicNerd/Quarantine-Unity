@@ -22,7 +22,8 @@ namespace Quarantine
         const float Margin = 16, BottomMargin = 30; // the key-hint line runs along the bottom edge
 
         static readonly Color Panel = new Color(0.03f, 0.04f, 0.06f, 0.55f), Ink = new Color(0.92f, 0.96f, 1f), Dim = new Color(0.65f, 0.72f, 0.8f),
-            Cyan = new Color(0.35f, 0.92f, 1f), Green = new Color(0.35f, 0.95f, 0.45f), Yellow = new Color(1f, 0.85f, 0.25f), Red = new Color(1f, 0.3f, 0.25f);
+            Cyan = new Color(0.35f, 0.92f, 1f), Green = new Color(0.35f, 0.95f, 0.45f), Yellow = new Color(1f, 0.85f, 0.25f), Red = new Color(1f, 0.3f, 0.25f),
+            Blue = new Color(0.25f, 0.55f, 1f); // step 29 colour-blind radar
 
         public CleanHud(PlayerRig rig)
         {
@@ -227,7 +228,7 @@ namespace Quarantine
             foreach (var d in dots)
             {
                 var q = c + new Vector2(d.n.x, -d.n.y) * (rad - 4); // forward = up
-                p.fillColor = d.target ? Color.white : d.ped ? Yellow : Red;
+                p.fillColor = d.target ? Color.white : d.ped ? Yellow : rig.Settings.colourBlindRadar ? Blue : Red;
                 p.BeginPath(); p.Arc(q, d.target ? 5 : d.ped ? 2 : 3, Angle.Degrees(0), Angle.Degrees(360)); p.Fill();
             }
             // The cab: a small arrow at the centre, pointing up.
