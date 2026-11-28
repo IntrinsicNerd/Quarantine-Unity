@@ -37,9 +37,11 @@ namespace Quarantine
         public ExitGate Gate { get; private set; }
         public bool ExitScreenOpen => Gate != null;
         public bool EndingShown { get; private set; }
-        /// <summary>Step 28: the cab was wrecked; the game-over screen is up (load the last save or back to the title).</summary>
+        /// <summary>Step 28: the cab was wrecked and the game-over pictures are up (time stops); after any key the menu shows
+        /// (load the last save or back to the title).</summary>
         public bool GameOverShown { get; private set; }
-        float gameOverTimer = -1;
+        /// <summary>The original's cab-destroyed sequence (GAME OVER text and cracks, then FOLDERF5/F6); null until a wreck.</summary>
+        public GameOverSequence GameOver { get; private set; }
         string lastSave;
 
         sealed class BayFace { public Campaign.BayType type; public Vector3 centre, normal, u, v; public float halfU, halfV; }
@@ -74,6 +76,7 @@ namespace Quarantine
             if (Instance == this) Instance = null;
             if (rig != null && rig.cab != null) rig.cab.Impact -= OnImpact;
             if (rig != null && rig.damage != null) rig.damage.Wrecked -= OnWrecked;
+            if (GameOver != null) Destroy(GameOver);
             if (Gate != null || EndingShown || GameOverShown) Time.timeScale = 1;
         }
 
@@ -249,8 +252,14 @@ namespace Quarantine
             Cutscene.PlayEnding(() => { CampaignState.End(); FreeRoam.QuitToTitle(); });
         }
 
-        // ---------- Game over (step 28, OUR DESIGN: the original's cab-destroyed path is not decoded) ----------
-        void OnWrecked() { if (!GameOverShown && gameOverTimer < 0) gameOverTimer = rig != null && rig.damage != null ? rig.damage.wreckDelay : 2f; }
+        // ---------- Game over (the original's sequence, DECOMP_LOG "follow-up 1–5"; the menu after it is ours) ----------
+        void OnWrecked()
+        {
+            if (GameOver != null) return;
+            GameOver = gameObject.AddComponent<GameOverSequence>();
+            try { GameOver.Begin(QuarantinePaths.Open(), exe, rig, Math.Max(0, District) % Textures.Districts.Length); }
+            catch (Exception e) { Debug.LogWarning("Quarantine game over: " + e.Message); }
+        }
 
         /// <summary>Game over ▸ Load last save: the newest slot (usually the autosave of this district). False if there is none.</summary>
         public bool LoadLastSave() => CampaignSaves.Load(CampaignSaves.Newest());
@@ -267,8 +276,8 @@ namespace Quarantine
         {
             if (!CampaignState.Active || map == null) return;
             if (placePending) { placePending = false; PlaceAtTunnelStart(); Placed = true; }
-            // The blast plays for the wreck delay (unscaled: the pause menu may be open), then the game-over screen stops time.
-            if (gameOverTimer >= 0 && (gameOverTimer -= Time.unscaledDeltaTime) < 0) { GameOverShown = true; lastSave = CampaignSaves.Newest(); }
+            // The blast and the cracks play over the world (unscaled: the pause menu may be open); the pictures stop time.
+            if (GameOver != null && !GameOverShown && GameOver.Current >= GameOverSequence.Phase.Folder5) { GameOverShown = true; lastSave = CampaignSaves.Newest(); }
             if (GameOverShown) Time.timeScale = 0; // closing the pause menu must not restart the world behind it
             if (bayCooldown > 0) bayCooldown -= Time.unscaledDeltaTime;
             // Some bay faces have no collider in our build (the CITY exit gate), so passing through one counts as contact too.
@@ -297,7 +306,7 @@ namespace Quarantine
         void OnGUI()
         {
             if (Gate != null) ExitScreen();
-            else if (GameOverShown) GameOverScreen();
+            else if (GameOverShown && (GameOver == null || GameOver.Current == GameOverSequence.Phase.Done)) GameOverScreen();
             if (debug) DebugPanel();
         }
 
