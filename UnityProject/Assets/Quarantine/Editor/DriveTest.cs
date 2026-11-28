@@ -408,15 +408,17 @@ namespace Quarantine.Editor
                 s.width = 1280; s.height = 720; s.fullScreenMode = FullScreenMode.Windowed; s.vSync = false; s.frameCap = 90;
                 s.fov = 90; s.drawDistance = 1234; s.hud = HudMode.Clean; s.hudStretch = true; s.fog = true; s.fogDistance = 321;
                 s.mipmaps = false; s.renderScale = 1.5f; s.lighting = LightingPreset.Enhanced; s.traffic = false; s.pedestrians = false;
-                s.bounce = 0.08f; s.handling = Handling.Original; s.rearView = true; s.view = CameraView.Chase; s.subtitles = Subtitles.Large; // step 19
+                s.bounce = 0.08f; s.handling = Handling.Arcade; s.rearView = true; s.view = CameraView.Chase; s.subtitles = Subtitles.Large; // step 19
                 s.Save();
                 var r = GameSettings.Load(prefix);
                 string a = JsonUtility.ToJson(s), b = JsonUtility.ToJson(r);
                 pass = a == b && r.renderScale == 1.5f && r.hud == HudMode.Clean && !r.pedestrians;
-                bool step19 = r.bounce == 0.08f && r.handling == Handling.Original && r.rearView && r.view == CameraView.Chase && r.subtitles == Subtitles.Large;
+                bool step19 = r.bounce == 0.08f && r.handling == Handling.Arcade && r.rearView && r.view == CameraView.Chase && r.subtitles == Subtitles.Large;
                 var d = new GameSettings();
-                bool defaults = d.bounce == 0.25f && d.handling == Handling.Arcade && !d.rearView && d.view == CameraView.Cockpit && d.subtitles == Subtitles.Off;
-                log.AppendLine($"step 19 fields round trip {step19}, defaults keep the old behaviour {defaults}");
+                bool defaults = d.bounce == 0.25f && d.handling == Handling.Original && d.carAi == AiProfile.Original && d.pedAi == AiProfile.Original
+                    && !d.rearView && d.view == CameraView.Cockpit && d.subtitles == Subtitles.Off && d.hud == HudMode.Original && d.lighting == LightingPreset.Original
+                    && d.crashDamage == Rules.Original && d.pedHitRule == Rules.Original && d.guidance == GuidanceStyle.Off;
+                log.AppendLine($"step 19 fields round trip {step19}, first-launch defaults are the original game's {defaults}");
                 pass &= step19 && defaults;
                 bool userUntouched = PlayerPrefs.GetString(GameSettings.DefaultPrefix + "Settings", "") != a;
                 pass &= userUntouched;

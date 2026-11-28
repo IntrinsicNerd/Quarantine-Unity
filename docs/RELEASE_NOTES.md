@@ -19,7 +19,7 @@ Settings are saved per user. Campaign saves go to `%USERPROFILE%\AppData\LocalLo
   and the ending.
 - **Free Roam:** drive the hovercab or fly around all six districts, with optional fares, weapons and hostile traffic.
 - **Faithful or enhanced:** the Original look is pixel-faithful; Enhanced adds lighting, fog and display filters.
-- **Choose the rules:** rules decoded from the original game are the defaults. Settings ▸ Gameplay lets you switch many of them to
+- **Choose the rules:** the original game's settings are the defaults on first launch (rules, AI, handling, look and HUD). Settings ▸ Gameplay lets you switch many of them to
   our own versions (crash damage, pedestrian hits, AI profiles, handling).
 - **HUD and map:** the original dashboard or a clean HUD, route guidance to fares, the map and radar, and a rear-view mirror.
 - **Controls:** keyboard and mouse, gamepad (including the menus), and steering wheels with a set-up wizard.
@@ -29,8 +29,8 @@ The full controls table is in the [README](../README.md#controls).
 
 ## Known limitations
 These parts aren't decoded from the original yet, so they are our own design:
-- Hover drift in "Original" handling. What starts the slide and how fast it grips again are a guess at the feel.
-  Arcade is the default.
+- Hover drift in "Original" handling (the default). What starts the slide and how fast it grips again are a guess at the
+  feel; Settings ▸ Gameplay ▸ Handling ▸ Arcade turns it off.
 - Several campaign weapons fly like one of six stand-in weapons: the gel stream, mortar arcs, the multi-target charge,
   missile flights and the 3-way shot. The photon spinner's damage is a stand-in.
 - Hostile drivers' attack patterns (volleys, bomb trails), wall-gun timing, and the hoverboy rival in its special job.

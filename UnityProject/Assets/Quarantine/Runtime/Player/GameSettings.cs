@@ -77,6 +77,7 @@ namespace Quarantine
         public float drawDistance = 10000f;
         public HudMode hud = HudMode.Original;
         public bool hudStretch;                 // false = pillarbox the 4:3 dash
+        public bool keyHints = true;            // the key-hint line along the bottom (Ctrl+F5 toggles)
         // Look
         public bool fog;
         public float fogDistance = 400f;
@@ -133,7 +134,7 @@ namespace Quarantine
         public bool requireEarnedPasswords = false;        // roadmap B2: MAP-marker cars and pedestrians in the Original car profile
         public Hazards EffectiveHazards => hazards != Hazards.Auto ? hazards : carAi == AiProfile.Original || carAi == AiProfile.Smart ? Hazards.MinesAndGuns : Hazards.Off;
         // AI profiles (step 22): "Traffic aggression" became Car AI.
-        public AiProfile carAi = AiProfile.Calm, pedAi = AiProfile.Calm;
+        public AiProfile carAi = AiProfile.Original, pedAi = AiProfile.Original; // first launch = the original game (2026-11-28 user)
         public int aiVersion;                   // 0 = saved before step 22 (migrate aggression)
         // Reactive aggression (step 22, our design): heat from violence drives the hostile share; it decays after a quiet time.
         public AggressionSource aggressionSource = AggressionSource.Fixed;
@@ -158,9 +159,9 @@ namespace Quarantine
         // Weapons sandbox (step 18): guessed stats until the originals are decoded
         public bool weapons = false;
         public Ammo ammo = Ammo.Limited;
-        // Quality-of-life toggles (step 19). Defaults keep the behaviour before step 19.
+        // Quality-of-life toggles (step 19). Defaults are the original game's.
         public float bounce = 0.25f;           // head-on wall rebound (BACKLOG Q1): 0.25 = the original (driving.js:467) … 0 = soft
-        public Handling handling = Handling.Arcade;
+        public Handling handling = Handling.Original; // first launch = the original game (2026-11-28 user)
         public bool rearView = false;          // rear camera inset (cockpit view only); B = hold to look back
         public CameraView view = CameraView.Cockpit; // V switches
         public Subtitles subtitles = Subtitles.Off;

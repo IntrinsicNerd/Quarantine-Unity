@@ -31,7 +31,8 @@ namespace Quarantine.Editor
             EditorSceneManager.OpenScene(DistrictImporter.ScenePath(stem), OpenSceneMode.Single);
             rig = Object.FindAnyObjectByType<PlayerRig>() ?? throw new InvalidOperationException($"no Player in {stem}; re-import");
             var spawn = GameObject.Find(DistrictImporter.SpawnName)?.transform ?? throw new InvalidOperationException($"no Spawn in {stem}");
-            rig.UseSettings(new GameSettings { prefix = "QuarantineTest." });
+            // Calm AI: the batches were tuned before the first-launch default became Original (hostile cars, mines).
+            rig.UseSettings(new GameSettings { prefix = "QuarantineTest.", carAi = AiProfile.Calm, pedAi = AiProfile.Calm });
             Physics.SyncTransforms();
             rig.cab.EnsureProbe();
             rig.cab.Teleport(spawn.position, spawn.eulerAngles.y);
