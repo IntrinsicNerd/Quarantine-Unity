@@ -68,7 +68,7 @@ Shader "Quarantine/District"
             #pragma vertex vert
             #pragma fragment frag
             #pragma require 2darray
-            #pragma shader_feature_local _BILLBOARD
+            #pragma multi_compile_local _ _BILLBOARD
             #pragma multi_compile _ QUARANTINE_FOG
             #pragma multi_compile _ QUARANTINE_DEPTHSHADE
             #pragma multi_compile _ QUARANTINE_ENHANCED
@@ -195,7 +195,7 @@ Shader "Quarantine/District"
             #pragma vertex vert
             #pragma fragment frag
             #pragma require 2darray
-            #pragma shader_feature_local _BILLBOARD
+            #pragma multi_compile_local _ _BILLBOARD
             #pragma multi_compile_vertex _ _CASTING_PUNCTUAL_LIGHT_SHADOW
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Shadows.hlsl"
             float3 _LightDirection;
@@ -247,7 +247,7 @@ Shader "Quarantine/District"
             #pragma vertex vert
             #pragma fragment frag
             #pragma require 2darray
-            #pragma shader_feature_local _BILLBOARD
+            #pragma multi_compile_local _ _BILLBOARD
             struct Attributes { float3 positionOS : POSITION; float2 uv : TEXCOORD0; float4 tex : TEXCOORD1; float2 scale : TEXCOORD2; };
             struct Varyings { float4 positionCS : SV_POSITION; float2 uv : TEXCOORD0; nointerpolation float4 tex : TEXCOORD1; };
             Varyings vert(Attributes i)
@@ -281,7 +281,7 @@ Shader "Quarantine/District"
             #pragma vertex vert
             #pragma fragment frag
             #pragma require 2darray
-            #pragma shader_feature_local _BILLBOARD
+            #pragma multi_compile_local _ _BILLBOARD
             struct Attributes { float3 positionOS : POSITION; float3 normalOS : NORMAL; float2 uv : TEXCOORD0; float4 tex : TEXCOORD1; float2 scale : TEXCOORD2; };
             struct Varyings { float4 positionCS : SV_POSITION; float2 uv : TEXCOORD0; nointerpolation float4 tex : TEXCOORD1; float3 normalWS : TEXCOORD2; };
             Varyings vert(Attributes i)
