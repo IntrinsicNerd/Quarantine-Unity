@@ -48,6 +48,11 @@ If you have the `.nrg` image, the Explorer's **Tools ▸ NRG → cue/bin** conve
 In a shop, the arrows (or the d-pad/stick) move, Enter (or A) buys, Esc (or B) leaves, and F1–F7 jump to a tab. Any key, a
 click or a gamepad button skips a cutscene section or closes a passenger screen; holding one skips the whole cutscene.
 
+**Steering wheels.** A wheel that runs as an Xbox controller works like a gamepad. For any other wheel, open Settings ▸ Wheel,
+press *Set up wheel* and follow the prompts: turn to full lock, press the accelerator, then the brake (Skip if you have none).
+Where you hold the wheel during set-up is full lock, so that sets the steering range. *Direct steering* (on by default) makes the
+cab follow the wheel at once instead of the original's key ramp. There is no force feedback.
+
 ## Settings (Esc ▸ Settings)
 - **Display:** resolution, window mode, VSync, frame cap.
 - **Camera:** FOV, draw distance, dashboard style and stretch, radar range, the colour-blind radar.
@@ -57,6 +62,7 @@ click or a gamepad button skips a cutscene section or closes a passenger screen;
   hazards, fares, weapons, handling, the rear-view mirror, subtitles.
 - **Accessibility:** screen shake and the dash's low-integrity flashes can be turned off (Gameplay); the colour-blind radar
   draws cars blue instead of red (Camera); subtitles for fare speech come in sizes up to Large (Gameplay); the clean HUD scales (HUD).
+- **Wheel:** steering wheel and pedal set-up, with a live readout.
 - **World:** traffic and pedestrian density, radius and maximum.
 - **Audio:** volumes, CD music, your own music folders, and the jukebox order (Shuffle / In order / Repeat one).
 

@@ -343,6 +343,9 @@ namespace Quarantine
             panel.Add(Slider("Pedestrian radius (m, 0 = whole district)", s.pedRadius, 0, 1000, v => { s.pedRadius = v; Changed(); }));
             panel.Add(SliderI("Pedestrian max", s.pedMax, 0, 1000, v => { s.pedMax = v; Changed(); }));
 
+            Section("Wheel");
+            WheelPage(panel, s, Changed);
+
             Section("Audio");
             panel.Add(Slider("Master volume", s.masterVolume, 0, 1, v => { s.masterVolume = v; Changed(); }));
             panel.Add(Slider("Effects volume", s.effectsVolume, 0, 1, v => { s.effectsVolume = v; Changed(); }));
@@ -365,6 +368,47 @@ namespace Quarantine
         }
 
         static int lastTab; // reopen Settings on the tab you left
+
+        /// <summary>Settings ▸ Wheel (step 30): calibrate a steering wheel and pedals, with a live readout.</summary>
+        static void WheelPage(VisualElement panel, GameSettings s, System.Action changed)
+        {
+            Label Line() { var l = new Label(); l.style.color = Color.white; l.style.marginTop = 4; l.style.whiteSpace = WhiteSpace.Normal; panel.Add(l); return l; }
+            panel.Add(new Label("Wheels that act as an Xbox pad already work. For any other wheel, press Set up and follow the prompts.") { style = { whiteSpace = WhiteSpace.Normal } });
+            var status = Line();
+            var prompt = Line(); prompt.style.color = new Color(1f, 0.85f, 0.3f);
+            var live = Line();
+            WheelCalibration cal = null;
+            var skip = new Button(() => cal?.Skip()) { text = "Skip this step" };
+            var cancel = new Button(() => cal = null) { text = "Cancel set-up" };
+            var start = new Button(() => cal = new WheelCalibration(WheelInput.Sample())) { text = "Set up wheel (let go of the wheel and pedals first)" };
+            var clear = new Button(() => { s.wheelSteer = new WheelAxis(); s.wheelThrottle = new WheelAxis(); s.wheelBrake = new WheelAxis(); changed(); }) { text = "Clear wheel" };
+            panel.Add(start); panel.Add(skip); panel.Add(cancel); panel.Add(clear);
+            panel.Add(Toggle("Direct steering (the cab follows the wheel at once; off = the original's key ramp)", s.wheelDirect, v => { s.wheelDirect = v; changed(); }));
+
+            string Name(WheelAxis a) => a.Set ? a.path : "not set";
+            float last = Time.realtimeSinceStartup;
+            panel.schedule.Execute(() =>
+            {
+                float now = Time.realtimeSinceStartup, dt = now - last; last = now;
+                if (cal != null)
+                {
+                    cal.Tick(WheelInput.Sample(), dt);
+                    prompt.text = cal.Prompt;
+                    if (cal.Done)
+                    {
+                        s.wheelSteer = cal.result[0]; s.wheelThrottle = cal.result[1]; s.wheelBrake = cal.result[2];
+                        cal = null; changed();
+                    }
+                }
+                else prompt.text = "";
+                bool busy = cal != null;
+                start.style.display = busy ? DisplayStyle.None : DisplayStyle.Flex;
+                clear.style.display = busy ? DisplayStyle.None : DisplayStyle.Flex;
+                skip.style.display = cancel.style.display = busy ? DisplayStyle.Flex : DisplayStyle.None;
+                status.text = $"Steering: {Name(s.wheelSteer)}\nAccelerator: {Name(s.wheelThrottle)}\nBrake: {Name(s.wheelBrake)}";
+                live.text = WheelInput.TryRead(s, out var st, out var th) ? $"Now: steer {st:+0.00;-0.00}, throttle {th:+0.00;-0.00}" : s.wheelSteer.Set ? "Wheel not connected." : "";
+            }).Every(50);
+        }
 
         /// <summary>Settings ▸ Run benchmark: closes the menu and runs <see cref="BenchmarkRunner"/> with the current settings;
         /// the result stays on screen (bottom left) and is appended to the runner's usual output file.</summary>
