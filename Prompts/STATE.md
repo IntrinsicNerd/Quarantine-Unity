@@ -4,7 +4,7 @@ Current step: 26
 Updated: 2026-11-27
 
 ## Next action
-Plan step 26 (Prompts/26_shops_and_bays.md; note: unify the two enemy projectile systems here). Unity: C:/Unity/6000.6.10f1/Editor/Unity.exe.
+Step 26 in progress: work the board top to bottom. Unity: C:/Unity/6000.6.10f1/Editor/Unity.exe.
 
 ## Open question
 (none blocking) S10-T06 texture upscaling skipped pending the client. Optional: check step 20 open map questions in the running original (FORMATS.md Open questions 0, 0b, 1).
@@ -49,13 +49,18 @@ Plan step 26 (Prompts/26_shops_and_bays.md; note: unify the two enemy projectile
 | 23 | 23_clean_hud_and_guidance.md | DONE | WCITY ribbon fix: GuidanceTest PASS in all 5 districts | after 16, 17, 19 |
 | 24 | 24_campaign_foundation.md | DONE | built on the decomp branch, merged ed0700f |
 | 25 | 25_campaign_fares.md | DONE | special jobs hook for step 27 (cooldown < 0); board within 4 m of a fare |
-| 26 | 26_shops_and_bays.md | TODO | unify the two enemy projectile systems here |
+| 26 | 26_shops_and_bays.md | IN_PROGRESS | unify the two enemy projectile systems here (T05, if cheap) |
 | 27 | 27_special_jobs.md | TODO | |
 | 28 | 28_story_saves_and_cutscenes.md | TODO | |
 
 ## Board (current step)
 | ID | Task | Owns | Deps | Owner | Status | Acceptance |
 |----|------|------|------|-------|--------|------------|
+| S26-T01 | Formats Shops: GAME.ENC 30+12 rows, BSTOCK per district, EXE item text (runtime only), prices, install/ammo/repair rules | Formats/Shops.cs, ShopTests | - | main | TODO | DECOMP examples; BSTOCK flags per district; no names in repo |
+| S26-T02 | Shop screens (WEAPKING/REPAIRMA + FONT.SPR): rows, cycle, buy, exit; bay entry pauses, exit puts the cab outside facing out | Runtime/Player/ShopScreen.cs, CampaignDirector hook | T01 | main | TODO | LOOK both screens |
+| S26-T03 | Campaign weapons: inventory rows 0-5 with decoded damage/ammo/reload (stand-ins marked), Ctrl/Alt, Space roof gun, Tab nitro from repair stock | WeaponSystem.cs, HovercabController (boost) | T01 | main | TODO | firing reduces ammo; Free Roam sandbox unchanged |
+| S26-T04 | CampaignTest.ShopsBatch: buy first stocked item + full ammo per district, repair from 50 % | Editor/CampaignTest.Shops.cs | T02,T03 | main | TODO | batch PASS; WeaponTest PASS |
+| S26-T05 | (if cheap) unify WeaponSystem.FireEnemy and HazardSystem.FireEnemy | WeaponSystem, HazardSystem, TrafficSystem | T03 | main | TODO | WeaponTest + HostileTest PASS |
 
 ## Lanes / active workers
 (decomp branch merged into main by the user, ed0700f; its sessions are idle)
@@ -130,3 +135,4 @@ Plan step 26 (Prompts/26_shops_and_bays.md; note: unify the two enemy projectile
 - 2026-11-27 main (laptop): **Step 20 DONE**. User approved all looks; reach slider original (108 m) -> unlimited (verified = darkening off). Missing images confirmed to be in the original data (identical in CD install, CD image, DOS rip)
 - 2026-11-27 main (laptop): pushed step 20. Step 25 planned (T01-T04, one lane)
 - 2026-11-27 main (laptop): **Step 25 DONE** (T01-T04). Campaign fares from markers 60-63 (any car AI), DECOMP rules for price/limit/late/payout/cooldown; CampaignTest.FaresBatch PASS in 5 districts; 644 xUnit, FareTest (Free Roam unchanged), CampaignTest foundation, soaks, Boot + KCITY play PASS
+- 2026-11-27 main (laptop): pushed step 25. Step 26 planned (T01-T05). Shop text = EXE DS:3CB8/3D94 offsets, '#' line breaks, 5 lines; screen layout measured from WEAPKING/REPAIRMA
