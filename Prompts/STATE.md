@@ -1,10 +1,10 @@
 # Quarantine Port — Run State
 STATUS: RUNNING            <!-- RUNNING | NEEDS_USER | DONE -->
-Current step: 22
+Current step: 20
 Updated: 2026-11-27
 
 ## Next action
-Step 22 running (one lane): Smart + Gentle profiles and Reactive heat on top of the merged Calm/Original. Then 20, then Phase C 25-28.
+Wait for the user: step 22 done. Next: 20 (fidelity gaps), then Phase C 25-28.
 
 ## Open question
 (none blocking) S10-T06 texture upscaling skipped pending the client: optional in the prompt, needs a Real-ESRGAN download.
@@ -17,6 +17,7 @@ Step 22 running (one lane): Smart + Gentle profiles and Reactive heat on top of 
 - **Step 18 weapons:** Weapons On: Ctrl / left mouse fire, Alt cycles, hint shows weapon + ammo; uzi hand and flash look right; each weapon's feel, sound and size (flame, plasma); shot car explodes and a new one turns up; wall gun and blimp can be shot down (missile within ~10 deg of a blimp); Original with Weapons off: hostile cars fire volleys/missiles and integrity drops, Calm fires nothing; Limited ammo runs out and refills after a wreck. Risk: hostile fire may feel rare and the hood gun/uzi weak (30 hits per car).
 - **Step 19 QoL:** Handling Original: steer hard and brake into turns, slide feels right and not too strong (F3 shows drift angle); wall bounce head-on at Original vs Soft; rear-view inset in both HUD modes, your window size and stretched dash, covers nothing needed; hold B to look back (keyboard and pad); V chase camera follows through turns/drift and the cab sprite looks right from all angles; fare subtitles on Large are readable (never rendered in a batch: IMGUI); hint line ends with "B look back / V cockpit/chase".
 - **Step 23 clean HUD + guidance:** H to Clean HUD, drive: corners update, radar rotates with the cab; Settings > HUD scale/opacity/per-element toggles; integrity < 25 % warning blinks (steady with Dash flashes off); guidance Both: pick up a fare, follow ribbon + arrow, leave the route on purpose and it re-plans; Tab map shows the route; rear-view inset on: arrow sits under it in both HUD modes. Known: F3 debug overlay overlaps the integrity corner; arrow looks only 12 m ahead (turns late at speed); first route from an open street cell can start at a lane off to the side; first plan can hitch ~100 ms.
+- **Step 22 AI profiles:** Settings > Gameplay: all four profiles in Car AI and Pedestrian AI, Aggression source, quiet/decay rows; switch live while driving. Reactive: kill peds and ram cars, HEAT bar and F3 line rise; stop for the quiet time and heat falls, hostiles calm. Ram/shoot a car that is chasing you: heat must not rise. Smart: one car boxes you in while another rams; peds scatter sideways, gather at a wreck, wave when you slow at a kerb. Gentle: tailgate 2 s and the car pulls aside; peds never step out in front. Original/Smart hostiles no longer pop sideways at walls/junctions or drive on the walkway (a small change to Original's feel).
 - Older: step 13-15 play-mode feel partly checked; wall guns not yet seen.
 
 ## Steps
@@ -44,7 +45,7 @@ Step 22 running (one lane): Smart + Gentle profiles and Reactive heat on top of 
 | 19 | 19_qol_toggles.md | DONE | |
 | 20 | 20_fidelity_gaps.md | TODO | |
 | 21 | 21_music_jukebox.md | DONE | after 15; parallel with 16 |
-| 22 | 22_ai_profiles.md | IN PROGRESS | Calm + Original came in with the decomp merge; Smart, Gentle, heat to do |
+| 22 | 22_ai_profiles.md | DONE | Smart overtaking not built (noted in TRAFFIC.md) |
 | 23 | 23_clean_hud_and_guidance.md | DONE | WCITY ribbon fix: GuidanceTest PASS in all 5 districts | after 16, 17, 19 |
 
 ## Board (current step)
@@ -125,3 +126,4 @@ Step 22 running (one lane): Smart + Gentle profiles and Reactive heat on top of 
 - 2026-11-27 main: **Step 23 DONE** (770106b). CleanHudTest PASS (26 shots, 3 resolutions x 2 modes), cockpit byte-identical, GuidanceTest PASS in 4 districts; WCITY fails on 3 of 69,249 ribbon points (cell-edge height mismatch, open). Re-run by main; HUD + guidance renders looked at
 - 2026-11-27 main: fixed the WCITY guidance ribbon (follows the cab's level). GuidanceTest PASS in all 5 districts; CleanHudTest, FareTest PASS
 - 2026-11-27 main: user merged the decomp branch (ed0700f: step 11, B1/B2, ped combat, step 24, prompts 25-28). Main re-verified: 633 xUnit, cockpit byte-identical, Guidance, Calm TrafficSoak, Original AiProfile soak (3 min, 10 cars max) PASS. Step 22 remainder dispatched
+- 2026-11-27 main: **Step 22 DONE** (19b16f5). Agent: ProfileSoak 10 min x 5 districts x 4 profiles PASS (Smart 1.10 vs Original 8.26 stuck respawns per 100 car-min; Gentle 0 hostile events), Calm identical to before, Heat PASS. Main re-ran Heat, ProfileSoak (2 min), Guidance, Calm TrafficSoak, cockpit byte-identical; heat HUD render looked at
