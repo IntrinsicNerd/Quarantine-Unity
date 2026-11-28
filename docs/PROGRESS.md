@@ -1,9 +1,9 @@
-﻿# Progress
+# Progress
 
 ## Release build v0.1.0 (2026-11-28, not published)
 - `tools\build.ps1` from `cc38f83`: build OK, 101.6 MB, no game data signatures. Zipped as `Builds\Quarantine-Port-v0.1.0-win64.zip` (37.9 MB, without the `_BurstDebugInformation`/`BackUpThisFolder` do-not-ship folder).
 - **Black-screen fix:** the first build showed only black: URP strips SSAO's resources when the feature is stored inactive (ours is, for Original), then throws a NullReferenceException creating the renderer every frame. `BuildTool.Build` now sets SSAO active in memory during the build only (`PostFx.Apply` sets it from the settings at run time). The fixed exe runs windowed with 0 exceptions in Player.log. The `-batchmode` benchmark missed this because batchmode doesn't render.
-- **Verified:** 657 xUnit pass; the built exe loads KCITY from the game data and runs `-batchmode -benchmark 5` (500 cars, 1000 peds, avg 2.48 ms at 3840Ã—2160 internal) and quits cleanly.
+- **Verified:** 657 xUnit pass; the built exe loads KCITY from the game data and runs `-batchmode -benchmark 5` (500 cars, 1000 peds, avg 2.48 ms at 3840×2160 internal) and quits cleanly.
 - **Not checked:** the first-run folder picker on a machine with no saved path; the Unity play-mode batches weren't re-run after the step 29 merge.
 - **Enhanced too dark in builds:** URP keeps its HDR colour-grading post variants only when the asset is set to HDR; ours is LDR (Original) and Enhanced switches the runtime copy to HDR, so builds graded every frame far too dark (dash included). `BuildTool.Build` now sets HDR grading during the build only, like SSAO. Found with the new `-screenshot file.png` player flag (one frame 5 s after the district loads, then quit). Rebuilt and checked: a KCITY night capture from the build now matches the editor's Enhanced look, dash at full brightness, 0 exceptions. The reported UI blur didn't show in the capture.
 - **Passwords:** the alternate spellings and numeric codes now always open the exit gate; the setting is gone (user decision). StoryBatch updated, not re-run.
@@ -13,7 +13,7 @@
 **Done**
 - `WheelInput.cs`: any axis of any connected device (not the keyboard or mouse) can be calibrated as steering, accelerator and
   brake. Each stores the control path and its rest and full values, so inverted, 0..1, -1..1 and combined-pedal axes all work.
-- Settings â–¸ Wheel: *Set up wheel* snapshots everything at rest, then per step waits for a return to rest and takes the axis
+- Settings ▸ Wheel: *Set up wheel* snapshots everything at rest, then per step waits for a return to rest and takes the axis
   that moves furthest and holds for 1 s. Skip per step, Clear, and a live steer/throttle readout.
 - Driving: the wheel wins unless a key or pad is pushed further. *Direct steering* (default on) sets the cab's steering straight
   from the wheel, skipping the original's 2.04/s key ramp (`HovercabInput.direct`).
@@ -25,7 +25,7 @@
 **Unverified (needs a real wheel)**
 - How real wheels expose their axes (HID names, pedal ranges), and the driving feel. No force feedback.
 
-## Step 29 (Phase D): release polish â€” gamepad, accessibility, README (2026-11-28)
+## Step 29 (Phase D): release polish — gamepad, accessibility, README (2026-11-28)
 Plan: `Prompts/29_release_polish.md`.
 
 **Done**
@@ -36,7 +36,7 @@ Plan: `Prompts/29_release_polish.md`.
   - jukebox: d-pad right plays the next track;
   - campaign: drop on d-pad left, the roof gun on the right bumper, nitro on the left bumper.
 - **Menus with a pad:** UI Toolkit already falls back to the Input System's `DefaultInputActions` (pad navigate and submit) when there are no project-wide actions (`InputSystemProvider.cs`). So the only change is `Menus.FocusFirst`: with a pad connected, it focuses the first button whenever the pause, settings, music, saves, districts or title menu opens.
-- **Accessibility:** Settings â–¸ Camera â–¸ "Colour-blind radar (cars blue)" covers the dash radar and the clean-HUD radar. Screen shake, dash flashes, subtitle sizes and HUD scale were already in.
+- **Accessibility:** Settings ▸ Camera ▸ "Colour-blind radar (cars blue)" covers the dash radar and the clean-HUD radar. Screen shake, dash flashes, subtitle sizes and HUD scale were already in.
 - **README:** the campaign and Free Roam modes, a keyboard and gamepad controls table, the settings and accessibility options, the save folder and the Unity version.
 - **Texture upscaling (S10-T06):** still skipped until the client decides.
 
@@ -48,17 +48,17 @@ Plan: `Prompts/29_release_polish.md`.
 - Every gamepad binding, and moving through the menus with a pad (focus, A to select).
 - The colour-blind radar's look on the dash: in some district palettes the nearest blue may be dark.
 
-## Decomp follow-up ports: game over, crash damage, ped hits, kind 13, sky â€” DONE (2026-11-28)
-Ported the Verified items from `Prompts/DECOMP_FOLLOWUP.md` (decoded in DECOMP_LOG "follow-up 1â€“5" to "8â€“11"), one commit each.
+## Decomp follow-up ports: game over, crash damage, ped hits, kind 13, sky — DONE (2026-11-28)
+Ported the Verified items from `Prompts/DECOMP_FOLLOWUP.md` (decoded in DECOMP_LOG "follow-up 1–5" to "8–11"), one commit each.
 
 **Done**
 - **Kind 13 (ZOO)** wins at **40** kills (`JobRules.KillQuota`). Kinds 10 and 13 have a 5:00 job clock.
-- **Sky** (`SkyPanorama.shader`): screen-space like DOS. The 320-pixel image spans one 320-pixel DOS screen (eye 256 from it) and repeats every 90Â° of turn. DOS scrolls in 4-pixel steps; we scroll smoothly.
-- **Crash damage** (`CabDamage`, Settings â–¸ Gameplay â–¸ "Crash damage", default Original):
-  - Walls: a head-on hit (within 45Â° of the normal) costs velocity >> 7 points of 400 (68 m/s = 1%); a glancing hit costs nothing.
-  - Cars: only side hits cost points, (mass / 10) Ã— (car speed value / 4), with the mass from ENEMY.ENC (`EnemyTables.Mass`). The side test is our stand-in (headings more than 45Â° apart).
+- **Sky** (`SkyPanorama.shader`): screen-space like DOS. The 320-pixel image spans one 320-pixel DOS screen (eye 256 from it) and repeats every 90° of turn. DOS scrolls in 4-pixel steps; we scroll smoothly.
+- **Crash damage** (`CabDamage`, Settings ▸ Gameplay ▸ "Crash damage", default Original):
+  - Walls: a head-on hit (within 45° of the normal) costs velocity >> 7 points of 400 (68 m/s = 1%); a glancing hit costs nothing.
+  - Cars: only side hits cost points, (mass / 10) × (car speed value / 4), with the mass from ENEMY.ENC (`EnemyTables.Mass`). The side test is our stand-in (headings more than 45° apart).
   - "Ours" keeps step 13's curve.
-- **Pedestrian hits** (`PedHits.cs`, Settings â–¸ Gameplay â–¸ "Pedestrian hit rule", default Original): every contact kills (no shove) and halves the cab's speed. Peds gib from 22.6 m/s and fall below that. "Ours" keeps step 14's rule.
+- **Pedestrian hits** (`PedHits.cs`, Settings ▸ Gameplay ▸ "Pedestrian hit rule", default Original): every contact kills (no shove) and halves the cab's speed. Peds gib from 22.6 m/s and fall below that. "Ours" keeps step 14's rule.
 - **Game over** (`GameOverSequence.cs`):
   - the EXE's "GAME OVER" string at DOS (96, 88);
   - 10 DAMAGE.SPR cracks, one per 1/12 s, with 44MAG.VOC (cockpit view only), then 20 more steps;
@@ -67,7 +67,7 @@ Ported the Verified items from `Prompts/DECOMP_FOLLOWUP.md` (decoded in DECOMP_L
 
 **Verified**
 - Formats tests: 657 pass.
-- `CrashTest`: PASS, with new checks for the original rule (head-on 68 m/s = 1.00%, 15 m/s = 0, 60Â° glancing = 0).
+- `CrashTest`: PASS, with new checks for the original rule (head-on 68 m/s = 1.00%, 15 m/s = 0, 60° glancing = 0).
 - `PedHitTest`: PASS, with new checks for the original rule (2/5/15 m/s all kill and fall, no shoves; 30 m/s gibs).
 - `CampaignTest.StoryBatch`: PASS (the sequence reaches FOLDERF6 after 10 cracks).
 - `FidelityTest` sky shot in WCITY renders the panorama.
@@ -78,12 +78,12 @@ Ported the Verified items from `Prompts/DECOMP_FOLLOWUP.md` (decoded in DECOMP_L
 - The car side-hit test.
 - Whether a parked cab kills a ped who walks into it (we still need 0.5 m/s).
 
-## Step 28 (story part, S28-T01/T03/T04/T05): saves, game over, passwords â€” DONE (2026-11-27)
+## Step 28 (story part, S28-T01/T03/T04/T05): saves, game over, passwords — DONE (2026-11-27)
 **Done**
-- **Saves** (`CampaignSaves.cs`, our design): JSON of `CampaignState` plus the cab's integrity (`CampaignState.integrity`), one file per slot in `Application.persistentDataPath/Saves` (`save_auto.json`, `save_1â€¦3.json`; written to a temp file, then replaced). The autosave is written on every district entry (not in the SCITY tunnel). Pause â–¸ **Save / Load** (Campaign only; replaces "Change district" there): each slot's summary with Save here / Load. Title â–¸ Continue campaign loads the newest slot (the old PlayerPrefs copy is the fallback). A load puts its integrity back on the cab. Batch mode (the test harnesses) writes to `%TEMP%/QuarantineTestSaves` instead, so tests never touch the player's saves.
+- **Saves** (`CampaignSaves.cs`, our design): JSON of `CampaignState` plus the cab's integrity (`CampaignState.integrity`), one file per slot in `Application.persistentDataPath/Saves` (`save_auto.json`, `save_1…3.json`; written to a temp file, then replaced). The autosave is written on every district entry (not in the SCITY tunnel). Pause ▸ **Save / Load** (Campaign only; replaces "Change district" there): each slot's summary with Save here / Load. Title ▸ Continue campaign loads the newest slot (the old PlayerPrefs copy is the fallback). A load puts its integrity back on the cab. Batch mode (the test harnesses) writes to `%TEMP%/QuarantineTestSaves` instead, so tests never touch the player's saves.
 - **.GAM import skipped**: no occupied original save to verify a field layout against.
-- **Game over** (our design at the time; the original's cab-destroyed path is now decoded in DECOMP_LOG "follow-up 1â€“5": GAME OVER text, 10 screen cracks, the FOLDERF5/F6 pictures, any key, then a new-game reset to the options menu; no continue): in a campaign a wreck no longer respawns (`CabDamage.respawnOnWreck` off). The blast plays for the wreck delay, then time stops under a GAME OVER screen with "Load last save" (the newest slot) and "Back to the title". Free Roam keeps its respawn. A job clock-out stays a job failure only (0x2FBDC(3) is a HUD ticker message, S28 board decision).
-- **Passwords** (BACKLOG B3/G8): Gameplay â–¸ "Campaign: accept alternate passwords", off by default. Off: only the EXE's password, by the original's rule (prefix match; its key table types capitals only, so typed text is upper-cased). On: also `Campaign.AlsoAccepted`, which holds WCITY's "KEMO CITY IS A â€¦" and "KEMO SITY â€¦" (whole match, any case) and the unverified numeric codes. **Change:** the numeric codes used to be always accepted; they are now behind this setting as well.
+- **Game over** (our design at the time; the original's cab-destroyed path is now decoded in DECOMP_LOG "follow-up 1–5": GAME OVER text, 10 screen cracks, the FOLDERF5/F6 pictures, any key, then a new-game reset to the options menu; no continue): in a campaign a wreck no longer respawns (`CabDamage.respawnOnWreck` off). The blast plays for the wreck delay, then time stops under a GAME OVER screen with "Load last save" (the newest slot) and "Back to the title". Free Roam keeps its respawn. A job clock-out stays a job failure only (0x2FBDC(3) is a HUD ticker message, S28 board decision).
+- **Passwords** (BACKLOG B3/G8): Gameplay ▸ "Campaign: accept alternate passwords", off by default. Off: only the EXE's password, by the original's rule (prefix match; its key table types capitals only, so typed text is upper-cased). On: also `Campaign.AlsoAccepted`, which holds WCITY's "KEMO CITY IS A …" and "KEMO SITY …" (whole match, any case) and the unverified numeric codes. **Change:** the numeric codes used to be always accepted; they are now behind this setting as well.
 - **Cutscenes wired**: New campaign = `Cutscene.PlayIntro`, then KCITY (`QuarantineBoot.NewCampaign`). Leaving the tunnel after WCITY = `Cutscene.PlayEnding`, then the title; the IMGUI ending stub is gone.
 - Test: `CampaignTest.StoryBatch` (play mode, no `-quit`).
 
@@ -104,10 +104,10 @@ Ported the Verified items from `Prompts/DECOMP_FOLLOWUP.md` (decoded in DECOMP_L
 - Integrity is not carried between districts (a new district starts at 100 %, as before). Only a load restores it.
 - The Save / Load page and the game-over screen were not looked at by hand.
 
-## Step 28 (cutscene part, S28-T02): FLI decoder, intro and ending â€” DONE (2026-11-27)
+## Step 28 (cutscene part, S28-T02): FLI decoder, intro and ending — DONE (2026-11-27)
 **Done**
 - **Formats** `FliDecoder.cs`: FLI/FLC chunk decoder from the Autodesk layout (COLOR_64, COLOR_256, BLACK, BRUN, DELTA_FLI, DELTA_FLC, COPY; PSTAMP skipped). `StoryScript`: still order, credit names and both story texts read from SKIPIT.EXE, and the EXE's scroll renderer (centred FONT.SPR lines brightening the picture). Not copied from any reference repo (quarantine-decode is GPL).
-- **`Cutscene.cs`** (API unchanged: `PlayIntro(done)` / `PlayEnding(done)`; added `Playing` and `Begin(dataPath, intro, done)` for tests). Its own host object and OnGUI screen (320Ã—200 at 4:3), decoding at run time. Intro: DRAKESS4/2/3/6, INTRO.FLI, opening text over its last frame. Ending: END.FLI, ENDSS2/3, ENDSS4 with the ending text over it, CRED1â€“4. Esc/Enter/click skips a section, holding any key 1 s skips all. No data â†’ `done` at once. Timings from the EXE (18 Hz timer, docs/FORMATS.md "Cutscenes").
+- **`Cutscene.cs`** (API unchanged: `PlayIntro(done)` / `PlayEnding(done)`; added `Playing` and `Begin(dataPath, intro, done)` for tests). Its own host object and OnGUI screen (320×200 at 4:3), decoding at run time. Intro: DRAKESS4/2/3/6, INTRO.FLI, opening text over its last frame. Ending: END.FLI, ENDSS2/3, ENDSS4 with the ending text over it, CRED1–4. Esc/Enter/click skips a section, holding any key 1 s skips all. No data → `done` at once. Timings from the EXE (18 Hz timer, docs/FORMATS.md "Cutscenes").
 - Tests: `FliDecoderTests` (6), `CutsceneTest.RunBatch`.
 
 **Verified**
@@ -122,11 +122,11 @@ Ported the Verified items from `Prompts/DECOMP_FOLLOWUP.md` (decoded in DECOMP_L
 - TITLE.FLI (the title-screen loop) is not part of `PlayIntro`.
 - Brightening tables use the nearest palette colour (FORMATS.md Open question 28).
 
-## Step 27: special jobs â€” DONE (2026-11-27)
+## Step 27: special jobs — DONE (2026-11-27)
 The story missions: a job is a special fare = FARE%d.ENC dialogue (A/B) + a MISSIL%d.IMG record + a fixed state machine per kind (docs/DECOMP_LOG.md "mission scripting").
 
 **Done**
-- **Formats** (`Jobs.cs`): `MissilFile` (box, pay, count, 9-value actor lines; actors capped at what the record holds), `SpecialJob` (A/B blocks paired by position, kind + record from the offer's hex digits, text without the digits, missing-line fallback), `JobRules` (job clocks 50:00 / 30:00 for kind 3 / 5:00 for kinds 8 and 9, extra fare time, the progress byte: win = next index, fail = bit 7 â†’ B text, the lump grid).
+- **Formats** (`Jobs.cs`): `MissilFile` (box, pay, count, 9-value actor lines; actors capped at what the record holds), `SpecialJob` (A/B blocks paired by position, kind + record from the offer's hex digits, text without the digits, missing-line fallback), `JobRules` (job clocks 50:00 / 30:00 for kind 3 / 5:00 for kinds 8 and 9, extra fare time, the progress byte: win = next index, fail = bit 7 → B text, the lump grid).
 - **Offer:** when the cooldown is below 0 the next passenger is the district's next job: its A or B text on the passenger screen, the record's box as the destination, the record's pay as the price, the kind's extra fare time; the cooldown goes to 1 (two ordinary fares between jobs).
 - **`JobSystem`** (per kind): 1 = one target from the first actor line at the destination; 3 = every actor line's target at its cell; 8 = the hoverboy rival (behaviour Unknown: a parked stand-in from the actor line); 9 = 15 one-hit objects on the decoded grid; 5 = bomb run, 11 = box drop (E drops; inside the box wins, outside loses; kind 5's clock running out does 100 damage in the cab); 7 = delivery (stop in the box: on time pays, late pays 0); 6 = RING O TREES (armed thugs appear near the box, win at 30 kills); 10, 12, 13 play like 6 (stand-in). Job clock ticks once a second; at 0:00 the job fails. HUD job message: title, clock, goal and the job's "contents" line.
 - **Results:** a win pays the record's pay and advances the index; a fail or late delivery sets bit 7 so the B text is offered next. The district's last job (first value under 20) makes its password known and stops fares (fare gate 0).
@@ -134,49 +134,49 @@ The story missions: a job is a special fare = FARE%d.ENC dialogue (A/B) + a MISS
 - Tests: `JobTests` (3: MISSIL parsing, progress byte and clocks, every district's 7/7/9/11/8 jobs and records), `CampaignTest.JobsBatch`.
 
 **Verified**
-- `CampaignTest.JobsBatch` PASS: the first job of every kind in the shipped files (1, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13) offered and won, paying exactly the record's pay (500 or 1000) and advancing the index; KCITY job 0 failed by clock â†’ bit 7 â†’ re-offered with the B text â†’ won; KCITY's last job (kind 3, 4 targets) made the password known and stopped fares.
+- `CampaignTest.JobsBatch` PASS: the first job of every kind in the shipped files (1, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13) offered and won, paying exactly the record's pay (500 or 1000) and advancing the index; KCITY job 0 failed by clock → bit 7 → re-offered with the B text → won; KCITY's last job (kind 3, 4 targets) made the password known and stopped fares.
 - The briefing screen looked at (CITY job 0: offer line without its code digits, passenger figure, $500 in the fare box). The HUD job message is IMGUI (not rendered in batch); its text is logged, e.g. "TANKER 30:00 targets left 3".
 - Regression: 651 xUnit; CampaignTest fares, shops and foundation, FareTest, WeaponTest, AI profile soak, traffic and ped soaks, Boot play test all PASS.
-- **Data finding (FORMATS.md Open question 27):** kinds 10â€“13 do ship (DECOMP_LOG says they don't); two B blocks are labelled "A"; FARE1 has a 5- and a 7-line block.
+- **Data finding (FORMATS.md Open question 27):** kinds 10–13 do ship (DECOMP_LOG says they don't); two B blocks are labelled "A"; FARE1 has a 5- and a 7-line block.
 
 **Shortcuts / open**
 - Targets stand still (the original's attack mode 6 wanders inside the box); targets with no mapped sprite bank borrow the first one; lumps and the hoverboy are drawn as vehicles.
 - Job thugs appear on walkways near the box (or near the cab in parkland) instead of dropping from the sky.
-- Kinds 10, 12, 13 win at 30 kills (our stand-in). Now decoded (DECOMP_LOG "follow-up 6â€“7", not ported yet): 10 = dropper, 30 kills; 13 = dropper, **40** kills; 12 = a crowd, 30 kills. The hoverboy's behaviour (0x13614) is decoded too: it bobs, steers to goals, fires homing missiles in JCITY, and 22-cal hits take 1 hp each.
+- Kinds 10, 12, 13 win at 30 kills (our stand-in). Now decoded (DECOMP_LOG "follow-up 6–7", not ported yet): 10 = dropper, 30 kills; 13 = dropper, **40** kills; 12 = a crowd, 30 kills. The hoverboy's behaviour (0x13614) is decoded too: it bobs, steers to goals, fires homing missiles in JCITY, and 22-cal hits take 1 hp each.
 - The bomb/box throw isn't simulated: it lands 3 m ahead. The refusal line isn't used (no decline mechanic is decoded).
-- A job clock reaching 0:00 fails the job. (Corrected 2026-11-28: the original's `0x2FBDC(3)` is only a HUD ticker message; at 0:00 it drops the job and play goes on, no game over. See DECOMP_LOG "follow-up 1â€“5".)
+- A job clock reaching 0:00 fails the job. (Corrected 2026-11-28: the original's `0x2FBDC(3)` is only a HUD ticker message; at 0:00 it drops the job and play goes on, no game over. See DECOMP_LOG "follow-up 1–5".)
 
-## Step 26: shops and bays â€” DONE (2026-11-27)
+## Step 26: shops and bays — DONE (2026-11-27)
 In Campaign, fare cash buys weapons, ammo, repairs, batteries, armour and nitro in the two bay shops, and the cab fires what you bought. Free Roam's weapons sandbox (step 18) keeps its settings.
 
 **Done**
-- **Formats** (`Shops.cs`): `ShopTables` reads GAME.ENC words 5â€“124 (30 weapon entries: price, damage, max ammo, ammo price) and 125â€“172 (12 repair entries), BSTOCK.ENC (stock per district), and the item text from SKIPIT.EXE at runtime only (DS:3CB8 / DS:3D94, '#' = line break, up to 5 lines). Prices as decoded (row 5 ammo = ceil(quantity / word 2), repairs 5 per unit). `Shop`: install (full ammo, select the row except the roof gun row), ammo capped at max, repairs +4 % per unit up to 100, batteries/armour/nitro filled to their maximum; nothing is taken unless the whole purchase is affordable.
-- **Shop screens** (`ShopScreen`): the original WEAPKING.IMG / REPAIRMA.IMG with FONT.SPR text: fitted rows (weapons) or stock (repair) in the left bars, the item's text in the box, its price after "$", money and integrity in their fields. Keys (ours; the picture shows CYCLE â†â†’, BUY â†µ, EXIT ESC): Up/Down row, Left/Right item (repairs: amount), Enter buy, F1â€“F7 / F1â€“F4 tabs (CANNON and FIRE both open the hood row, Likely), Esc leave. Entering a bay pauses play; leaving puts the cab 6 m outside the bay face, facing out.
-- **Campaign weapons** (`WeaponSystem`): rows 0â€“5 from the inventory with the decoded damage (word 1), max ammo (word 2) and reloads (DS:7038). Ctrl fires the selected row, Alt picks the next fitted row 0â€“4, Space fires the row-5 roof gun, Tab uses a nitro (87.5 m/s for 2 s; the map stays on M in Campaign). Shots now carry their own damage and hit/blast radius, so an item can differ from the stand-in it looks like. HUD shows the fitted item and ammo.
+- **Formats** (`Shops.cs`): `ShopTables` reads GAME.ENC words 5–124 (30 weapon entries: price, damage, max ammo, ammo price) and 125–172 (12 repair entries), BSTOCK.ENC (stock per district), and the item text from SKIPIT.EXE at runtime only (DS:3CB8 / DS:3D94, '#' = line break, up to 5 lines). Prices as decoded (row 5 ammo = ceil(quantity / word 2), repairs 5 per unit). `Shop`: install (full ammo, select the row except the roof gun row), ammo capped at max, repairs +4 % per unit up to 100, batteries/armour/nitro filled to their maximum; nothing is taken unless the whole purchase is affordable.
+- **Shop screens** (`ShopScreen`): the original WEAPKING.IMG / REPAIRMA.IMG with FONT.SPR text: fitted rows (weapons) or stock (repair) in the left bars, the item's text in the box, its price after "$", money and integrity in their fields. Keys (ours; the picture shows CYCLE ←→, BUY ↵, EXIT ESC): Up/Down row, Left/Right item (repairs: amount), Enter buy, F1–F7 / F1–F4 tabs (CANNON and FIRE both open the hood row, Likely), Esc leave. Entering a bay pauses play; leaving puts the cab 6 m outside the bay face, facing out.
+- **Campaign weapons** (`WeaponSystem`): rows 0–5 from the inventory with the decoded damage (word 1), max ammo (word 2) and reloads (DS:7038). Ctrl fires the selected row, Alt picks the next fitted row 0–4, Space fires the row-5 roof gun, Tab uses a nitro (87.5 m/s for 2 s; the map stays on M in Campaign). Shots now carry their own damage and hit/blast radius, so an item can differ from the stand-in it looks like. HUD shows the fitted item and ammo.
 - **One enemy projectile system:** step 18's stand-in hostile guns now fire `HazardSystem.FireEnemy` (decoded speeds 64/96 and ENEMY.ENC damage, as B1) instead of a copy in `WeaponSystem`.
 - Tests: `ShopTests` (4: DECOMP prices/stats, BSTOCK per district, item text shape, purchases), `CampaignTest.ShopsBatch`.
 
 **Verified**
-- `CampaignTest.ShopsBatch` PASS in all five road districts: the cab touching the weapons-bay face is in that bay; the first stocked item (gel lobber) costs exactly 549 with 300/300 ammo and its row selected; 18 rounds fired in 1 s; the top-up cost exactly 18 Ã— 1; repairs from 50 % reached 100 for 65 (13 units Ã— 5).
+- `CampaignTest.ShopsBatch` PASS in all five road districts: the cab touching the weapons-bay face is in that bay; the first stocked item (gel lobber) costs exactly 549 with 300/300 ammo and its row selected; 18 rounds fired in 1 s; the top-up cost exactly 18 × 1; repairs from 50 % reached 100 for 65 (13 units × 5).
 - Both shop screens looked at (KCITY): every field inside its box, the 5-line text fits.
-- Regression: 648 xUnit; WeaponTest PASS (Free Roam sandbox unchanged; return fire now all through HazardSystem: Original 19 hostile shots / 12 hits in 2 min, Calm 0; 5-min soak pools flat 23 â†’ 23, drained), HostileTest soak, AI profile Original soak, CampaignTest foundation + fares, FareTest, traffic and ped soaks, Boot play test all PASS.
+- Regression: 648 xUnit; WeaponTest PASS (Free Roam sandbox unchanged; return fire now all through HazardSystem: Original 19 hostile shots / 12 hits in 2 min, Calm 0; 5-min soak pools flat 23 → 23, drained), HostileTest soak, AI profile Original soak, CampaignTest foundation + fares, FareTest, traffic and ped soaks, Boot play test all PASS.
 
 **Shortcuts / open**
-- Most items fly like one of step 18's six stand-ins: the gel stream, mortar arcs, missile flights, the multi-target charge, mine throws (all dropped behind) and slot 17's 3-way shot aren't ported. Photon spinner damage is Unknown (plasma stand-in; still Unknown after follow-up 7, `0x354B4` not read); remote bomber (64 m box kill) and bumper bombs (instant kill) use their decoded effects. Roof gun bursts of 4â€“6 aren't ported (steady fire).
+- Most items fly like one of step 18's six stand-ins: the gel stream, mortar arcs, missile flights, the multi-target charge, mine throws (all dropped behind) and slot 17's 3-way shot aren't ported. Photon spinner damage is Unknown (plasma stand-in; still Unknown after follow-up 7, `0x354B4` not read); remote bomber (64 m box kill) and bumper bombs (instant kill) use their decoded effects. Roof gun bursts of 4–6 aren't ported (steady fire).
 - Batteries are bought and stored but nothing uses them yet (the original's power grid isn't decoded).
 - The repair screen shows only the first line of the repair text plus the amount.
 
-## Step 25: campaign fares â€” DONE (2026-11-27)
+## Step 25: campaign fares — DONE (2026-11-27)
 In Campaign, fares follow the decoded original rules (docs/DECOMP_LOG.md "fares"); Free Roam keeps step 17's rules (shared code, separate behaviour).
 
 **Done**
-- **Formats** (`Fares.cs`): `FareRules.CampaignLimitSeconds` (WCITY: elapsed + 600 s while the fare gate is under 20), `LateFare` (âˆ’10 per second past the limit, down to 0), `PayStep` (5 per frame, 1 below 5), and `FareDestinationScan` (persistent MAP cursor, stop at a marker 60â€“63 cell when rand < 20 of 256, accept 8â€“49 cells and not the cab's own cell). `OriginalAi.MarkerKind` 60â€“63 = `Fare`.
-- **Who hails:** markers 60â€“63 spawn waiting fares from the original's marker scan, only in Campaign and only while the fare gate (`CampaignState.fareGate`, DS:38DC, starts at 60) is non-zero. Under the other car AI profiles the Campaign still runs the scan for fares only, and with marker actors switched off too, so fares never disappear. Waiting fares hail until picked up and don't scatter. Ambient (step 09/22) hailers don't hail in Campaign.
-- **Fare flow** (`FareSystem`, Campaign branch): stop in the fare's cell â†’ passenger screen, ordinary fare from FARE.ENC (`rand % 80 + 1`), destination from the scan, price = rate Ã— cells Â± 3 %, limit = 30 + rand%10 s + factor Ã— cellsÂ·11/10 / 100. Stop in the destination cell: on time = price, late = decayed fare. Stop in another fare cell: nothing paid, passenger stays. The payout counts into `CampaignState.cash` at the original's rate; each finished fare lowers the cooldown (`fareCooldown`) by 1. The dash shows the running fare while riding, the cash otherwise.
-- Tests: `CampaignFareTests` (7: DECOMP examples CITY 30 cells = 584â€“618 and 53â€“62 s, KCITY 76â€“85 s; WCITY 600 s; late decay; payout; 8â€“49 acceptance; the scan on a synthetic map; every road district has fare markers). `CampaignTest.FaresBatch`.
+- **Formats** (`Fares.cs`): `FareRules.CampaignLimitSeconds` (WCITY: elapsed + 600 s while the fare gate is under 20), `LateFare` (−10 per second past the limit, down to 0), `PayStep` (5 per frame, 1 below 5), and `FareDestinationScan` (persistent MAP cursor, stop at a marker 60–63 cell when rand < 20 of 256, accept 8–49 cells and not the cab's own cell). `OriginalAi.MarkerKind` 60–63 = `Fare`.
+- **Who hails:** markers 60–63 spawn waiting fares from the original's marker scan, only in Campaign and only while the fare gate (`CampaignState.fareGate`, DS:38DC, starts at 60) is non-zero. Under the other car AI profiles the Campaign still runs the scan for fares only, and with marker actors switched off too, so fares never disappear. Waiting fares hail until picked up and don't scatter. Ambient (step 09/22) hailers don't hail in Campaign.
+- **Fare flow** (`FareSystem`, Campaign branch): stop in the fare's cell → passenger screen, ordinary fare from FARE.ENC (`rand % 80 + 1`), destination from the scan, price = rate × cells ± 3 %, limit = 30 + rand%10 s + factor × cells·11/10 / 100. Stop in the destination cell: on time = price, late = decayed fare. Stop in another fare cell: nothing paid, passenger stays. The payout counts into `CampaignState.cash` at the original's rate; each finished fare lowers the cooldown (`fareCooldown`) by 1. The dash shows the running fare while riding, the cash otherwise.
+- Tests: `CampaignFareTests` (7: DECOMP examples CITY 30 cells = 584–618 and 53–62 s, KCITY 76–85 s; WCITY 600 s; late decay; payout; 8–49 acceptance; the scan on a synthetic map; every road district has fare markers). `CampaignTest.FaresBatch`.
 
 **Verified**
-- `CampaignTest.FaresBatch` PASS in CITY, KCITY, PCITY, JCITY and WCITY: the marker scan spawns a waiting fare; no ambient hailers; pick-up; destination is a fare cell 8â€“49 cells away; on-time delivery pays exactly the price (e.g. CITY 33.4 cells â†’ 680, limit 59 s) and drops the cooldown by 1; 30 s late pays price âˆ’ 300 (e.g. WCITY 530 â†’ 230); a stop at another fare cell pays 0 and keeps the passenger.
+- `CampaignTest.FaresBatch` PASS in CITY, KCITY, PCITY, JCITY and WCITY: the marker scan spawns a waiting fare; no ambient hailers; pick-up; destination is a fare cell 8–49 cells away; on-time delivery pays exactly the price (e.g. CITY 33.4 cells → 680, limit 59 s) and drops the cooldown by 1; 30 s late pays price − 300 (e.g. WCITY 530 → 230); a stop at another fare cell pays 0 and keeps the passenger.
 
 **Shortcuts / open**
 - Special jobs (when the cooldown is below 0) are step 27: until then every passenger is an ordinary fare, and a late job's 0 pay isn't modelled.
@@ -185,13 +185,13 @@ In Campaign, fares follow the decoded original rules (docs/DECOMP_LOG.md "fares"
 - The pick-up speed test uses step 17's 10 units/s (the original's unit is Likely the dash speed value).
 - The original alternates two hail frames every 10 frames; we reuse the step 09 wave animation.
 
-## Step 20: fidelity gaps â€” DONE (2026-11-27)
-**The user approved all Original-look changes** (2026-11-27). Each item has a live toggle in **Settings â–¸ Graphics**; all default **on**. Pairs: `Quarantine.Editor.FidelityTest.ShotsBatch -outDir <dir>` (street / high / oblique per district; images contain game art, keep them out of the repo).
+## Step 20: fidelity gaps — DONE (2026-11-27)
+**The user approved all Original-look changes** (2026-11-27). Each item has a live toggle in **Settings ▸ Graphics**; all default **on**. Pairs: `Quarantine.Editor.FidelityTest.ShotsBatch -outDir <dir>` (street / high / oblique per district; images contain game art, keep them out of the repo).
 
 **Done**
 - **Roof fill** (T01): Seabrook's `roofPatches` + `enclosedRoofCells` (MIT) ported into `DistrictMesh.BuildRoofs()`, separate from `BuildCell` so lanes, walkways and `SupportZ` never see roofs. Built into per-chunk `Roofs` children (no collider) so the toggle is live. Street views are pixel-identical (the original's camera is below roofs); high and oblique views lose the sky showing through building tops.
-- **Distance darkening** (T02): Formats `DistrictRender` reads the DATA%d.DAT shade colour and SKIPIT.EXE's 16 remap weights (DS:8C5A) and 64 depth bands (DS:8C7A) (offsets from Seabrook, values checked: weights 0â€“15, bands 0â†’15). Shader keyword `QUARANTINE_DEPTHSHADE` (district and vehicle shaders, Original mode only): band = min(4Â·depth/110, 63), blend toward the shade colour by weight/16. **Darkening reach** slider from **original (108 m, default)**, where the DOS renderer's 7Ã—7-cell view ends, up to **unlimited** (no darkening; verified pixel-identical to darkening off).
-- **Sky panorama** (T03): the upper 320Ã—100 of `*SKY.IMG` through the gameplay palette (as SKIPIT), on a camera-following sphere drawn first (`Quarantine/SkyPanorama`, `SkyPanorama.cs`, works in the rear-view inset). Wraps once around 360Â° (Seabrook); vertical placement from the DOS projection (horizon mid-screen, top row at slope 100/256). SCITY (panorama flag 0) gets the palette entry nearest its shade colour.
+- **Distance darkening** (T02): Formats `DistrictRender` reads the DATA%d.DAT shade colour and SKIPIT.EXE's 16 remap weights (DS:8C5A) and 64 depth bands (DS:8C7A) (offsets from Seabrook, values checked: weights 0–15, bands 0→15). Shader keyword `QUARANTINE_DEPTHSHADE` (district and vehicle shaders, Original mode only): band = min(4·depth/110, 63), blend toward the shade colour by weight/16. **Darkening reach** slider from **original (108 m, default)**, where the DOS renderer's 7×7-cell view ends, up to **unlimited** (no darkening; verified pixel-identical to darkening off).
+- **Sky panorama** (T03): the upper 320×100 of `*SKY.IMG` through the gameplay palette (as SKIPIT), on a camera-following sphere drawn first (`Quarantine/SkyPanorama`, `SkyPanorama.cs`, works in the rear-view inset). Wraps once around 360° (Seabrook); vertical placement from the DOS projection (horizon mid-screen, top row at slope 100/256). SCITY (panorama flag 0) gets the palette entry nearest its shade colour.
 - **Animated walls** (T04): materials with TEXTURE flag 4 take ANIM%d.DAT rows in bank/image order; wall vertices carry the slot (uv1.w), `WallAnimator` runs the DOS phase clock (0x3609C: a phase step every 3 ticks at 35 Hz; a sequence advances when `phase & mask == 0`). Slots per district: CITY 8, KCITY 8, PCITY 3, JCITY 10, WCITY 7, SCITY 1.
 - **Missing images** (T05, partly): placements and wall textures the bank doesn't have (14 CITY placement records used by hundreds of cells; 7 wall refs to images 12/13) are no longer drawn, as Seabrook does: the magenta squares all over Old Kemo are gone. The debug-tiles import still shows magenta; unresolved walls keep their colliders.
 - **Lane heights** (T06): 9 floor-height samples per lane edge (`SupportZ` along the curve), so cars follow stepped ramps inside a cell. `SupportZ` now caches each cell's upward floors.
@@ -199,10 +199,10 @@ In Campaign, fares follow the decoded original rules (docs/DECOMP_LOG.md "fares"
 
 **Verified**
 - 636 xUnit pass. Unity batches PASS: drive (3 districts), traffic soak and ped soak (1 min per district), guidance, fares, Boot-scene play test, KCITY play test.
-- Traffic floor mismatches (1-minute soak, before â†’ after): CITY 28 â†’ 14, KCITY 3 â†’ 3, PCITY 0 â†’ 0, JCITY 5 â†’ 5, WCITY 5 â†’ 2.
+- Traffic floor mismatches (1-minute soak, before → after): CITY 28 → 14, KCITY 3 → 3, PCITY 0 → 0, JCITY 5 → 5, WCITY 5 → 2.
 - Before/after pairs rendered for every item in all six districts and looked at.
 
-**Why images are missing:** not a ripping problem. `OBJECTS.SPR`, `WALL2.SPR`, `JWALL6.SPR`, `CITY.BLK` and `SCITY.BLK` are byte-identical (SHA-1) in the CD install, the extracted CD and the DOS release, and every byte of each parses. The original's own data points past the end of complete files: CITY.BLK placement records use OBJECTS.SPR images 23â€“48 when it holds 23 (0â€“22), three wall materials ask for images 12/13 of 12-image banks, and SCITY.MAP uses block ID 19 with no BLK slot. Most likely authoring leftovers (art removed or renumbered after the maps were built). What the DOS engine shows there is still to be seen in the running game.
+**Why images are missing:** not a ripping problem. `OBJECTS.SPR`, `WALL2.SPR`, `JWALL6.SPR`, `CITY.BLK` and `SCITY.BLK` are byte-identical (SHA-1) in the CD install, the extracted CD and the DOS release, and every byte of each parses. The original's own data points past the end of complete files: CITY.BLK placement records use OBJECTS.SPR images 23–48 when it holds 23 (0–22), three wall materials ask for images 12/13 of 12-image banks, and SCITY.MAP uses block ID 19 with no BLK slot. Most likely authoring leftovers (art removed or renumbered after the maps were built). What the DOS engine shows there is still to be seen in the running game.
 
 **Optional user check**
 - In the running original (`tools/run_original.bat`), at the cells listed in FORMATS.md Open questions 0, 0b, 1: what is drawn where the CITY placements and wall images 12/13 are missing, what SCITY's block-ID-19 cells look like, and whether the Underground has traffic or pedestrians. Also the sky: how far it scrolls per turn and how high the skyline sits.
@@ -213,24 +213,24 @@ In Campaign, fares follow the decoded original rules (docs/DECOMP_LOG.md "fares"
 - Depth shading blends continuously; DOS snaps to the nearest palette entry (needs indexed textures).
 - Remaining traffic floor mismatches are most likely cars under decks (`SupportZ` returns the street level).
 
-## Step 22: AI profiles â€” DONE (2026-11-27)
+## Step 22: AI profiles — DONE (2026-11-27)
 - **Built (our design, docs/TRAFFIC.md "AI profiles" and "Reactive aggression"):**
   - **Smart** cars: Original's turn weights and hostile drivers on our density spawning; A* route planning on the lane graph (step 23's search, now shared as `TrafficSystem.AStar`, with car costs for queues and dead ends); re-plan after 3 s in a queue; yield to the cab's predicted path at junctions; coordinated hostiles (one rams, the others box the cab in). Smart peds: time-gap crossing, scatter sideways from the cab's line, gather at wrecks/corpses, kerb hails at a slow cab.
-  - **Gentle**: no hostile drivers, 2Ã— gap and headway, yield to the cab, pull aside when tailgated. Gentle peds: never cross in front of the cab, flee from 2Ã— as far.
+  - **Gentle**: no hostile drivers, 2× gap and headway, yield to the cab, pull aside when tailgated. Gentle peds: never cross in front of the cab, flee from 2× as far.
   - **Reactive aggression** (`AggressionHeat`): +10 per ped killed, +15 per car attack (ram above the 5 m/s deadzone or weapon hit, once per car per second), +25 more for a wreck; nothing for self-defence; quiet time then linear decay. Heat drives the hostile share, chase radius, ram back-off, mine interval, ped flee radius and Original's armed thugs (from heat 30). Gentle reads heat as 0.
-  - Settings â–¸ Gameplay: Car AI and Pedestrian AI (all four), Hostile drivers (the maximum in Reactive), Aggression source, the two heat times. Hazards Auto = Mines + guns with Smart too.
+  - Settings ▸ Gameplay: Car AI and Pedestrian AI (all four), Hostile drivers (the maximum in Reactive), Aggression source, the two heat times. Hazards Auto = Mines + guns with Smart too.
   - Heat meter on the Clean HUD (Reactive only) and an F3 line (profiles, heat, quiet time, hostile share, self-defence hits, queued cars). Nothing new on the Original HUD.
 - **Shared fixes found by the new soak** (Original showed them before this step): hostile cars at most 1 m toward the kerb, ease their offset out before walls and back to the lane through junctions (they used to snap up to 3.5 m in a tick); peds that just cross (Original) never step onto a crosswalk with a car within 3 m of it.
 - **Verified:**
-  - `AiProfileSoakTest.ProfileSoakBatch -minutes 10` PASS: 5 districts Ã— 4 profiles, plus a live Calm â†’ Smart â†’ Gentle â†’ Original switch per district (0 jumps, 0 off-road, 0 errors). Every run: 0 off-road, 0 carâ€“ped overlaps, 0 jumps over 3 m, 0 ped wall/floor runs.
+  - `AiProfileSoakTest.ProfileSoakBatch -minutes 10` PASS: 5 districts × 4 profiles, plus a live Calm → Smart → Gentle → Original switch per district (0 jumps, 0 off-road, 0 errors). Every run: 0 off-road, 0 car–ped overlaps, 0 jumps over 3 m, 0 ped wall/floor runs.
     - Per 100 car-minutes, all districts: stuck respawns Calm 0.93, Original 8.26, **Smart 1.10**, Gentle 1.07. Share of car-ticks queued + waiting at junctions: Original 0.21 % + 4.58 %, **Smart 0.06 % + 0.96 %**, Calm 0.01 % + 1.07 %, Gentle 0.01 % + 1.16 %.
-    - Gentle: 0 hostile events, 0 hostile cars. Smart: 4â€“18 hostile events per district.
+    - Gentle: 0 hostile events, 0 hostile cars. Smart: 4–18 hostile events per district.
   - **Calm unchanged:** `TrafficTest.TrafficSoakBatch` and `PedTest.PedSoakBatch` (10 min) logs identical to the run on ed0700f before the change (apart from wall-clock times).
-  - `AiProfileSoakTest.HeatBatch` PASS (CITY): 3 kills â†’ 30, a ram â†’ 45, a weapon hit â†’ 60, a second ram within 1 s â†’ 60; share 0.60 and 96/150 hostile cars, each car's flag matching its roll; ramming/shooting a hostile car and killing a fighting thug leave heat at 60; a wreck â†’ 100; after the quiet time and decay heat 0, share 0, 0 hostile cars; Gentle stays 0; Fixed stays 0. Smart peds by a stopped cab and a fresh wreck: kerb hail and gathering both happened.
+  - `AiProfileSoakTest.HeatBatch` PASS (CITY): 3 kills → 30, a ram → 45, a weapon hit → 60, a second ram within 1 s → 60; share 0.60 and 96/150 hostile cars, each car's flag matching its roll; ramming/shooting a hostile car and killing a fighting thug leave heat at 60; a wreck → 100; after the quiet time and decay heat 0, share 0, 0 hostile cars; Gentle stays 0; Fixed stays 0. Smart peds by a stopped cab and a fresh wreck: kerb hail and gathering both happened.
   - Re-runs PASS: `AiProfileTest.OriginalSoakBatch -minutes 3`, `HostileTest.SoakBatch -minutes 3 -aggression Both`, `PedHitTest`, `WeaponTest`, `AiProfileTest.PedCombatSoakBatch -minutes 3`, `CleanHudTest` (two new heat shots). `DriveTest.CockpitRenderBatch`: `cockpit_spawn_original_1920x1080.png` **byte-identical** to `baseline_6000.6`.
 - **Unverified / not built:** Smart overtaking through the oncoming lane (not built: oncoming cars would not see it); scatter-sideways and gathering only checked by a scripted case, not by eye; Smart is not better than Calm on stuck respawns (only measured against Original, as asked); heat amounts and decay times are our guesses for feel; no play-mode feel test.
 
-## Step 24: campaign foundation â€” DONE (2026-11-27, branch ClC/step11-decomp-b79025)
+## Step 24: campaign foundation — DONE (2026-11-27, branch ClC/step11-decomp-b79025)
 - **Decoded** (DECOMP_LOG "the tunnel exit, the exit screen texts and the bay banks"):
   - the block-script table;
   - the tunnel exit: stay in a SCITY block-8 cell for 149 stepper ticks;
@@ -243,7 +243,7 @@ In Campaign, fares follow the decoded original rules (docs/DECOMP_LOG.md "fares"
 
   Tests: `CampaignTests` (EXE tables, an exit gate per district, block-8 cells near every tunnel start).
 - **Extra codes (user request):**
-  - every district also takes one numeric international code from a list the user found online (levels 2â€“5 and End = the exits of KCITY, PCITY, CITY, JCITY, WCITY);
+  - every district also takes one numeric international code from a list the user found online (levels 2–5 and End = the exits of KCITY, PCITY, CITY, JCITY, WCITY);
   - WCITY also takes "KEMO CITY IS A NICE PLACE TO VISIT" and the "KEMO SITY" easter egg (BACKLOG B3/G8).
 
   The numeric codes are **unverified**: neither known build (CD SKIPIT.EXE, DOS Q.EXE) contains them.
@@ -255,35 +255,35 @@ In Campaign, fares follow the decoded original rules (docs/DECOMP_LOG.md "fares"
     - the SCITY tunnel at the decoded start cell, then the exit to the next district, or an ending stub after WCITY;
     - an F8 debug panel.
   - Title: "New campaign" and "Continue campaign". The pause menu hides "Change district" in a campaign.
-  - Settings â–¸ Gameplay: "Campaign: passwords must be earned" (off by default). When on, every code is refused until the district's password is unlocked in play (step 27; the debug panel can grant it).
-- **Verified:** `CampaignTest.FoundationBatch` PASS (play mode, with graphics, no `-quit`; the harness turns on `runInBackground` and clears the editor's Error Pause). New campaign â†’ KCITY with 10 cash. In every district, driving into the exit bay wall opens the screen; three wrong tries close it; with "passwords must be earned" on, the real password is refused until unlocked. The right password lands at the decoded tunnel start (KCITY (58,7), PCITY (85,4), CITY (3,1), JCITY (90,2), WCITY (118,3)). Parking on a block-8 cell leaves for PCITY â†’ CITY â†’ JCITY â†’ WCITY â†’ the ending stub. Free Roam afterwards has no director; 0 errors.
+  - Settings ▸ Gameplay: "Campaign: passwords must be earned" (off by default). When on, every code is refused until the district's password is unlocked in play (step 27; the debug panel can grant it).
+- **Verified:** `CampaignTest.FoundationBatch` PASS (play mode, with graphics, no `-quit`; the harness turns on `runInBackground` and clears the editor's Error Pause). New campaign → KCITY with 10 cash. In every district, driving into the exit bay wall opens the screen; three wrong tries close it; with "passwords must be earned" on, the real password is refused until unlocked. The right password lands at the decoded tunnel start (KCITY (58,7), PCITY (85,4), CITY (3,1), JCITY (90,2), WCITY (118,3)). Parking on a block-8 cell leaves for PCITY → CITY → JCITY → WCITY → the ending stub. Free Roam afterwards has no director; 0 errors.
 - Regressions: `FreeRoamTest.SwitchBatch` PASS (identical counts between rounds; slowest switch 4.49 s), after two harness fixes it needed too (Error Pause, `runInBackground`). It also caught a texture leak from roadmap B2 (the turret, wreck and bomber banks were never freed): fixed. `FareTest` PASS; Formats 633 PASS.
 - **Unverified:** the look of the exit screen (IMGUI, not the original's BAYLINK.KPG art); the ending is a stub until step 28.
 
-## Phase C started: main merged, step prompts 24â€“28 written (2026-11-27, branch ClC/step11-decomp-b79025)
+## Phase C started: main merged, step prompts 24–28 written (2026-11-27, branch ClC/step11-decomp-b79025)
 - **Merged main** (steps 16, 17, 18, 21) into the decomp branch. The overlap with roadmap B1/B2 is resolved:
   - **Car fields:** one set of fire/burst fields on `Car`, plus step 18's `hp`.
-  - **Hit points:** in the Original profile, cars take them from ENEMY.ENC (10â€“56, the scale of step 18's decoded weapon damage). Step 18's `CarHitPoints` stays for Calm.
+  - **Hit points:** in the Original profile, cars take them from ENEMY.ENC (10–56, the scale of step 18's decoded weapon damage). Step 18's `CarHitPoints` stays for Calm.
   - **Hostile fire:** step 18's stand-in (`TrafficWeapons.HostileFire`) now runs only for hostile cars without decoded weapons. The B1 weapons fire the rest, so no car fires twice.
   - **Muzzle:** one shared `Muzzle(Car, int)`.
   - **WeaponTest:** the return-fire check sets `carAi` (the live setting since step 22) and counts both projectile systems (step 18's WeaponSystem and B1's HazardSystem shots).
 - **Known overlap, not merged:** there are two enemy projectile systems. Step 18's `WeaponSystem.FireEnemy` serves the stand-in hostile guns; `HazardSystem.FireEnemy` serves B1/B2. Unifying them is a follow-up for step 26, when the campaign weapons land.
-- **Phase C prompts** (`Prompts/24_â€¦` to `28_â€¦`, ROADMAP Phase C): campaign foundation, campaign fares, shops and bays, special jobs, story/saves/cutscenes. They are grounded in the Phase B decode. Step 23 must land before 27.
+- **Phase C prompts** (`Prompts/24_…` to `28_…`, ROADMAP Phase C): campaign foundation, campaign fares, shops and bays, special jobs, story/saves/cutscenes. They are grounded in the Phase B decode. Step 23 must land before 27.
 - **Verified after the merge:** the Formats tests (626), and the Music, Weapons, Marker, MarkerHazards, PedCombat, OriginalSoak, Hostile, Hazard, PedSoak, PedHit and Calm TrafficSoak tests. WeaponTest (5 min), FareTest, MapTest and RadarTest all PASS too.
-- `Prompts/STATE.md` is not touched: the runner adds steps 24â€“28 to its board when Phase C starts there.
+- `Prompts/STATE.md` is not touched: the runner adds steps 24–28 to its board when Phase C starts there.
 
-## Phase B leftovers: JUNK.SET and GAME.ENC words 1â€“4 â€” CLOSED (2026-11-27)
+## Phase B leftovers: JUNK.SET and GAME.ENC words 1–4 — CLOSED (2026-11-27)
 - `JUNK.SET` is never read by the game; only the installer copies it.
-- GAME.ENC words 1â€“4 are never read (word 1 is skipped; words 2â€“4 are only written).
+- GAME.ENC words 1–4 are never read (word 1 is skipped; words 2–4 are only written).
 - With roadmap B1/B2 done, Phase B is complete. What remains is in DECOMP_LOG "How to close the unknowns": the frame rate, the volley/bomb patterns and some sprite mappings.
 
-## Wrecks (markers 31â€“33) â€” DONE (2026-11-27, branch ClC/step11-decomp-b79025)
+## Wrecks (markers 31–33) — DONE (2026-11-27, branch ClC/step11-decomp-b79025)
 - **Decoded:** the type-1 wreck's sprites (PEDx3 26/27 burning, 28 still) and the 31/32 selectors (checked against SKIPIT.EXE).
 - **Unity:** `HazardSystem.SpawnWreck` (31/32: flicker, then sink after 8.3 s). Marker 33 is a stationary, unarmed kind-0 car (its wreck frames are not mapped).
-- **Verified:** `AiProfileTest.MarkerHazardsBatch` PASS in all 5 districts: the burning wreck flickers, the still one stays on its frame, and both are gone 8.3â€“9.3 s after spawning. MarkerSoak, OriginalSoak, Hazard and the Calm TrafficSoak still PASS.
+- **Verified:** `AiProfileTest.MarkerHazardsBatch` PASS in all 5 districts: the burning wreck flickers, the still one stays on its frame, and both are gone 8.3–9.3 s after spawning. MarkerSoak, OriginalSoak, Hazard and the Calm TrafficSoak still PASS.
 - **Roadmap B2 is done**, except the PCITY job object (54).
 
-## Traps, posts and flyers â€” DONE (2026-11-27, branch ClC/step11-decomp-b79025)
+## Traps, posts and flyers — DONE (2026-11-27, branch ClC/step11-decomp-b79025)
 - **Decoded** (DECOMP_LOG "grenade trap, missile posts and flyer weapons"):
   - the marker 39 trap trigger (the aligned 3- or 4-cell block);
   - the marker 51/55 missile post and its sweep table;
@@ -299,13 +299,13 @@ In Campaign, fares follow the decoded original rules (docs/DECOMP_LOG.md "fares"
   - the CITY and KCITY blimps stayed passive.
 
   The MarkerSoak, PedCombat, Weapons, OriginalSoak, Hazard, Hostile, PedSoak, PedHit and Calm TrafficSoak tests still PASS.
-- **Not ported:** wrecks 31â€“33 (sprites) and the PCITY lump 54.
+- **Not ported:** wrecks 31–33 (sprites) and the PCITY lump 54.
 
-## Marker hazards: pop-up turret and low bomber â€” DONE (2026-11-27, branch ClC/step11-decomp-b79025)
+## Marker hazards: pop-up turret and low bomber — DONE (2026-11-27, branch ClC/step11-decomp-b79025)
 - **Decoded** (DECOMP_LOG "marker hazards, flyers and wrecks"):
-  - the pop-up turret (41) cycle and sprites (PEDx3 17â€“23);
-  - markers 50/53, which are a low bomber, not turrets: mines or bombs, EMISSILE 7â€“15, damage word 8 = its bombs;
-  - timers round to whole frames, so the grenade gravity is corrected to 25 m/sÂ² at 20 fps;
+  - the pop-up turret (41) cycle and sprites (PEDx3 17–23);
+  - markers 50/53, which are a low bomber, not turrets: mines or bombs, EMISSILE 7–15, damage word 8 = its bombs;
+  - timers round to whole frames, so the grenade gravity is corrected to 25 m/s² at 20 fps;
   - the flyers and wrecks in outline.
 - **Formats:** `OriginalAi.Popup*`, `Bomber*`, `Bomb*`, `TimerFrames`, and the marker kinds PopupTurret and Bomber. Test: `Marker_hazard_tables_match_the_exe`.
 - **Unity:** `MarkerHazards.cs` (turret and bomber), bombs in `EnemyShots.cs`, and spawning from `TrafficSystem.ScanMarker`.
@@ -316,9 +316,9 @@ In Campaign, fares follow the decoded original rules (docs/DECOMP_LOG.md "fares"
   - nothing fires with weapons off.
 
   The Marker, PedCombat, Weapons, Hazard and Hostile tests still PASS.
-- **Not ported yet:** flyers (38/48: projectile damage Unknown) and wrecks (31â€“33: sprites Unknown). Also markers 39, 51/55 and 54.
+- **Not ported yet:** flyers (38/48: projectile damage Unknown) and wrecks (31–33: sprites Unknown). Also markers 39, 51/55 and 54.
 
-## Pedestrian combat (Original) â€” DONE (2026-11-27, branch ClC/step11-decomp-b79025)
+## Pedestrian combat (Original) — DONE (2026-11-27, branch ClC/step11-decomp-b79025)
 - **Decoded** (DECOMP_LOG "pedestrian combat"): the armed-thug attack rules (`0x1B7EC`), the shooting and throwing sequences (`DS:5890`, `DS:594C`), the grenade flight (`0x4D2A0`), the gunner loop, and the grenadier and dropper rules. ENEMY.ENC damage word 7 turned out to be the grenade (it was first logged as the wall-gun tracers).
 - **Formats:** `OriginalAi.ThugDecide`, `GrenadeThrow`, the sequences, timers and constants, and the new marker kinds (Gunner, Grenadier, Dropper). New tests: `Ped_combat_tables_match_the_exe` and `Thug_attacks`.
 - **Unity** (`PedCombat.cs`, grenades in `EnemyShots.cs`):
@@ -330,7 +330,7 @@ In Campaign, fares follow the decoded original rules (docs/DECOMP_LOG.md "fares"
 - **Verified:** `AiProfileTest.PedCombatSoakBatch` PASS. Over 3 minutes per district: 22 ped bullets and 10 grenades in total, and 28 thugs dropped in KCITY. Damage is always the district's word; Calm and weapons-off fire nothing. The Marker, Weapons, OriginalSoak, Hostile, Hazard, PedSoak and PedHit tests still PASS.
 - **Unverified:** how it looks in play. There are no throw or shoot animation frames yet. The thug's "shoot" roll is Likely (garbled compare).
 
-## Roadmap B2: marker actors â€” FIRST SLICE DONE (2026-11-26, branch ClC/step11-decomp-b79025)
+## Roadmap B2: marker actors — FIRST SLICE DONE (2026-11-26, branch ClC/step11-decomp-b79025)
 - **Decoded:**
   - the marker scan (`select_actor_scan_cell` `0x25590`: 5 cells ahead, column pattern `DS:60B4`, offsets `DS:6064`);
   - the parked and stopped car kinds (`DS:42C6`, `DS:42D0`);
@@ -351,15 +351,15 @@ In Campaign, fares follow the decoded original rules (docs/DECOMP_LOG.md "fares"
 
   The OriginalSoak, Weapons, Hostile and Hazard tests still PASS.
 - **Unverified:** how often marker actors appear in real play. The scripted route rarely puts a marker cell exactly in the scanned row. Not checked by eye.
-- **Not ported yet:** markers 31â€“33, 36â€“41, 44, 48, 50â€“55 (see TRAFFIC.md).
+- **Not ported yet:** markers 31–33, 36–41, 44, 48, 50–55 (see TRAFFIC.md).
 
-## Roadmap B1: Original enemy weapons â€” DONE (2026-11-26, branch ClC/step11-decomp-b79025)
+## Roadmap B1: Original enemy weapons — DONE (2026-11-26, branch ClC/step11-decomp-b79025)
 - **Formats:** `EnemyTables.Weapons` (front gun and rear weapon per variant) and `Damage` (per-district damage words); `OriginalAi.AttackFor`, `Decide` (the fire zones), and the weapon constants. Tests: `Enemy_weapons_and_damage_match_the_decoded_values`, `Attack_modes_and_fire_zones`.
 - **Unity:** Original cars roll their weapons at spawn, use the decoded attack modes, and fire bullets, rockets, missiles, homing missiles, spin shots and mines (`TrafficSystem.OriginalAttack`, `HazardSystem` `EnemyShots.cs`). New setting "Enemy weapons (Original)"; the step 15 hostile share is now "Extra hostile drivers" with an Off option.
-- **Verified:** xUnit tests; `AiProfileTest.WeaponsSoakBatch` PASS in all 5 districts (2 min each: 3â€“14 shots, 1â€“10 cab hits per district, damage always the district word; Calm and weapons-off fire nothing). HazardTest, HostileTest and AiProfileTest still PASS. HostileTest now checks "cars were live at some point" instead of "live at the end" (the Original window can be empty for a moment).
+- **Verified:** xUnit tests; `AiProfileTest.WeaponsSoakBatch` PASS in all 5 districts (2 min each: 3–14 shots, 1–10 cab hits per district, damage always the district word; Calm and weapons-off fire nothing). HazardTest, HostileTest and AiProfileTest still PASS. HostileTest now checks "cars were live at some point" instead of "live at the end" (the Original window can be empty for a moment).
 - **Unverified:** how it feels in play; the volley/bomb-trail patterns, homing turn rate, hit radius and bounce are our design (TRAFFIC.md lists them).
 
-## Step 11: reverse engineering (decompilation) â€” PARTLY DONE (2026-11-26, branch ClC/step11-decomp-b79025)
+## Step 11: reverse engineering (decompilation) — PARTLY DONE (2026-11-26, branch ClC/step11-decomp-b79025)
 **Done** (details and addresses in `docs/DECOMP_LOG.md`, porting summaries in `docs/TRAFFIC.md`)
 - Ghidra 12.1.4 + LX loader project with Seabrook's names. About 110 more functions named over the Ghidra MCP; none of the project files are committed.
 - **Actor system:** 50 slots with per-frame handler pointers (record at `DS:FC20`), the 5-phase scanner, retirement at 6 cells, the slot ranges.
@@ -372,10 +372,10 @@ In Campaign, fares follow the decoded original rules (docs/DECOMP_LOG.md "fares"
   - spawn mix (standing / walker / armed);
   - sidewalk lines;
   - per-district PED series;
-  - waiting fares (markers 60â€“63).
+  - waiting fares (markers 60–63).
 - **Map markers:** all 31 marker callbacks mapped to what they spawn.
 - **Data files:** TRIGDAT = the per-block spawn class. ENEMY.ENC layout (vehicle kinds, stats, weapons, damage). District index order.
-- **Units:** speed value v = 12Â·v units/s; timers in 1/12 s (`0x10844`).
+- **Units:** speed value v = 12·v units/s; timers in 1/12 s (`0x10844`).
 - **Vehicle weapons and attack modes:**
   - front and rear weapon per kind;
   - projectile speeds;
@@ -383,7 +383,7 @@ In Campaign, fares follow the decoded original rules (docs/DECOMP_LOG.md "fares"
   - per-district damage;
   - opportunist / ram-and-mine / rival-cab / tail-and-shoot attitudes;
   - car-car and car-cab contact.
-- **Fares:** per-district rate and time factor from GAME.ENC, price = rate Ã— distance Â±3 %, time limit, âˆ’10 per second when late, destinations = fare-marker cells 8â€“49 cells away, payout and special-job results.
+- **Fares:** per-district rate and time factor from GAME.ENC, price = rate × distance ±3 %, time limit, −10 per second when late, destinations = fare-marker cells 8–49 cells away, payout and special-job results.
 - **Shops:** BSTOCK.ENC = per-district stock flags for the weapons and repair shops; GAME.ENC price tables and price formulas; item names from the EXE's shop texts.
 - **Cab weapons:** inventory and firing per weapon row; GAME.ENC item words = price, damage, max ammo, ammo price; reload table; per-item behaviour.
 - **Missions:** special jobs: FARE%d.ENC kind/record digits, MISSIL%d.IMG records (target box, pay, target vehicles), job order and cooldown, the job kinds and their win/lose rules, the job clock.
@@ -395,42 +395,42 @@ In Campaign, fares follow the decoded original rules (docs/DECOMP_LOG.md "fares"
   - the bumper, bomber and photon weapons;
   - attack mode 1 never used;
   - job kinds 6 and 9;
-  - markers 39/51/54/55 and types 11â€“15.
+  - markers 39/51/54/55 and types 11–15.
 - **Corrections:** BODA sprites are the passenger portrait, not traffic. TRAFFIC.md's marker callback addresses are +0x10000.
 - Started step 22 on the same branch: Car AI / Pedestrian AI settings with Calm and **Original** built from the decode (`Formats/OriginalAi.cs`, `Runtime/Traffic/AiProfiles.cs`); step 15's aggression setting migrates to Car AI.
 
 **Verified**
 - Everything above is read from the code and the real data files. Confidence per item is in DECOMP_LOG.
 - Formats tests 609 pass (incl. OriginalAiTests against ENEMY.ENC).
-- `AiProfileTest.OriginalSoakBatch` 3 min Ã— 5 districts PASS: â‰¤ 10 cars / 10 peds, none at 6+ cells, no off-road, live switch.
+- `AiProfileTest.OriginalSoakBatch` 3 min × 5 districts PASS: ≤ 10 cars / 10 peds, none at 6+ cells, no off-road, live switch.
 - `HostileTest` (1 min, Calm and Original) and `HazardTest` PASS.
 
 **Not verified / Unknown**
 - Nothing confirmed at run time or by eye: which side cars drive on, pop-in, crossroads stops, how many pedestrians the original shows in PCITY/JCITY/WCITY.
 - The original's frame rate (`TrafficTuning.originalFrameRate` guesses 20). Follow-up 11 settles which rules use it: AI acceleration, the crossroads cooldown, the scanner cadence and per-frame chances count raw frames; movement, timers and the cab's driving scale with the measured fps.
-- Some vehicle sub-states, who sets attack mode 1, the volley/bomb pattern tables, types 11â€“15, markers 39/51/54/55.
+- Some vehicle sub-states, who sets attack mode 1, the volley/bomb pattern tables, types 11–15, markers 39/51/54/55.
 - Calm was not re-compared number-for-number after the step 22 changes (it is unchanged by construction).
 - How to close each unknown: DECOMP_LOG "How to close the unknowns".
-## Step 23: clean HUD and route guidance â€” DONE (2026-11-27)
+## Step 23: clean HUD and route guidance — DONE (2026-11-27)
 **Done** (defaults keep the old behaviour: guidance Off, Original HUD unchanged)
 - **Clean HUD** (`Runtime/Player/CleanHud.cs`, UI Toolkit, our design), owned by `PlayerUI`. Shown in cab mode whenever the dash is not (Clean HUD, chase view, or no CAB.IMG), hidden under the menus, map and passenger screen. Four corners, top centre left free for the step 19 rear inset:
   - top left: integrity bar and % (green/yellow/red as the dash) and a LOW INTEGRITY warning below 25 % (blinks at 2 Hz with Dash flashes on, steady with it off);
-  - top right: round radar (cars red, peds yellow, fare destination white and pinned to the rim; `Radar.Dot.n` added, the dash radar is unchanged), compass (`E 090Â°`) and clock (play time, as the dash);
-  - bottom left: money and speed (km/h); bottom right: fare state (FOR HIRE / PASSENGER Â· DROP OFF, km, price, time left with the fare timer) and weapon + ammo (Weapons on). Bottom corners sit above the key-hint line.
-- **Settings â–¸ HUD** (new tab): Route guidance Off/Arrow/Lines/Both, Clean HUD scale (0.5â€“2) and opacity (0.2â€“1), and an on/off per element (`GameSettings.hudShow`).
-- **Route guidance** (`Runtime/Player/Guidance.cs`, added by `PlayerRig.Awake`): `Guidance.SetTarget(Vector3)` / `Guidance.Clear()`. `FareSystem` sets the drop-off on boarding and clears it on arrival (and when Fares is switched off mid-ride). The route is A* on the lane graph inside the start's strongly connected island (`TrafficSystem.Route`, new `TrafficSystem.Route.cs`): cost = lane length, U-turns +20 m, and +5000 m for an edge whose ribbon would run into a collider (`TrafficSystem.Blocked`, checked lazily and cached), so such edges are used only when there is no other way. The start is the nearest lane edge running within 75Â° of the cab's heading. It re-plans (at most twice a second) when the cab is over 10 m from the route or 4 m off it vertically.
-  - **Arrow:** a 3D chevron arrow, 3 m ahead at the top of the view (Clean: viewport (0.5, 0.76), under the rear inset; Original HUD: dash pixel (160, 88), in the windscreen), leaning 65Â° toward the camera so it reads from behind. It points along the route from the cab's spot to 12 m further on, not at the target.
+  - top right: round radar (cars red, peds yellow, fare destination white and pinned to the rim; `Radar.Dot.n` added, the dash radar is unchanged), compass (`E 090°`) and clock (play time, as the dash);
+  - bottom left: money and speed (km/h); bottom right: fare state (FOR HIRE / PASSENGER · DROP OFF, km, price, time left with the fare timer) and weapon + ammo (Weapons on). Bottom corners sit above the key-hint line.
+- **Settings ▸ HUD** (new tab): Route guidance Off/Arrow/Lines/Both, Clean HUD scale (0.5–2) and opacity (0.2–1), and an on/off per element (`GameSettings.hudShow`).
+- **Route guidance** (`Runtime/Player/Guidance.cs`, added by `PlayerRig.Awake`): `Guidance.SetTarget(Vector3)` / `Guidance.Clear()`. `FareSystem` sets the drop-off on boarding and clears it on arrival (and when Fares is switched off mid-ride). The route is A* on the lane graph inside the start's strongly connected island (`TrafficSystem.Route`, new `TrafficSystem.Route.cs`): cost = lane length, U-turns +20 m, and +5000 m for an edge whose ribbon would run into a collider (`TrafficSystem.Blocked`, checked lazily and cached), so such edges are used only when there is no other way. The start is the nearest lane edge running within 75° of the cab's heading. It re-plans (at most twice a second) when the cab is over 10 m from the route or 4 m off it vertically.
+  - **Arrow:** a 3D chevron arrow, 3 m ahead at the top of the view (Clean: viewport (0.5, 0.76), under the rear inset; Original HUD: dash pixel (160, 88), in the windscreen), leaning 65° toward the camera so it reads from behind. It points along the route from the cab's spot to 12 m further on, not at the target.
   - **Lines:** a glowing cyan ribbon (1.6 m wide, three strands, fading in over 4 m and out over the last 40 m) for the next 150 m, 0.12 m above the road. Heights: `TrafficSystem.SurfaceY`, the first upward district floor face (mesh colliders, the faces SupportZ reads) from 2.5 m above the lane point to 3.5 m below, else the nearest floor. It steps past each hit because a ray reports only one hit per collider. Lane heights alone were up to 6 m off on ramps and the WCITY docks (lane nodes blend linearly between GroundZ heights that can sit on different levels).
   - Both reuse the `Quarantine/DebugLines` shader, which now has blend/ZTest/cull properties (the defaults are the old fixed state, so the lane-graph overlay and splats are unchanged).
   - **Map screen:** the whole route as a 1-px line (palette entry nearest cyan, our pick), kept off the cab and destination icons.
 - New batches: `GuidanceTest.RunBatch` (edit mode; `-districts A,B` limits it and skips the renders) and `CleanHudTest.RunBatch` (play mode; it exits by itself, so don't pass `-quit`). The HUD panel renders into its own texture through a cloned PanelSettings, then gets composited over the camera image.
 
 **Verified** (6000.6.10f1)
-- `CleanHudTest.RunBatch` PASS, 26 shots: all elements on and all off at 1280Ã—720, 1920Ã—1080 and 3440Ã—1440 in Original and Enhanced; each element off alone; low integrity at 1920Ã—1080 and 3440Ã—1440; scale 1.5 + opacity 0.7 at 1280Ã—720; guidance Both; chase view with the Original HUD. Each shot was riding a fare, with the uzi, the fare timer and the rear inset on. Layout checked in panel units for every shot: no corner off screen, no corner overlapping another or the rear inset (inset 608â€“992 Ã— 27â€“135 at 16:9, 817â€“1333 at 21:9), and the panel drew every time. Looked at: all-on 1920Ã—1080, low integrity 3440Ã—1440, scale 1.5 1280Ã—720.
-- `GuidanceTest.RunBatch`, 10 random reachable targets per district (SCITY skipped: it has no lanes). In all 50 routes: every route found, 0 edge-chain breaks, 0 points off road, 0 ends more than 2 m from the target. Arrow vs the route's next 12 m: worst 0.03Â°, and it differed from the straight line to the target by more than 30Â° in 495â€“1000 cab spots per district. Re-planned from a lane spot off the route in 49/49 tries (1 skipped: no such spot). A* average 17â€“92 ms per plan.
+- `CleanHudTest.RunBatch` PASS, 26 shots: all elements on and all off at 1280×720, 1920×1080 and 3440×1440 in Original and Enhanced; each element off alone; low integrity at 1920×1080 and 3440×1440; scale 1.5 + opacity 0.7 at 1280×720; guidance Both; chase view with the Original HUD. Each shot was riding a fare, with the uzi, the fare timer and the rear inset on. Layout checked in panel units for every shot: no corner off screen, no corner overlapping another or the rear inset (inset 608–992 × 27–135 at 16:9, 817–1333 at 21:9), and the panel drew every time. Looked at: all-on 1920×1080, low integrity 3440×1440, scale 1.5 1280×720.
+- `GuidanceTest.RunBatch`, 10 random reachable targets per district (SCITY skipped: it has no lanes). In all 50 routes: every route found, 0 edge-chain breaks, 0 points off road, 0 ends more than 2 m from the target. Arrow vs the route's next 12 m: worst 0.03°, and it differed from the straight line to the target by more than 30° in 495–1000 cab spots per district. Re-planned from a lane spot off the route in 49/49 tries (1 skipped: no such spot). A* average 17–92 ms per plan.
   - KCITY, PCITY, JCITY, CITY PASS: 0 ribbon vertices under the floor or more than 0.5 m above it, and 0 through a wall. In CITY, 11 vertices sit on lane edges that pass a wall with no way around (lane-graph defects the router avoids where it can), 1 crosses a placement box (pole or sign; those don't count as walls).
   - **WCITY FAIL**: of 69,249 ribbon vertices, 3 (one route point at x = 2928.00, exactly on a cell edge) read 4.1 m above the test's floor. The test's ray sees only the underside of a slab at -5.25 there, while `SurfaceY`'s ray (started higher) reports an upward face at the same height. Unexplained, probably ray ambiguity on a polygon edge. 0 through a wall, 18 through placement boxes.
-- Looked at: Arrow / Lines / Both in the Clean and Original HUD and both Visual Modes, mid-route with the rear inset (the arrow sits under it, the ribbon curves into the next turn), and the map with the route at 1Ã— and 2Ã—.
+- Looked at: Arrow / Lines / Both in the Clean and Original HUD and both Visual Modes, mid-route with the rear inset (the arrow sits under it, the ribbon curves into the next turn), and the map with the route at 1× and 2×.
 - `DriveTest.CockpitRenderBatch`: `cockpit_spawn_original_1920x1080.png` **byte-identical** to `baseline_6000.6`. `FareTest.RunBatch`, `MapTest.MapBatch`, `MapTest.RadarBatch` and `DriveTest.SettingsBatch` PASS.
 
 **Not verified / known limits**
@@ -440,27 +440,27 @@ In Campaign, fares follow the decoded original rules (docs/DECOMP_LOG.md "fares"
 - The lane graph itself crosses walls in a few CITY and WCITY spots and has wrong heights on some ramps and decks (pre-existing; cars use it too). Guidance avoids those edges where it can, but it does not fix the graph.
 - A* with first-use wall checks can take ~100 ms for a cross-district route (KCITY). That's a one-off hitch on pickup and on going off the route.
 
-- **Fix (2026-11-27): WCITY ribbon points.** Where a route point's lane height sat between two levels (WCITY x = 2928: a âˆ’5.25 deck edge over the âˆ’9.25 street), the ribbon took the deck. The ribbon now follows one level from the cab's floor: each point takes the floor nearest the previous point (`TrafficSystem.SurfaceY(p, near)`). GuidanceTest now PASSES in all 5 districts: 0 points under the floor, 0 more than 0.5 m above it, 0 through a wall. CleanHudTest and FareTest still PASS.
+- **Fix (2026-11-27): WCITY ribbon points.** Where a route point's lane height sat between two levels (WCITY x = 2928: a −5.25 deck edge over the −9.25 street), the ribbon took the deck. The ribbon now follows one level from the cab's floor: each point takes the floor nearest the previous point (`TrafficSystem.SurfaceY(p, near)`). GuidanceTest now PASSES in all 5 districts: 0 points under the floor, 0 more than 0.5 m above it, 0 through a wall. CleanHudTest and FareTest still PASS.
 
-## Step 19: quality-of-life toggles â€” DONE (2026-11-27)
+## Step 19: quality-of-life toggles — DONE (2026-11-27)
 **Done** (every default keeps the behaviour before step 19; status of every BACKLOG item: `docs/BACKLOG.md` "Status after step 19")
-- **Wall bounce** (Q1): Settings â–¸ Gameplay â–¸ Wall bounce, Original 25 % (default) / 15 / 8 / Soft 0 %. `HovercabController.bounceOverride`, set by `PlayerRig.ApplyCabSettings` every frame.
-- **Handling** (Q2): Arcade (default, the step 07 grip) / Original (hover drift). In Original the nose turns as before, but the travel direction lags it by `slip`, catching up at 45 Â°/s (15 Â°/s while braking), never more than 20Â° behind; thrust is scaled by cos(slip); below 1.25 m/s and on a head-on wall hit the slip resets. From `driving.js` (Seabrook, MIT): the 20Â° cap (426-432), thrust Ã— alignment (378), the low-speed fold (419-422), the reset on a head-on hit (469). **Our design:** what starts the slide (Seabrook's port carries `skidMode` but never sets it) and both grip rates. Tunable in `HovercabTuning` â–¸ Drift. The F3 HUD shows the slip.
-- **Rear view** (Q3): Settings â–¸ Camera â–¸ Rear-view inset (off by default). A second camera (30Â° FOV, not mirrored) with a dark frame camera behind it: at the top of the windscreen in the Original HUD (dash pixels 124-196 Ã— 54-78, under the cables, clear of every readout, the radar and the uzi) and top centre in the Clean HUD. The dash quad moved to the built-in UI layer so the inset leaves it out. **B** (pad right-stick click) held looks back (the dash and inset hide meanwhile). Cockpit view only.
-- **Chase camera**: Settings â–¸ Camera â–¸ Camera view Cockpit (default) / Chase, **V** (pad d-pad up) switches. 9 m behind, 2.5 m up, yaw easing in (our design). The cab is `CAB1SPR` in yellow as a `DirectionalBillboard` (`TrafficSystem.MakePlayerCab`), or the `CAB1SPR` 3D prefab slot in `TrafficTuning` when one is set.
-- **Fare subtitles** (accessibility): Settings â–¸ Gameplay â–¸ Fare subtitles Off (default) / Small / Medium / Large: the passenger's line again in large white text on a dark band along the bottom of the passenger screen.
+- **Wall bounce** (Q1): Settings ▸ Gameplay ▸ Wall bounce, Original 25 % (default) / 15 / 8 / Soft 0 %. `HovercabController.bounceOverride`, set by `PlayerRig.ApplyCabSettings` every frame.
+- **Handling** (Q2): Arcade (default, the step 07 grip) / Original (hover drift). In Original the nose turns as before, but the travel direction lags it by `slip`, catching up at 45 °/s (15 °/s while braking), never more than 20° behind; thrust is scaled by cos(slip); below 1.25 m/s and on a head-on wall hit the slip resets. From `driving.js` (Seabrook, MIT): the 20° cap (426-432), thrust × alignment (378), the low-speed fold (419-422), the reset on a head-on hit (469). **Our design:** what starts the slide (Seabrook's port carries `skidMode` but never sets it) and both grip rates. Tunable in `HovercabTuning` ▸ Drift. The F3 HUD shows the slip.
+- **Rear view** (Q3): Settings ▸ Camera ▸ Rear-view inset (off by default). A second camera (30° FOV, not mirrored) with a dark frame camera behind it: at the top of the windscreen in the Original HUD (dash pixels 124-196 × 54-78, under the cables, clear of every readout, the radar and the uzi) and top centre in the Clean HUD. The dash quad moved to the built-in UI layer so the inset leaves it out. **B** (pad right-stick click) held looks back (the dash and inset hide meanwhile). Cockpit view only.
+- **Chase camera**: Settings ▸ Camera ▸ Camera view Cockpit (default) / Chase, **V** (pad d-pad up) switches. 9 m behind, 2.5 m up, yaw easing in (our design). The cab is `CAB1SPR` in yellow as a `DirectionalBillboard` (`TrafficSystem.MakePlayerCab`), or the `CAB1SPR` 3D prefab slot in `TrafficTuning` when one is set.
+- **Fare subtitles** (accessibility): Settings ▸ Gameplay ▸ Fare subtitles Off (default) / Small / Medium / Large: the passenger's line again in large white text on a dark band along the bottom of the passenger screen.
 - Already delivered, not redone: Cab durability incl. Invulnerable (G1, steps 13/14), Screen shake and Dash flashes (step 13), Unlimited ammo (G6, step 18). Battery and nitro: n/a until Phase C.
-- Hint line: `B look back Â· V cockpit/chase`. New input actions `LookBack`, `ToggleView`.
+- Hint line: `B look back · V cockpit/chase`. New input actions `LookBack`, `ToggleView`.
 - New batches: `DriveTest.SlalomBatch`, `DriveTest.QolRenderBatch`; `SettingsBatch`, `CrashTest` and `PlayModeBatch` extended.
 
 **Verified** (KCITY, 6000.6.10f1)
 - `DriveTest.SettingsBatch` PASS: all 5 new fields round-trip; defaults are bounce 0.25 / Arcade / inset off / Cockpit / subtitles Off.
 - `DriveTest.RunBatch` PASS and its log is **identical** to a run of the pre-step-19 code (KCITY / CITY / WCITY end positions, wall contacts, speeds), so Arcade = today's handling.
-- `DriveTest.SlalomBatch` PASS (3 s run-up to 32.40 m/s, then 6 s steering the nose Â±20Â° on a 1.5 s period, same input rule both times, 0 wall contacts):
-  - Arcade: 316.6 m, travel turned 331Â°, mean radius 54.76 m, lateral -3.07..7.45 m, slip 0.
-  - Original: 315.7 m, travel turned 263Â°, mean radius 68.83 m, lateral 0.00..7.35 m, max slip 20.0Â°.
-  - Original's path is 1.26Ã— wider (radius); the end points are 5.90 m apart.
-- `CrashTest.RunBatch` PASS with the step 13 numbers unchanged (wall 1.12 / 20.71 / 84.87 %, car 1.18 / 20.71 / 84.87 %). New bounce check at 29.50 m/s impact: rebound -7.38 / -4.43 / -2.36 / 0.00 m/s for 25 / 15 / 8 / 0 %, each exactly impact Ã— bounce.
+- `DriveTest.SlalomBatch` PASS (3 s run-up to 32.40 m/s, then 6 s steering the nose ±20° on a 1.5 s period, same input rule both times, 0 wall contacts):
+  - Arcade: 316.6 m, travel turned 331°, mean radius 54.76 m, lateral -3.07..7.45 m, slip 0.
+  - Original: 315.7 m, travel turned 263°, mean radius 68.83 m, lateral 0.00..7.35 m, max slip 20.0°.
+  - Original's path is 1.26× wider (radius); the end points are 5.90 m apart.
+- `CrashTest.RunBatch` PASS with the step 13 numbers unchanged (wall 1.12 / 20.71 / 84.87 %, car 1.18 / 20.71 / 84.87 %). New bounce check at 29.50 m/s impact: rebound -7.38 / -4.43 / -2.36 / 0.00 m/s for 25 / 15 / 8 / 0 %, each exactly impact × bounce.
 - `DriveTest.CockpitRenderBatch`: `cockpit_spawn_original_1920x1080.png` **byte-identical** to `baseline_6000.6` (default settings).
 - `DriveTest.QolRenderBatch` PASS. Looked at: the inset in the Original HUD (inside the windscreen, below the cables, no readout or radar covered, a parked cab 15 m behind visible in it), in the Clean HUD (top centre), look back (the parked cab, no dash), chase at the spawn and mid-drive (cab sprite seen from behind, sitting on the road).
 - `DriveTest.PlayModeBatch` PASS (now also runs Chase, then Cockpit with the inset and Original handling: cab sprite shown, inset camera on, 0 errors).
@@ -469,13 +469,13 @@ In Campaign, fares follow the decoded original rules (docs/DECOMP_LOG.md "fares"
 - Nothing tried by hand in play mode: drift feel, the B / V keys and pad buttons, the chase camera's easing, the inset in a real window (two URP cameras), the subtitles (IMGUI, not in batch renders).
 - The original's drift trigger and grip are unknown (not in Seabrook or the decomp log); "Original" handling is a guess at its feel.
 - The inset is a rear camera, not a mirror (flipping the image needs culling changes in District.shader). In Enhanced mode it has no post-processing of its own; with a CRT/VGA filter it is unchecked.
-- Chase view: the cab sprite only appears once traffic has built its banks (no game data â†’ no sprite). Fly mode still shows no cab (unchanged).
+- Chase view: the cab sprite only appears once traffic has built its banks (no game data → no sprite). Fly mode still shows no cab (unchanged).
 - The Arcade slalom numbers above are new (no pre-19 slalom existed); Arcade's identity with the old code rests on the identical `RunBatch` log.
 
-## Step 18 (optional): weapons sandbox â€” DONE (2026-11-27)
+## Step 18 (optional): weapons sandbox — DONE (2026-11-27)
 **Done**
-- **Weapons** (`Runtime/Player/WeaponSystem.cs`, added to the Player by `PlayerRig.Awake`): Hood gun, Uzi, Missile, Plasma, Flamethrower, Mine. Off by default (Settings â–¸ Gameplay â–¸ Weapons; Ammo Limited / Unlimited). Ctrl / left mouse / pad X fires, Alt / pad B cycles (new `Fire` and `NextWeapon` actions); the hint line shows the weapon and its ammo. Stats, sprites and what is decomp vs. our design: `docs/TRAFFIC.md` "Weapons (step 18)".
-- **Sprite and sound identification** by eye, written to `docs/FORMATS.md` "Weapon sprites and sounds": UZISPR (hand + uzi, flash offsets verified in the bytes), UZISPR2 (planar arm over a dash that is not CAB.IMG), MISSILE2 = EMISSILE (16 views), PLASMA1/4, FIRE, MINE2/3/4, MFLASH, GUN1.NEW, CWICON1â€“4 (planar shop icons naming ~20 weapons). Open question 10 records what is not identified (no cab-mounted hood-gun sprite; CITYGUN is a pole turret).
+- **Weapons** (`Runtime/Player/WeaponSystem.cs`, added to the Player by `PlayerRig.Awake`): Hood gun, Uzi, Missile, Plasma, Flamethrower, Mine. Off by default (Settings ▸ Gameplay ▸ Weapons; Ammo Limited / Unlimited). Ctrl / left mouse / pad X fires, Alt / pad B cycles (new `Fire` and `NextWeapon` actions); the hint line shows the weapon and its ammo. Stats, sprites and what is decomp vs. our design: `docs/TRAFFIC.md` "Weapons (step 18)".
+- **Sprite and sound identification** by eye, written to `docs/FORMATS.md` "Weapon sprites and sounds": UZISPR (hand + uzi, flash offsets verified in the bytes), UZISPR2 (planar arm over a dash that is not CAB.IMG), MISSILE2 = EMISSILE (16 views), PLASMA1/4, FIRE, MINE2/3/4, MFLASH, GUN1.NEW, CWICON1–4 (planar shop icons naming ~20 weapons). Open question 10 records what is not identified (no cab-mounted hood-gun sprite; CITYGUN is a pole turret).
 - **Targets:** cars (30 hp, explode, the pool refills them), blimps (40 hp, back after 60 s), wall guns (10 hp, back when their cell re-enters the window), pedestrians (step 14 deaths), walls (shots stop).
 - **Cockpit:** the Uzi's hand in the windscreen with its muzzle flash (dash texture; nothing drawn when Weapons is off or another weapon is selected).
 - **Hostile cars fire back** in Original aggression even with Weapons off (decomp's opportunist zones and 6.7 s rest; bullets and missiles with ENEMY.ENC damage; our volley/missile loadout). Calm fires nothing.
@@ -483,77 +483,77 @@ In Campaign, fares follow the decoded original rules (docs/DECOMP_LOG.md "fares"
 
 **Verified** (KCITY, edit-mode batches, 6000.6.10f1)
 - `WeaponTest.RunBatch -minutes 5` PASS:
-  - every weapon at a car (destroyed each time, explosion shown: hood gun / uzi 30 hits, missile 3, plasma 2, flamethrower 3, mine 1), a pedestrian (6/6 killed) and a wall (5/5 hit at 10â€“32 m; the mine is dropped, n/a); 6 cars destroyed, back to 150/150 live within 30 s;
+  - every weapon at a car (destroyed each time, explosion shown: hood gun / uzi 30 hits, missile 3, plasma 2, flamethrower 3, mine 1), a pedestrian (6/6 killed) and a wall (5/5 hit at 10–32 m; the mine is dropped, n/a); 6 cars destroyed, back to 150/150 live within 30 s;
   - a wall gun destroyed (hood gun) and stays down in the window; a blimp destroyed (missiles) and back after 60 s (2/2);
   - Weapons Off: 5 s of Fire fired nothing; Limited: 10 mines then dry;
   - return fire, 2 min scripted drive, every car hostile: Original 20 shots, 10 hits, 17.5 % damage from shots (player fired 0 with Weapons off); Calm 0 shots;
-  - 5 min soak (every weapon cycling, every car hostile): 809 player shots, 5 hostile shots, pools 23 shots / 5â†’7 effects, peak 24 live, all drained at the end; weapons tick avg 0.12 ms (max 1.41 ms), traffic + peds + hazards avg 0.97 ms (max 2.22 ms) per tick, against the 16.7 ms frame of step 10's budget.
-- Re-runs: `HostileTest.SoakBatch -minutes 3 -aggression Both` PASS (5 districts Ã— 2), `PedHitTest` PASS, `CrashTest` PASS. `DriveTest.CockpitRenderBatch`: `cockpit_spawn_original_1920x1080.png` **byte-identical** to `baseline_6000.6` (Weapons off).
+  - 5 min soak (every weapon cycling, every car hostile): 809 player shots, 5 hostile shots, pools 23 shots / 5→7 effects, peak 24 live, all drained at the end; weapons tick avg 0.12 ms (max 1.41 ms), traffic + peds + hazards avg 0.97 ms (max 2.22 ms) per tick, against the 16.7 ms frame of step 10's budget.
+- Re-runs: `HostileTest.SoakBatch -minutes 3 -aggression Both` PASS (5 districts × 2), `PedHitTest` PASS, `CrashTest` PASS. `DriveTest.CockpitRenderBatch`: `cockpit_spawn_original_1920x1080.png` **byte-identical** to `baseline_6000.6` (Weapons off).
 - Looked at (scratchpad, not committed): cockpit with the uzi and with its flash, a missile in flight toward a cab ahead, the explosion on it, a flamethrower flame, a plasma burst.
 
 **Not verified / known limits**
 - Nothing tried in Play mode: the keys, holding fire, feel of each weapon, the sounds, the hint line.
-- All weaponâ†”sprite and weaponâ†”sound pairings are by eye or our pick; damage/ammo/reloads quoted from the decomp are unverified, and the car hp, speeds, blast radii and the plasma are our design.
+- All weapon↔sprite and weapon↔sound pairings are by eye or our pick; damage/ammo/reloads quoted from the decomp are unverified, and the car hp, speeds, blast radii and the plasma are our design.
 - Hostile fire was exercised in KCITY only (HostileTest has no WeaponSystem in edit mode). It is fairly rare (decomp's narrow zones: ~10 shots/min with every car hostile, fewer at the default 30 %).
 - The per-car ENEMY.ENC weapons and hit points (decomp branch B1) are not mapped onto our traffic types; every hostile car has the same loadout.
-- Shots fly level; only missiles and plasma lift toward a blimp within 10Â°/120 m. The cab can't be hurt by its own weapons.
+- Shots fly level; only missiles and plasma lift toward a blimp within 10°/120 m. The cab can't be hurt by its own weapons.
 
-## Step 17: free roam fares â€” DONE (2026-11-27)
+## Step 17: free roam fares — DONE (2026-11-27)
 **Done**
-- **Fares** (`Runtime/Player/FareSystem.cs`, added to the Player by `PlayerRig.Awake`): stop by a waving pedestrian and they get in; a destination 8â€“49 cells away on a lane of the same connected road island (`TrafficSystem.PickDestination`, fixes BACKLOG B2); stop there to be paid. No story, no unlocks, nothing fails. Details in `docs/TRAFFIC.md` "Fares".
+- **Fares** (`Runtime/Player/FareSystem.cs`, added to the Player by `PlayerRig.Awake`): stop by a waving pedestrian and they get in; a destination 8–49 cells away on a lane of the same connected road island (`TrafficSystem.PickDestination`, fixes BACKLOG B2); stop there to be paid. No story, no unlocks, nothing fails. Details in `docs/TRAFFIC.md` "Fares".
 - **Passenger screen:** the map screen with the layered BODA figure (7 layers at one top-left, Verified from the asm) and the passenger's FARE.ENC line in FONT.SPR inside the panel's big box; a thanks line on arrival.
-- **Story fares skipped:** FARE0â€“4 blocks all start with a hex job code, FARE.ENC blocks never do (Verified, `docs/FORMATS.md` ENC). Only FARE.ENC is used.
-- **Pay:** the original's rate Ã— cells Â± 3 % with GAME.ENC rates (values Verified in the bytes, formula from decomp, unverified). **Fare timer** setting (default Off): the original's limit, 20 % tip when on time (our design).
+- **Story fares skipped:** FARE0–4 blocks all start with a hex job code, FARE.ENC blocks never do (Verified, `docs/FORMATS.md` ENC). Only FARE.ENC is used.
+- **Pay:** the original's rate × cells ± 3 % with GAME.ENC rates (values Verified in the bytes, formula from decomp, unverified). **Fare timer** setting (default Off): the original's limit, 20 % tip when on time (our design).
 - **Dash** (only while riding): WAYP2 "DROP OFF", the distance `dd.dd` km and the lit direction arrow in the bottom-right panel (positions Verified against CAB.IMG and image0001-raw); the clock shows time left with the timer on. **Radar:** destination as a white dot (edge-pinned). **Map:** destination cross and DIST/FARE/TIME filled.
 - Hailers only spawn waving when Fares is On. F3 HUD line: fares done, earned, current ride.
 - Formats: `Fares.cs` (`FareText`, `FareRules`, `BodaFigure`, `MaskFont`), `MapView` destination/fare box/`DrawPassenger`.
 
 **Verified**
-- xUnit: 615 pass (6 new `FareTests`: 80 ambient / 84 job blocks, the index check against an independent XOR decode, every ambient line wraps into â‰¤ 4 lines of the box, GAME.ENC constants, BODA composition, passenger-screen pixels only in the figure and the box).
+- xUnit: 615 pass (6 new `FareTests`: 80 ambient / 84 job blocks, the index check against an independent XOR decode, every ambient line wraps into ≤ 4 lines of the box, GAME.ENC constants, BODA composition, passenger-screen pixels only in the figure and the box).
 - `FareTest.RunBatch` PASS in CITY, KCITY (also with the timer), PCITY, JCITY, WCITY: boarded, dialogue = its decoded FARE.ENC line (by index), screen renders (figure in view, text only in the box), destination on a road lane reachable both ways, money rises by exactly the price (price + tip with the timer), thanks line matches; dash panel changes only its corner and goes back to identical; hailers: 29 with fares on, 0 with fares off (hailShare 1).
 - Looked at 6 passenger screens (KCITY, WCITY, CITY arrival, PCITY, JCITY, KCITY timer): layers line up, text fits in the box, the DIST/FARE/TIME box reads right. Dash panel looked at.
-- Cockpit 1920Ã—1080 render byte-identical to `baseline_6000.6` (no fare). `MapTest.MapBatch`, `MapTest.RadarBatch` PASS. Ped soak (10 min Ã— 6 districts) PASS: 0 off-floor, 0 in-wall, 0 carâ€“ped overlaps.
+- Cockpit 1920×1080 render byte-identical to `baseline_6000.6` (no fare). `MapTest.MapBatch`, `MapTest.RadarBatch` PASS. Ped soak (10 min × 6 districts) PASS: 0 off-floor, 0 in-wall, 0 car–ped overlaps.
 
 **Not verified / known limits**
 - Nothing tried in Play mode: stopping by a hailer in real driving, the screen's key handling, the arrow's direction while driving, the timer feel.
 - Where the original draws the dialogue and the exact figure position are unknown (we put the text in the panel's big box); the line roles are read from the text, not decoded. The pay and limit formulas are from the unmerged decomp.
-- The destination is a lane point, not the original's marker 60â€“63 cell. Hailers are our step 09 peds, not marker actors.
+- The destination is a lane point, not the original's marker 60–63 cell. Hailers are our step 09 peds, not marker actors.
 
-## Step 16: map screen and dash radar â€” DONE (2026-11-26)
-- **Map screen** (Tab / M, or pause â–¸ Map): KEMOMAP1â€“4.ZZZ assembled at runtime with the original bottom panel (money, current location + nearest block, dist/fare/time, legend). Cab icon, current district's weapon/repair bays, pan and 1Ã—/2Ã—/4Ã— zoom. Details in `docs/MAP.md`.
-- **District â†’ map transform: Verified.** Read from the EXE table (`map px = engine/256 + offset`, 2 px per cell) and confirmed by fitting COLLDAT road cells to the map's road pixels: one clear peak per district, residual â‰¤ 2 px. SCITY is not on the map. See `docs/FORMATS.md`.
+## Step 16: map screen and dash radar — DONE (2026-11-26)
+- **Map screen** (Tab / M, or pause ▸ Map): KEMOMAP1–4.ZZZ assembled at runtime with the original bottom panel (money, current location + nearest block, dist/fare/time, legend). Cab icon, current district's weapon/repair bays, pan and 1×/2×/4× zoom. Details in `docs/MAP.md`.
+- **District → map transform: Verified.** Read from the EXE table (`map px = engine/256 + offset`, 2 px per cell) and confirmed by fitting COLLDAT road cells to the map's road pixels: one clear peak per district, residual ≤ 2 px. SCITY is not on the map. See `docs/FORMATS.md`.
 - **Dash radar:** cars (red) and peds (yellow, our addition) within `radarRange`, rotated to the heading. An empty radar leaves the dash byte-identical.
-- **Verified by main:** 609 xUnit pass; `MapTest.MapBatch` PASS (right district in all 6, markers on road pixels); `MapTest.RadarBatch` PASS (dot count = independent count at 50/150/500 m); cockpit 1920Ã—1080 render byte-identical to the baseline. Map render looked at: matches `image0007.png` layout.
-- **Unverified:** the map in real play (open/close keys, pan, zoom); cab icon octant vs the original; which bay type gets which colour. Only KCITY's Spawn is on a COLLDAT road cell (the others are open street cells 2â€“3 cells from a road, which is what the data says), so the batch checks the nearest road cell.
-- The 1600Ã—1200 and mid-drive cockpit baselines predate step 13's readouts (PSNR ~29): stale baselines, not a regression.
+- **Verified by main:** 609 xUnit pass; `MapTest.MapBatch` PASS (right district in all 6, markers on road pixels); `MapTest.RadarBatch` PASS (dot count = independent count at 50/150/500 m); cockpit 1920×1080 render byte-identical to the baseline. Map render looked at: matches `image0007.png` layout.
+- **Unverified:** the map in real play (open/close keys, pan, zoom); cab icon octant vs the original; which bay type gets which colour. Only KCITY's Spawn is on a COLLDAT road cell (the others are open street cells 2–3 cells from a road, which is what the data says), so the batch checks the nearest road cell.
+- The 1600×1200 and mid-drive cockpit baselines predate step 13's readouts (PSNR ~29): stale baselines, not a regression.
 
-## Step 21: music jukebox â€” DONE (2026-11-26)
+## Step 21: music jukebox — DONE (2026-11-26)
 **Done**
-- `MusicLibrary` (plain C# in `MusicPlayer.cs`): one library of CD tracks (`cd:02`â€¦) then custom-folder files (`file:<full path>`), built from the two toggles. Order: queue first, then Repeat one / In order / Shuffle. Shuffle is a Fisher-Yates cycle over the playable tracks; a new cycle never starts with the track that just played. Exclusions (`musicExcluded`) are skipped everywhere. Previous (X) walks a play history.
+- `MusicLibrary` (plain C# in `MusicPlayer.cs`): one library of CD tracks (`cd:02`…) then custom-folder files (`file:<full path>`), built from the two toggles. Order: queue first, then Repeat one / In order / Shuffle. Shuffle is a Fisher-Yates cycle over the playable tracks; a new cycle never starts with the track that just played. Exclusions (`musicExcluded`) are skipped everywhere. Previous (X) walks a play history.
 - `MusicPlayer`: rebuilds the library live when a toggle, the CD path or the folder changes, keeping the queue and the current track (by key). C = next, X = previous. If everything is excluded it stays silent and looks again every second.
-- `MusicPage` (pause menu â–¸ Music): now playing, status, queue (Remove per entry, Clear queue), and every track with source, title, length, and Exclude/Include, Play now, Queue. It refreshes while shown.
+- `MusicPage` (pause menu ▸ Music): now playing, status, queue (Remove per entry, Clear queue), and every track with source, title, length, and Exclude/Include, Play now, Queue. It refreshes while shown.
 
 **Verified**
-- `MusicTest.RunBatch` (edit mode, no game data) PASS. It uses 4 generated WAV tones and a fake cue/bin with a data track plus 3 audio tracks. Checked: the combined library and its order; in order skips excluded tracks; shuffle (50 seeds Ã— 20 cycles) plays each track once per cycle, never plays an excluded track, never repeats a track back to back, and really shuffles; the queue plays first and in order; repeat one and previous work; live toggles give CD 3 / both 7 / files 4 / off 0, and the queue survives; the settings round trip and the legacy `musicSource` Off/CD/Folder migration work, with the user's prefs untouched.
+- `MusicTest.RunBatch` (edit mode, no game data) PASS. It uses 4 generated WAV tones and a fake cue/bin with a data track plus 3 audio tracks. Checked: the combined library and its order; in order skips excluded tracks; shuffle (50 seeds × 20 cycles) plays each track once per cycle, never plays an excluded track, never repeats a track back to back, and really shuffles; the queue plays first and in order; repeat one and previous work; live toggles give CD 3 / both 7 / files 4 / off 0, and the queue survives; the settings round trip and the legacy `musicSource` Off/CD/Folder migration work, with the user's prefs untouched.
 - Real CD (`C:\Games\Quarantine_work\cdimage\quarantine.cue`): 11 tracks, 42.2 min, and PCM read from track 02 is non-silent (peak 8804).
 
 **Not verified / known limits**
 - Nothing tried in Play mode: nobody has heard it play or used the page. The library is built and the real BIN is read, but CD streaming through an AudioClip, and file loading, were not run in this step.
 - Own files show length `?:??` until they have played once (reading the length needs a decode).
 - Main added a "Music track list" button to the in-game Settings page (59e418d).
-- **Follow-up (user request, 2026-11-27): several custom folders.** `musicFolders` is a list of folders, each with an on/off toggle and Remove, plus "Add folderâ€¦" (the Windows picker from the Boot screen, one folder per pick) or a typed path. It is shown in Settings â–¸ Audio and on the Music page. Each folder is scanned with its subfolders, so you can pick single albums or a whole collection. Overlapping folders are listed once. File keys are now full paths (two albums can both have "01 Intro.mp3"). The old single `musicFolder` moves into the list on load. MusicTest PASS with new checks: two albums 5, parent with subfolders 5, overlap 5; toggle/remove rebuild live 5/4/1; folder migration. The picker itself was not clicked in a test.
+- **Follow-up (user request, 2026-11-27): several custom folders.** `musicFolders` is a list of folders, each with an on/off toggle and Remove, plus "Add folder…" (the Windows picker from the Boot screen, one folder per pick) or a typed path. It is shown in Settings ▸ Audio and on the Music page. Each folder is scanned with its subfolders, so you can pick single albums or a whole collection. Overlapping folders are listed once. File keys are now full paths (two albums can both have "01 Intro.mp3"). The old single `musicFolder` moves into the list on load. MusicTest PASS with new checks: two albums 5, parent with subfolders 5, overlap 5; toggle/remove rebuild live 5/4/1; folder migration. The picker itself was not clicked in a test.
 
-## Step 15: hostile traffic and hazards â€” DONE (2026-11-26)
+## Step 15: hostile traffic and hazards — DONE (2026-11-26)
 **Done**
-- **Traffic aggression** (BACKLOG Q4): Calm (default, exactly the step 08 AI, verified by identical soak numbers) / Original. In Original a share of drivers (default 30%, setting 10/30/50/100%) is hostile, our design: within 120 m they speed up behind you and slide into your line (rear-ends), lunge sideways alongside (side rams), cut in ahead and slow down, and drop mines while you follow (every 4â€“12 s). They stay on their road cell (max 3.5 m off the lane, clipped at walls), back off 1.5â€“4 s after a hit, and damage goes through the step 13 path.
-- **Mines** from MAP markers 1â€“3 (DS:5D64, lane table DS:614C), spawned and retired in the original's Â±5-cell window, pooled. Sprite `MINE1.SPR` (the flat disc; the other mine banks were checked by eye and don't match Seabrook's renderer). Damage from `ENEMY.ENC` word 198 + 10Â·district Ã· 400 (CITY 10 %, KCITY 7.5 %, PCITY 10 %, JCITY 12.5 %, WCITY 15 %, SCITY 2 %; the 400 is unverified). Dropped mines (`TrafficSystem.MineDropped` â†’ `HazardSystem.DropMine`) use the same object, max 20.
-- **Wall guns** from the per-district block lists at DS:60E8 (CITY/JCITY/WCITY 29â€“32, KCITY 102â€“105, PCITY 20â€“23, SCITY none), turret `TARGSPR2.SPR` (9 views), tracers `ETRACERS.SPR`. Our design: within 80 m, turn 120Â°/s, fire every 0.6 s with line of sight, 35 % hit for 1 % integrity. Which turret bank the original uses is FORMATS open question 9 (Seabrook draws `CITYGUN.SPR`).
-- **Settings â†’ Gameplay:** Traffic aggression, Hostile drivers %, Hazards (Auto = Mines + guns in Original, Off in Calm / Off / Mines only / Mines + guns), all live.
+- **Traffic aggression** (BACKLOG Q4): Calm (default, exactly the step 08 AI, verified by identical soak numbers) / Original. In Original a share of drivers (default 30%, setting 10/30/50/100%) is hostile, our design: within 120 m they speed up behind you and slide into your line (rear-ends), lunge sideways alongside (side rams), cut in ahead and slow down, and drop mines while you follow (every 4–12 s). They stay on their road cell (max 3.5 m off the lane, clipped at walls), back off 1.5–4 s after a hit, and damage goes through the step 13 path.
+- **Mines** from MAP markers 1–3 (DS:5D64, lane table DS:614C), spawned and retired in the original's ±5-cell window, pooled. Sprite `MINE1.SPR` (the flat disc; the other mine banks were checked by eye and don't match Seabrook's renderer). Damage from `ENEMY.ENC` word 198 + 10·district ÷ 400 (CITY 10 %, KCITY 7.5 %, PCITY 10 %, JCITY 12.5 %, WCITY 15 %, SCITY 2 %; the 400 is unverified). Dropped mines (`TrafficSystem.MineDropped` → `HazardSystem.DropMine`) use the same object, max 20.
+- **Wall guns** from the per-district block lists at DS:60E8 (CITY/JCITY/WCITY 29–32, KCITY 102–105, PCITY 20–23, SCITY none), turret `TARGSPR2.SPR` (9 views), tracers `ETRACERS.SPR`. Our design: within 80 m, turn 120°/s, fire every 0.6 s with line of sight, 35 % hit for 1 % integrity. Which turret bank the original uses is FORMATS open question 9 (Seabrook draws `CITYGUN.SPR`).
+- **Settings → Gameplay:** Traffic aggression, Hostile drivers %, Hazards (Auto = Mines + guns in Original, Off in Calm / Off / Mines only / Mines + guns), all live.
 - Formats: `HazardTables` (markers, gun lists, lane table, mine damage) with tests. `CabDamage.ApplyDamage` for non-impact damage.
 
 **Verified**
-- `HostileTest.SoakBatch` 10 min Ã— 5 districts (workers) and 3 min JCITY/WCITY Both (main): 0 off-road, 0 wall crossings, 0 overlaps, integrity in range, wrecks respawn; Calm matches the pre-change soak exactly. Original: 1.3â€“7.6 rear-ends/min, up to 1 ram/min, 0.5â€“1.6 mines/min.
-- `HazardTest.RunBatch`, all 6 districts (re-run by main): every marker mine and gun cell found in a full sweep (KCITY 318 mines, 111 guns; marker counts 211/65/42 match the MAP), the Â±5 window holds every tick, guns never fire beyond 80 m, settings switch live, pools don't grow. Formats tests 605 pass.
+- `HostileTest.SoakBatch` 10 min × 5 districts (workers) and 3 min JCITY/WCITY Both (main): 0 off-road, 0 wall crossings, 0 overlaps, integrity in range, wrecks respawn; Calm matches the pre-change soak exactly. Original: 1.3–7.6 rear-ends/min, up to 1 ram/min, 0.5–1.6 mines/min.
+- `HazardTest.RunBatch`, all 6 districts (re-run by main): every marker mine and gun cell found in a full sweep (KCITY 318 mines, 111 guns; marker counts 211/65/42 match the MAP), the ±5 window holds every tick, guns never fire beyond 80 m, settings switch live, pools don't grow. Formats tests 605 pass.
 - Crash test and ped soak PASS; spawn render PSNR inf. Stills checked: mine discs on the road, turret at a gun block, explosion.
 
 **Not verified / known limits**
@@ -561,16 +561,16 @@ In Campaign, fares follow the decoded original rules (docs/DECOMP_LOG.md "fares"
 - The soak's cab is teleported along lanes, so hostile pushes against real cab physics aren't exercised.
 - HazardSystem rebuilds the district mesh in `Start` (a few hundred ms per district load, even with hazards Off). No 20-actor cap like the original's scanner.
 
-## Step 14: pedestrian hits â€” DONE (2026-11-26)
+## Step 14: pedestrian hits — DONE (2026-11-26)
 **Done**
-- **Hits** (`Runtime/Traffic/PedHits.cs`, no colliders): each ped tick tests live peds against the cab body as a capsule swept since the last tick. Under 8 m/s (~29 km/h, raised from 3 after the user playtest): shoved 0.6 m along the walkway with the startled frame 23 for 0.6 s, then flees the cab (the cower frame read as a corpse, and re-shoves kept it down while the cab touched it). 8â€“20 m/s: death frames 18â€“21 at 8 fps, then frame 21 stays as the corpse. Over 20 m/s: gibs 77â€“82 or the `PEDH4` body explosion (50/50), leaving only the splat. Cab moves over 120 m/s count as teleports (no hits, no flee).
+- **Hits** (`Runtime/Traffic/PedHits.cs`, no colliders): each ped tick tests live peds against the cab body as a capsule swept since the last tick. Under 8 m/s (~29 km/h, raised from 3 after the user playtest): shoved 0.6 m along the walkway with the startled frame 23 for 0.6 s, then flees the cab (the cower frame read as a corpse, and re-shoves kept it down while the cab touched it). 8–20 m/s: death frames 18–21 at 8 fps, then frame 21 stays as the corpse. Over 20 m/s: gibs 77–82 or the `PEDH4` body explosion (50/50), leaving only the splat. Cab moves over 120 m/s count as teleports (no hits, no flee).
 - **Splat** (our design): a flat blob in two dark reds from the district palette, 5 cm above the floor. Corpses and splats are pooled (cap 30, oldest reused) and shrink away after the fade time.
-- Positional `AARGH1â€“3.VOC` per death; every ped within 20 m flees. Walker B uses walker A's action frames in its own colours.
-- **Settings â†’ Gameplay:** Pedestrian hits (On/Off), Gore (Full / Reduced = corpse frame only, no gibs or splat), Corpses fade after (15/30/60/120 s). F3 HUD line: killed / shoved / corpses n/30.
-- Also: Cab durability setting (Fragile Â½Ã— â€¦ Tank 10Ã—, Invulnerable; BACKLOG G1), and QuarantineAudio no longer throws every frame without game data.
+- Positional `AARGH1–3.VOC` per death; every ped within 20 m flees. Walker B uses walker A's action frames in its own colours.
+- **Settings → Gameplay:** Pedestrian hits (On/Off), Gore (Full / Reduced = corpse frame only, no gibs or splat), Corpses fade after (15/30/60/120 s). F3 HUD line: killed / shoved / corpses n/30.
+- Also: Cab durability setting (Fragile ½× … Tank 10×, Invulnerable; BACKLOG G1), and QuarantineAudio no longer throws every frame without game data.
 
 **Verified**
-- `PedHitTest.RunBatch` (KCITY, 10 peds per pass): 2 and 5 m/s shove, 15 m/s fall frames 18â€“21, 40 m/s explosion/gibs, Gore Reduced corpse only, Hits Off passes through; corpses 0.00 m from the floor; the same frame from 16 camera angles; pool cap 30 holds (35 kills); 5-minute soak (78 kills) leaves GameObject/Material/Texture/Mesh counts unchanged; 0 corpses after 60 s. PASS (re-run by main).
+- `PedHitTest.RunBatch` (KCITY, 10 peds per pass): 2 and 5 m/s shove, 15 m/s fall frames 18–21, 40 m/s explosion/gibs, Gore Reduced corpse only, Hits Off passes through; corpses 0.00 m from the floor; the same frame from 16 camera angles; pool cap 30 holds (35 kills); 5-minute soak (78 kills) leaves GameObject/Material/Texture/Mesh counts unchanged; 0 corpses after 60 s. PASS (re-run by main).
 - Crash test, ped soak and traffic soak (3 min) PASS; spawn PSNR inf. Stills checked by eye (death mid-frame, corpse + splat, gibs, explosion).
 
 **Not verified / known limits**
@@ -578,26 +578,26 @@ In Campaign, fares follow the decoded original rules (docs/DECOMP_LOG.md "fares"
 - The splat is a flat brown-red polygon and isn't fogged; corpses shrink instead of fading (a real fade needs a Vehicle.shader change).
 - Cars drive through corpses; a cab pinned against a wall with the throttle held counts as moving fast.
 
-## Step 13: collisions, damage, dash readouts â€” DONE (2026-11-26)
+## Step 13: collisions, damage, dash readouts — DONE (2026-11-26)
 **Done**
-- **Cab â†” car impacts** (`TrafficSystem.OnCabImpact`, one path for both directions): half the closing speed goes into the car; the sideways part knocks it off its lane, friction stops it, and it returns to the lane at 1.5 m/s. Knocks are ray-clamped against walls (half a car width clear) and horizontal only. A car rear-ending the cab (`RearEndCheck`, for step 15) reports through the same `HovercabController.Impact` event and shoves the cab.
-- **Damage (our design, `CabDamage`):** closing speed = speed Ã— cos(angle to the contact normal); loss = 100Â·((closingâˆ’5)/70)^1.5 Ã— damage multiplier, with a 5 m/s scrape deadzone. At 0 % the cab stops, an `EXPLO.SPR` billboard plays with `EXPLO1/2.VOC`, and after 2 s it respawns at the district Spawn with 100 %.
-- **Feedback:** `IMPACT.VOC` scaled by hit strength (now also for car hits, `QuarantineAudio`), Perlin camera shake up to 0.4 m / 6Â°.
-- **Settings â†’ Gameplay:** Damage (Invulnerable / 0.5Ã— / 1Ã— / 2Ã—), Screen shake, Dash flashes.
-- **Dash readouts** from `CABFONT.SPR`, which is **planar** (the linear exports in `extracted/SPR/CABFONT_*` are scrambled; Formats `KnownLayout()` should list it). Glyphs are stamped into the 320Ã—200 dash texture, so they stay crisp in every HUD mode and filter. Integrity (big green/yellow/red digits, blinks at 2 Hz below 25 % when flashes are on), money ($, 0 in Free Roam), clock (play time HH:MM, our design), compass heading (32 frames, verified "E" at spawn), speed on the beige 3-digit counter (km/h, our design). Frame map and positions are in `CockpitOverlay.cs`.
+- **Cab ↔ car impacts** (`TrafficSystem.OnCabImpact`, one path for both directions): half the closing speed goes into the car; the sideways part knocks it off its lane, friction stops it, and it returns to the lane at 1.5 m/s. Knocks are ray-clamped against walls (half a car width clear) and horizontal only. A car rear-ending the cab (`RearEndCheck`, for step 15) reports through the same `HovercabController.Impact` event and shoves the cab.
+- **Damage (our design, `CabDamage`):** closing speed = speed × cos(angle to the contact normal); loss = 100·((closing−5)/70)^1.5 × damage multiplier, with a 5 m/s scrape deadzone. At 0 % the cab stops, an `EXPLO.SPR` billboard plays with `EXPLO1/2.VOC`, and after 2 s it respawns at the district Spawn with 100 %.
+- **Feedback:** `IMPACT.VOC` scaled by hit strength (now also for car hits, `QuarantineAudio`), Perlin camera shake up to 0.4 m / 6°.
+- **Settings → Gameplay:** Damage (Invulnerable / 0.5× / 1× / 2×), Screen shake, Dash flashes.
+- **Dash readouts** from `CABFONT.SPR`, which is **planar** (the linear exports in `extracted/SPR/CABFONT_*` are scrambled; Formats `KnownLayout()` should list it). Glyphs are stamped into the 320×200 dash texture, so they stay crisp in every HUD mode and filter. Integrity (big green/yellow/red digits, blinks at 2 Hz below 25 % when flashes are on), money ($, 0 in Free Roam), clock (play time HH:MM, our design), compass heading (32 frames, verified "E" at spawn), speed on the beige 3-digit counter (km/h, our design). Frame map and positions are in `CockpitOverlay.cs`.
 
 **Verified**
-- `CrashTest.RunBatch` (KCITY): loss 1.12 / 20.71 / 84.87 % at 10 / 30 / 68 m/s into a wall, 1.18 / 20.71 / 84.87 % into a car; monotonic, never below 0, wreck at 2Ã— then respawn at the Spawn with 100 %, 0 % at 0Ã—. No cab or car in a wall or under the floor; knocked cars recover to offset 0. CRASH TEST PASS.
+- `CrashTest.RunBatch` (KCITY): loss 1.12 / 20.71 / 84.87 % at 10 / 30 / 68 m/s into a wall, 1.18 / 20.71 / 84.87 % into a car; monotonic, never below 0, wreck at 2× then respawn at the Spawn with 100 %, 0 % at 0×. No cab or car in a wall or under the floor; knocked cars recover to offset 0. CRASH TEST PASS.
 - Traffic soak (10 min, 5 districts) PASS; street-view spawn render PSNR inf vs the baseline.
-- Dash digits match the reference shots (`image0001`/`image0008`) pixel for pixel in position and glyph. Cockpit renders are identical to the pre-13 baselines outside the readout rects. **The 1920Ã—1080 cockpit baseline was updated on purpose** (old copy: `cockpit_spawn_original_1920x1080_pre13.png`).
+- Dash digits match the reference shots (`image0001`/`image0008`) pixel for pixel in position and glyph. Cockpit renders are identical to the pre-13 baselines outside the readout rects. **The 1920×1080 cockpit baseline was updated on purpose** (old copy: `cockpit_spawn_original_1920x1080_pre13.png`).
 
 **Not verified / needs a human**
 - Nothing tried in Play mode yet: the shake, the impact and explosion sounds, the explosion sprite's look and frame order, the live dash (speed counter, clock, blink).
 - What the red "30", the beige counter (reads 250 in every shot), the two "000"s and TRK mean in the original; they're drawn as they appear in the shots. The original's speed is probably the analog needle.
-- The 1600Ã—1200 and mid-drive cockpit baselines weren't re-baselined (they differ only inside the readouts).
+- The 1600×1200 and mid-drive cockpit baselines weren't re-baselined (they differ only inside the readouts).
 - A knocked car on a raised road could drift over the edge (knocks only respect walls).
 
-## Step 12: Free Roam foundation â€” DONE (2026-11-26)
+## Step 12: Free Roam foundation — DONE (2026-11-26)
 **Done**
 - `GameMode { FreeRoam }` in `GameSettings` (room left for Campaign).
 - **Title screen** (after the Boot data-folder screen): the original `TITLE.IMG` background, decoded at runtime, with Free Roam / Continue (last district) / Settings / Quit. It's skipped for `-district`, the benchmark, batch mode and the editor's Play KCITY.
@@ -608,19 +608,19 @@ In Campaign, fares follow the decoded original rules (docs/DECOMP_LOG.md "fares"
 - **Menu labels readable:** the runtime theme drew field labels dark on the dark panels (since step 07). One TSS rule fixes all of them.
 
 **Verified (re-run by main)**
-- `FreeRoamTest.SwitchBatch` (run without `-quit`): all 6 districts Ã— 2 rounds, on both the Boot and editor paths.
+- `FreeRoamTest.SwitchBatch` (run without `-quit`): all 6 districts × 2 rounds, on both the Boot and editor paths.
   - Identical GameObject/light/material/texture/mesh counts between rounds, so no leaks.
   - Slowest switch 4.08 s (KCITY; target < 5 s). 0 errors.
-- Original is pixel-identical: spawn and cockpit both PSNR âˆž against `baseline_6000.6`.
+- Original is pixel-identical: spawn and cockpit both PSNR ∞ against `baseline_6000.6`.
 - Title, pause, district-select and settings screenshots checked by eye.
 - (Agent) the play-mode smoke test on both paths, the menu benchmark, and a standalone build (101 MB) all pass.
 
 **Needs a human**
-- The full flow in a real standalone build: Boot â†’ title â†’ Free Roam â†’ district â†’ drive â†’ Esc â†’ change district â†’ Quit to title â†’ Continue. Check the mouse cursor and that music ducks.
+- The full flow in a real standalone build: Boot → title → Free Roam → district → drive → Esc → change district → Quit to title → Continue. Check the mouse cursor and that music ducks.
 - The thumbnails' north/south orientation hasn't been checked against KEMOMAP (marked `shortcut:` in the code).
 - **Your Continue district was overwritten to The Underground by the agent's first test run**, before the test learned to restore it. Picking any district once resets it.
 
-## Step 10b: optional enhanced visual mode â€” DONE (2026-11-25, Unity 6000.6.10f1)
+## Step 10b: optional enhanced visual mode — DONE (2026-11-25, Unity 6000.6.10f1)
 **Done**
 - **Visual Mode: Original / Enhanced** in Settings, with a toggle for every effect (Post, Materials, Lighting, Atmosphere) and a Display filter. Live, persisted. Original ignores every Enhanced setting.
 - **Post** (`Runtime/Enhanced/PostFx.cs`, Volume built at runtime):
@@ -629,7 +629,7 @@ In Campaign, fares follow the decoded original rules (docs/DECOMP_LOG.md "fares"
   - STP upscaling when render scale < 1.
 - **Display filters** (`RetroFeature.cs`, both modes, cockpit included):
   - CRT: curvature, scanlines, phosphor mask.
-  - VGA: a 320Ã—200 point grid snapped to the district palette through a runtime lookup texture.
+  - VGA: a 320×200 point grid snapped to the district palette through a runtime lookup texture.
 - **Lighting and materials** (`LightingRig.cs`, `MaterialsFx.cs`, `EnhancedLighting.hlsl`, all behind `QUARANTINE_ENHANCED`):
   - URP Forward+ main light with 4 shadow cascades out to 400 m, plus additional lights.
   - Day/Dusk/Night presets.
@@ -638,21 +638,21 @@ In Campaign, fares follow the decoded original rules (docs/DECOMP_LOG.md "fares"
   - Emissive glow from palette indices (`EmissivePalette.json`), normal maps from luminance, a roughness term.
   - Height fog, and rain (particles plus wet roads).
   - The derived maps are built in memory, so the editor scenes and the Boot runtime build both work without re-importing.
-- Explorer â–¸ Palette â–¸ **Emissive picker** chooses which palette indices glow. Only the index list is committed.
-- **Settings â–¸ Benchmark â–¸ Run benchmark** (user request) runs the step-10 `BenchmarkRunner` with the current settings and shows avg / 1% low / worst on screen and in `benchmark.txt`.
+- Explorer ▸ Palette ▸ **Emissive picker** chooses which palette indices glow. Only the index list is committed.
+- **Settings ▸ Benchmark ▸ Run benchmark** (user request) runs the step-10 `BenchmarkRunner` with the current settings and shows avg / 1% low / worst on screen and in `benchmark.txt`.
 - Before/after pairs are in `docs/screenshots/enhanced/` and `docs/screenshots/enhanced/lighting/` (gitignored, game art).
 
 **Verified**
-- **Original is pixel-identical** to the pre-10b baseline on 6000.6.10f1: spawn and cockpit both PSNR âˆž, re-measured by main after both lanes landed.
+- **Original is pixel-identical** to the pre-10b baseline on 6000.6.10f1: spawn and cockpit both PSNR ∞, re-measured by main after both lanes landed.
 - 0 C# and 0 shader errors in Unity. 603 Formats tests pass.
 - Settings round-trip for every field.
 - The menu benchmark completes in Enhanced, at 4.9 ms average and 7.6 ms 1% low in a small batch window.
 
-**Frame time at 2560Ã—1440, 4Ã— MSAA, RTX 4060, KCITY spawn (ms)**
+**Frame time at 2560×1440, 4× MSAA, RTX 4060, KCITY spawn (ms)**
 
 | Case | ms |
 |---|---:|
-| Original | 1.25â€“1.33 |
+| Original | 1.25–1.33 |
 | Enhanced: all post off / all night lighting | 2.67 / 3.23 |
 | SSAO | +1.2 |
 | Rain | +~3 |
@@ -661,7 +661,7 @@ In Campaign, fares follow the decoded original rules (docs/DECOMP_LOG.md "fares"
 
 Every case stays well under 16.7 ms.
 
-**User review (2026-11-25):** night darkness is fine. Street lights were far too bright: intensity cut from 16 to 5, and the shader caps 1/dÂ² at ~1.4 m so lamp sprites no longer burn white. The user confirmed in Play mode.
+**User review (2026-11-25):** night darkness is fine. Street lights were far too bright: intensity cut from 16 to 5, and the shader caps 1/d² at ~1.4 m so lamp sprites no longer burn white. The user confirmed in Play mode.
 
 **Needs a human (taste)**
 - ACES and Smog strength (Smog turns the sky brown).
@@ -679,7 +679,7 @@ Every case stays well under 16.7 ms.
 - Rain's particle shader must be added to Always Included Shaders for player builds (marked as a `shortcut:` in the code).
 - **On this machine, opening Unity empties `UniversalRenderPipelineGlobalSettings.asset`'s list and re-saves three project-settings files.** Those changes were restored, not committed.
 
-## Step 10: audio, runtime import, build â€” DONE (2026-11-25)
+## Step 10: audio, runtime import, build — DONE (2026-11-25)
 **Done**
 - **Unity moved to 6000.6.10f1** (URP 17.6.0, Input System 1.20.1), because the Hub no longer offers 6000.0.45f1. The only code change needed was replacing the deprecated `FindObjectsSortMode` calls.
 - New machine setup: env vars set with `setx`, `fetch_tools.ps1` run, `reference/` re-cloned at the recorded commits, and the Hub's install location moved to `C:\Unity` (its default needs admin). See `docs/SETUP.md`.
@@ -687,13 +687,13 @@ Every case stays well under 16.7 ms.
   - `Runtime/DistrictBuilder.cs` holds the importer's mesh, texture and spawn code, building in memory and yielding so a loading bar can draw. `Editor/DistrictImporter.cs` is now a thin wrapper that saves the builder's output as assets.
   - `Scenes/Boot.unity` with `QuarantineBoot`: an IMGUI screen asks for the Quarantine folder (path box, Windows Browse button, validated with `GameData`). The path is saved in PlayerPrefs; builds also read `quarantine_data_path.txt` and the env var.
   - Boot then builds the district and spawns the tracked Player prefab. The Esc menu has a District picker (it reloads Boot) and a Quit button.
-  - **No disk cache.** A runtime build takes 1.7â€“2.0 s for KCITY (0.3â€“1.4 s per district in the importer), faster than loading a cache would be. The step prompt asked for a `persistentDataPath` cache; skipped on these measurements.
+  - **No disk cache.** A runtime build takes 1.7–2.0 s for KCITY (0.3–1.4 s per district in the importer), faster than loading a cache would be. The step prompt asked for a `persistentDataPath` cache; skipped on these measurements.
 - **Build:**
   - `Editor/BuildTool.cs`: Boot is the only build scene, and `IPreprocessBuildWithReport` fails the build if a build scene depends on anything under `Assets/_Imported`. Product name "Quarantine".
-  - `tools/build.ps1`: a batch build into `Builds\Win64`, then a scan that fails on original file types or on the IMG and VOC **data headers** (`IMAGEX` + 320Ã—200, and the VOC magic + header size). Plain `IMAGEX` would match our own Formats DLL.
+  - `tools/build.ps1`: a batch build into `Builds\Win64`, then a scan that fails on original file types or on the IMG and VOC **data headers** (`IMAGEX` + 320×200, and the VOC magic + header size). Plain `IMAGEX` would match our own Formats DLL.
 - **Audio** (`Runtime/Audio/`):
-  - `QuarantineAudio`: the cab engine loops `ENG7.VOC`, with pitch = SKIPIT 0x4ACA6's 16.16 step (`0x8BA2 + min(350,|v|)Â·0x745D/350` at 11 kHz, via Seabrook's `driving-audio.js`), where v is in velocity units at 8 per m/s (HovercabTuning).
-  - The 6 nearest AI cars get quiet 3D engine loops. `IMPACT.VOC` plays on wall hits, `HORN.VOC` from cars the cab is blocking, and `AARGH1â€“3.VOC` when pedestrians scatter.
+  - `QuarantineAudio`: the cab engine loops `ENG7.VOC`, with pitch = SKIPIT 0x4ACA6's 16.16 step (`0x8BA2 + min(350,|v|)·0x745D/350` at 11 kHz, via Seabrook's `driving-audio.js`), where v is in velocity units at 8 per m/s (HovercabTuning).
+  - The 6 nearest AI cars get quiet 3D engine loops. `IMPACT.VOC` plays on wall hits, `HORN.VOC` from cars the cab is blocking, and `AARGH1–3.VOC` when pedestrians scatter.
 - **Music** (`MusicPlayer`):
   - CD tracks stream **straight from the user's cue/bin**, so nothing is ripped or shipped. Playback starts at track 02 and continues in order, like a new game (Seabrook: SKIPIT 0x1044E/0x10453). C skips to the next track, as in the original.
   - It can instead play a folder of the user's own .ogg/.wav/.mp3 files (BACKLOG Q8).
@@ -711,7 +711,7 @@ Every case stays well under 16.7 ms.
   - With the data available, it builds KCITY in 2.0 s and shows the spawn view with the cockpit, matching the step 04 render.
 - **Performance** (this machine: Ryzen 7 5700U laptop, **integrated** Radeon; 500 cars and 1,000 peds across the whole district, VSync off, 30 s camera spin):
 
-| District | 3840Ã—2160 internal: avg | 99th pct | worst | 1920Ã—1080: avg | 99th pct |
+| District | 3840×2160 internal: avg | 99th pct | worst | 1920×1080: avg | 99th pct |
 |---|---|---|---|---|---|
 | KCITY | 17.6 ms (57 fps) | 32.2 ms | 46 ms | 10.7 ms (93 fps) | 25.4 ms |
 | JCITY | 16.8 ms (59 fps) | 28.4 ms | 48 ms | | |
@@ -720,27 +720,27 @@ Every case stays well under 16.7 ms.
 | CITY | 19.5 ms (51 fps) | 33.2 ms | 46 ms | 11.1 ms (90 fps) | 25.6 ms |
 
   - The average is GPU-bound at 4K on this iGPU. The 99th percentile (about 25 ms at either resolution) is CPU-side: the traffic and ped simulation at max counts.
-  - Step 06 measured the geometry alone at 0.7â€“1.8 ms per frame on an RTX 4060.
-  - Earlier "5â€“6 s worst frames" were the benchmark's own setup frame (the fullscreen and render-scale switch to 4K on the iGPU), not gameplay. Timing now starts after it.
+  - Step 06 measured the geometry alone at 0.7–1.8 ms per frame on an RTX 4060.
+  - Earlier "5–6 s worst frames" were the benchmark's own setup frame (the fullscreen and render-scale switch to 4K on the iGPU), not gameplay. Timing now starts after it.
 
 **Not verified (needs a human)**
 - Listening: engine pitch feel, car voices, horns and screams, and CD music playback and track skipping (C), plus the own-music folder. Batch runs only confirm the clips and tracks load.
-- Clicking **Browseâ€¦** and **Use this folder** on the folder screen (shown, but not clicked by automation), and the District picker reload.
+- Clicking **Browse…** and **Use this folder** on the folder screen (shown, but not clicked by automation), and the District picker reload.
 - The Unity 6.6 move: open the editor once and check the Tile Inspector and menus still behave.
 
 **Skipped / open**
 - **S10-T06 texture upscaling (optional in the prompt): not built.** Waiting on whether the client wants it (it needs a third-party Real-ESRGAN download).
-- No disk cache for runtime builds (not needed at 1â€“2 s).
+- No disk cache for runtime builds (not needed at 1–2 s).
 - Performance: there was no fix to make at default settings. If max-density lows matter, profile `TrafficSystem.Tick` / `PedestrianSystem.Tick` at 500 cars and 1,000 peds.
 - Unity 6.6's editor search indexer throws an internal exception on the first batch launch. The play test ignores it.
 
-## Step 09: pedestrians â€” DONE (2026-11-24)
+## Step 09: pedestrians — DONE (2026-11-24)
 **Done**
 - PED banks decoded (`docs/TRAFFIC.md`, Pedestrians):
-  - Two walkers, each 8 views Ã— 2 walk steps, linear.
+  - Two walkers, each 8 views × 2 walk steps, linear.
   - Wave, idle and cower poses.
   - H/K/L are wardrobe variants. Clothes are recoloured from the teal ramp, like the cars.
-- Formats `Sidewalk.cs`: walkways down the middle of the pavement (Â±160 units; the data has no raised kerbs), with crosswalks at junctions and nodes on open ground. Every node and edge is checked to be on a floor and at least 1 m from walls.
+- Formats `Sidewalk.cs`: walkways down the middle of the pavement (±160 units; the data has no raised kerbs), with crosswalks at junctions and nodes on open ground. Every node and edge is checked to be on a floor and at least 1 m from walls.
 - Unity:
   - Wander and idle at walking speed; crossing only when no car is within 30 m.
   - **Scatter** from a fast cab within 15 m.
@@ -752,7 +752,7 @@ Every case stays well under 16.7 ms.
 - 601 Formats tests: 0 walkway points off the floor or near walls in all 5 road districts.
 - 10-minute soak per district (with traffic and a cab driving loops):
   - 0 off-floor, 0 in-wall and 0 car-pedestrian overlaps.
-  - 29â€“52 scatter events per district.
+  - 29–52 scatter events per district.
   - 0 Unity compile errors.
 - The 16-angle walk grid turns consistently. Street renders show pedestrians on pavements, on the ground, about 1.8 m tall (scale 0.85).
 
@@ -761,15 +761,15 @@ Every case stays well under 16.7 ms.
 **Gaps**
 - No pedestrians in SCITY.
 - Pedestrians have no collider against the cab: you drive through them, they only flee.
-- No jaywalkers, roof jumpers, combat or deaths. The character poses in frames 34â€“49 aren't used.
+- No jaywalkers, roof jumpers, combat or deaths. The character poses in frames 34–49 aren't used.
 
-## Step 08: tile classifier, lane graph, traffic â€” DONE (2026-11-24)
+## Step 08: tile classifier, lane graph, traffic — DONE (2026-11-24)
 **Done**
 - Research in `docs/TRAFFIC.md`:
   - Vehicles are 9-view sprites, mirrored to 16 directions.
   - The `BODA` files are the passenger figure, not traffic.
   - There's no path data; COLLDAT road pieces carry the layout. Corner and T orientations are now decoded (FORMATS.md).
-- Formats `Traffic.cs`: `TrafficMap` (road tags and connectivity per cell, plus overrides) and `LaneGraph` (right-hand lanes Â±6.25 m, turns, U-turns at dead ends).
+- Formats `Traffic.cs`: `TrafficMap` (road tags and connectivity per cell, plus overrides) and `LaneGraph` (right-hand lanes ±6.25 m, turns, U-turns at dead ends).
 - Unity:
   - **Tile Classifier** window. Per-district `TileClassification` assets are committed (user-approved: block-ID tags only).
   - Lane gizmos (F4).
@@ -795,17 +795,17 @@ Every case stays well under 16.7 ms.
 - No `SHAD8DK` shadows. No "Original" aggression mode (BACKLOG Q4).
 - **Deviation:** tags are Road/Intersection/Corner/Junction/Open/Building. The prompt's Sidewalk/Tunnel/Garage tags would need extra data we don't have.
 
-## Step 07: camera, hovercab, settings â€” DONE (2026-11-23)
+## Step 07: camera, hovercab, settings — DONE (2026-11-23)
 **Done**
 - Input System 1.14.0 (Input System only) with one actions asset covering keyboard/mouse and gamepad.
 - **Free-fly camera** (F1; F2 switches between cab and fly).
 - **Hovercab:** a kinematic controller on the original's fixed 35 Hz tick, with constants ported from Seabrook's `driving.js` (MIT, file:line in the code):
-  - Top speed 68 m/s, from the thrust table. Brake 29.5 m/sÂ², reverse cap 12.5 m/s, turn radius about 15 m at full lock.
+  - Top speed 68 m/s, from the thrust table. Brake 29.5 m/s², reverse cap 12.5 m/s, turn radius about 15 m at full lock.
   - Ride height 1.25 m (20 units). Z is a small hop, as in the original, not a boost.
   - A box sweep stops it tunnelling through walls: 25% bounce on head-on hits, a slide on glancing ones.
   - Tuning lives in `Settings/HovercabTuning.asset` and can be edited live.
-- **Cockpit overlay:** built from `CAB.IMG` at runtime. Palette index 0 is the windscreen. It can be pillarboxed or stretched, and H gives a clean no-HUD mode. In Original HUD mode the DOS projection is used (64Â° Ã— 42.7Â°).
-- **Settings (Esc):** resolution/window, VSync, frame cap, FOV, fog and distance, draw distance, mipmaps (a runtime mip bias), render scale up to 2Ã—, Original/Enhanced lighting, and traffic/pedestrian toggles (stored only). They apply live and persist in PlayerPrefs.
+- **Cockpit overlay:** built from `CAB.IMG` at runtime. Palette index 0 is the windscreen. It can be pillarboxed or stretched, and H gives a clean no-HUD mode. In Original HUD mode the DOS projection is used (64° × 42.7°).
+- **Settings (Esc):** resolution/window, VSync, frame cap, FOV, fog and distance, draw distance, mipmaps (a runtime mip bias), render scale up to 2×, Original/Enhanced lighting, and traffic/pedestrian toggles (stored only). They apply live and persist in PlayerPrefs.
 - **Debug HUD (F3):** FPS, district, cell, BlockId, raw word/variant/marker, and position in Unity and engine units.
 - A `Player` prefab is placed by the importer at each district's Spawn:
   - KCITY uses the real new-game spawn.
@@ -830,39 +830,39 @@ Every case stays well under 16.7 ms.
 - No cab model in fly mode, no ceiling check during a hop, and no respawn off-map.
 - Enhanced lighting is a placeholder.
 
-## Step 06: district importer + scenes â€” DONE (2026-11-23)
+## Step 06: district importer + scenes — DONE (2026-11-23)
 **Done**
-- Menu **Quarantine â–¸ Import â–¸ All Districts** (and one item per district). Each import deletes and regenerates `Assets/_Imported/<STEM>`.
+- Menu **Quarantine ▸ Import ▸ All Districts** (and one item per district). Each import deletes and regenerates `Assets/_Imported/<STEM>`.
   - It builds geometry with `DistrictMesh`. The scale is 16 engine units = 1 m (`QuarantineWorld.EngineUnitsPerMetre`, the only conversion).
-  - It uses 8Ã—8-cell chunks and produces a district prefab and a scene.
+  - It uses 8×8-cell chunks and produces a district prefab and a scene.
 - Textures: two `Texture2DArray`s per district, point-filtered with mipmaps on (with an off option):
-  - 64Ã—64 surfaces: floor tiles, wall banks and a magenta layer for missing textures.
+  - 64×64 surfaces: floor tiles, wall banks and a magenta layer for missing textures.
   - Billboard sprites, padded to equal layer sizes.
 - Shader `Quarantine/District`: hand-written URP unlit. It reads the layer index from a UV channel, alpha-clips at 0.5, shades faces as the Explorer does, and turns billboards to face the camera in the vertex shader. Fog is a global keyword, off by default.
 - Colliders:
   - Per chunk, a MeshCollider covering floors and solid walls.
-  - Street props with contact class 4â€“8 get BoxColliders; trees (class 9) get triggers.
+  - Street props with contact class 4–8 get BoxColliders; trees (class 9) get triggers.
 - Debug:
   - An "uncombined tiles" import mode, with each tile as its own object carrying `TileInfo`.
   - `ChunkInfo` maps each triangle back to its source.
-  - **Quarantine â–¸ Tile Inspector**: click a surface to see its tile and texture; toggles show chunk boundaries and colliders.
+  - **Quarantine ▸ Tile Inspector**: click a surface to see its tile and texture; toggles show chunk boundaries and colliders.
 - Batch commands: `ImportAllBatch`, `RenderSpawnBatch`, `BenchmarkBatch`.
-- Far clip 8,400 m. MSAA 4Ã—, no TAA, no bloom.
+- Far clip 8,400 m. MSAA 4×, no TAA, no bloom.
 - **Deviation:** the district scenes and prefabs are in `Assets/_Imported/Scenes/` (gitignored), not `Assets/Quarantine/Scenes/`, because they're built from game data (CLAUDE.md rule 1). Re-run the import to recreate them.
 - **No `KEMO_All` scene:** no global layout is known, so the districts are separate spaces.
 
 **Verified**
 - Re-importing gives the same 1,451 files, with 0 errors and no shader errors.
 - Unity's spawn render matches the Explorer render the user confirmed in step 04.
-- Benchmark (RTX 4060, 2560Ã—1440, MSAA 4Ã—, GPU-synced, 3 views per district):
-  - Every view takes **0.7â€“1.8 ms per frame**, at 0â€“337 draws and up to 292k triangles.
+- Benchmark (RTX 4060, 2560×1440, MSAA 4×, GPU-synced, 3 views per district):
+  - Every view takes **0.7–1.8 ms per frame**, at 0–337 draws and up to 292k triangles.
   - The worst case is the WCITY oblique view: 1.79 ms, 238 draws, 196k triangles.
-  - Memory per district: textures 8â€“30 MB, meshes 2â€“69 MB (readable CPU copies included).
+  - Memory per district: textures 8–30 MB, meshes 2–69 MB (readable CPU copies included).
 
 **Not verified**
 - Nobody has used the interactive editor yet: the Tile Inspector's clicking and preview, the menus and the progress bar.
 - There's no Play-mode fly camera; that's step 07.
-- Placement colliders are rough boxes (sprite width Ã— height Ã— width), about 32k in PCITY.
+- Placement colliders are rough boxes (sprite width × height × width), about 32k in PCITY.
 
 **Known gaps:**
 - Roofs are open.
@@ -871,7 +871,7 @@ Every case stays well under 16.7 ms.
 - Mipmaps may thin out alpha-clipped sprites in the distance.
 - `SupportZ` (ground height at a point) is duplicated in the Explorer and the importer. It should move to `DistrictLayout` when step 07 needs it for the cab.
 
-## Step 05: Unity project + Formats DLL integration â€” DONE (2026-11-23)
+## Step 05: Unity project + Formats DLL integration — DONE (2026-11-23)
 **Done**
 - `UnityProject/` on Unity 6000.0.45f1 with URP 17.0.4: folders `Assets/Quarantine/{Runtime,Editor,Plugins,Scenes,Settings}`, asmdefs `Quarantine.Runtime` and `Quarantine.Editor` (editor-only), and `Assets/_Imported/` (gitignored).
 - DLL sync: a post-build target in the Formats csproj, plus `tools/sync_formats_to_unity.ps1`.
@@ -881,7 +881,7 @@ Every case stays well under 16.7 ms.
 **Verified**
 - Batch-mode open: 0 compile errors.
 - Validate from inside Unity: 550 files, 0 failures. That's the same result as the CLI.
-- Smoke test: WALL1 frame 0 comes out as a 64Ã—64 RGBA32 point-filtered texture with the correct colours (the same image as the Explorer shows).
+- Smoke test: WALL1 frame 0 comes out as a 64×64 RGBA32 point-filtered texture with the correct colours (the same image as the Explorer shows).
 - Git tracks only scripts, settings and `.meta` files: no Library, `_Imported`, DLL or game data.
 
 **Not verified**
@@ -889,12 +889,12 @@ Every case stays well under 16.7 ms.
 - No VS 2022 IDE package is installed.
 - Every Formats build, Debug included, overwrites the plugin DLL.
 
-## Step 04: world rendering validated in Explorer â€” DONE (2026-11-23, **user confirmed 2 viewpoints match**)
+## Step 04: world rendering validated in Explorer — DONE (2026-11-23, **user confirmed 2 viewpoints match**)
 **Done**
-- `Quarantine.Formats/DistrictLayout.cs` + `DistrictMesh.cs`: the shared tileâ†’world math Unity will reuse. Ported from Seabrook's `district-mesh.js` (MIT).
-  - Engine axes: X = east, Y = south, Z = down. Unity = (x, âˆ’z, âˆ’y), so east/north/up are kept and nothing is mirrored.
-  - Heading: 5,760 units per turn; heading 90Â° = east.
-  - One cell = 512 units. Floor Z = 20 + 4Â·h. The eye is 20 units above the floor. Horizontal FOV is 64Â°.
+- `Quarantine.Formats/DistrictLayout.cs` + `DistrictMesh.cs`: the shared tile→world math Unity will reuse. Ported from Seabrook's `district-mesh.js` (MIT).
+  - Engine axes: X = east, Y = south, Z = down. Unity = (x, −z, −y), so east/north/up are kept and nothing is mirrored.
+  - Heading: 5,760 units per turn; heading 90° = east.
+  - One cell = 512 units. Floor Z = 20 + 4·h. The eye is 20 units above the floor. Horizontal FOV is 64°.
 - Explorer:
   - **Top-down map pane:** block IDs, variant/marker overlays, grid, textured view, hover readout, click to select.
   - **OpenTK 3D view:** block, neighbourhood or whole district; free-fly; wireframe, normals, labels, placements, contact-class colours; Spawn view.
@@ -907,10 +907,10 @@ Every case stays well under 16.7 ms.
 - **All 6 districts render** with no gaps or flipped walls, and no vertex leaves its cell. 92.8% of floor edges continue into the neighbouring cell. 592 tests pass in total.
 
 **Mismatches and differences** (all expected, none geometric)
-- The game darkens with distance (16 depth-shade remaps; RESEARCH Â§3); we don't yet.
-- The game shows a sky panorama (`*SKY.IMG`, upper 320Ã—100); ours is a flat colour.
+- The game darkens with distance (16 depth-shade remaps; RESEARCH §3); we don't yet.
+- The game shows a sky panorama (`*SKY.IMG`, upper 320×100); ours is a flat colour.
 - Roofs are open: Seabrook's roof infill wasn't ported. Unity needs a roof fill.
-- The top deck sits about 2â€“3 game pixels higher than in the game. That's within the screenshot's precision.
+- The top deck sits about 2–3 game pixels higher than in the game. That's within the screenshot's precision.
 
 **Open**
 - SCITY has only 387 floors against 3,910 walls. Is that the real data, or are floors dropped while building the mesh? Not investigated.
@@ -918,21 +918,21 @@ Every case stays well under 16.7 ms.
 - The BSP filter hides 0 faces. Z-fighting wasn't seen in the renders we checked; Unity may still need a small depth bias for coplanar decals.
 - Contact classes seen: 0, 1, 4, 5, 6, 8 and 9 (trees). Classes 4 and 5 (slide) are the most common. They'll become colliders later.
 
-## Step 03: asset explorer GUI + CLI exporter â€” DONE (2026-11-23)
+## Step 03: asset explorer GUI + CLI exporter — DONE (2026-11-23)
 **Done**
 - `src/Quarantine.Explorer` (WinForms):
   - **Left:** file tree with search, plus virtual Palettes/Textures nodes per district.
   - **Center previews:**
     - SPR: zoom, frame strip and stepper, play with fps, checkerboard, hover readout, a **Linear/Planar toggle** and a palette picker.
-    - IMG/ZZZ, Palette (16Ã—16 grid), Textures (per-district `bank:image` grid plus floor tiles).
+    - IMG/ZZZ, Palette (16×16 grid), Textures (per-district `bank:image` grid plus floor tiles).
     - VOC (waveform and play), ENC text, FLI (export to MP4 and open). MAP/BLK/BSP have a placeholder until step 04.
-  - **Right:** property grid (shows fields and `Unknownâ€¦` values) and a hex view that highlights the selected frame's bytes.
+  - **Right:** property grid (shows fields and `Unknown…` values) and a hex view that highlights the selected frame's bytes.
   - **Bottom:** log pane.
-  - **Menus:** Export (selected / by type / everything / copy JSON / open folder), and Tools (inventory report, validate, NRG â†’ cue/bin).
+  - **Menus:** Export (selected / by type / everything / copy JSON / open folder), and Tools (inventory report, validate, NRG → cue/bin).
   - On first run without the env var, a folder picker; the choice is saved in `%APPDATA%\QuarantineExplorer\settings.json`.
   - `--selftest <dir>` renders 9 panes to PNGs.
-- `src/Quarantine.Export` (new, net8.0): the PNG writer (no dependencies), WAV, lossless JSON, the palette rule, and the exporter (FLI â†’ MP4 via ffmpeg). It's shared by the Explorer and the CLI.
-- CLI commands: `export --type â€¦`, `dump-json`, `validate`.
+- `src/Quarantine.Export` (new, net8.0): the PNG writer (no dependencies), WAV, lossless JSON, the palette rule, and the exporter (FLI → MP4 via ffmpeg). It's shared by the Explorer and the CLI.
+- CLI commands: `export --type …`, `dump-json`, `validate`.
 
 **Verified**
 - `validate`: 550 files, 0 failures (534 parsed, 7 raw/undecoded, 9 non-data).
@@ -945,11 +945,11 @@ Every case stays well under 16.7 ms.
 - Whether all 366 sprites "look right" needs your eye. In particular, the 266 SPR banks with unknown layout need the Linear/Planar toggle.
 - GameData isn't thread-safe while a background export runs (marked as a `shortcut:` comment).
 
-## Step 02: format library + data-driven tests â€” DONE (2026-11-23), paused for the user before step 03
+## Step 02: format library + data-driven tests — DONE (2026-11-23), paused for the user before step 03
 **Done**
 - `Quarantine.Formats` (netstandard2.1, no dependencies) has a parser for every file type: MAP, BLK, BSP, SPR, IMG (with our own GIF LZW decoder), palette, all 43 DAT tables, ENC, VOC, FLI (header and frame walk), LZSS, ZZZ, KPG, GAM, plus `RawData` for the formats nobody has decoded (JUNK.SET, GAME.ENC, MISSIL*.IMG).
 - Every parser has `Read(Stream)` and `Load(path)`, throws a FormatException naming file and offset, and keeps unknown bytes.
-- `Textures.cs` holds the district table (index â†’ stem, name, floor, sky, 16 banks) decoded from SKIPIT.EXE.
+- `Textures.cs` holds the district table (index → stem, name, floor, sky, 16 banks) decoded from SKIPIT.EXE.
 - `GameData` gives case-insensitive discovery and cached typed accessors, with clear errors when the folder is wrong.
 
 **Verified** (`dotnet test` with data: 576 passed. Without data: 23 passed, 26 skipped, none failed.)
@@ -957,7 +957,7 @@ Every case stays well under 16.7 ms.
 - Cross-file checks:
   - Every MAP block ID has a BLK slot, except SCITY ID 19.
   - Every floor material resolves, and 27,381 of 27,388 wall materials resolve.
-  - Every SPR frame's pixel buffer is wÃ—h.
+  - Every SPR frame's pixel buffer is w×h.
 - The golden SPR test matches quarantine-decode's output exactly.
 
 **Not verified / known gaps** (details in FORMATS.md, Open questions)
@@ -967,7 +967,7 @@ Every case stays well under 16.7 ms.
 - The meanings of the BLK unknown bytes, the MAP marker bits, TRIGDAT, and the missing district-5 page of COLLDAT/TRIGDAT.
 - No format was skipped.
 
-## Step 01: bootstrap, tooling, research â€” DONE (2026-11-23)
+## Step 01: bootstrap, tooling, research — DONE (2026-11-23)
 **Done**
 - Repo skeleton, `.gitignore` (game extensions, `gamefiles/`, build output), and `Quarantine.sln` with 4 projects. `Formats` targets netstandard2.1.
 - Tools: 7-Zip, DOSBox Staging and ffmpeg (`tools/fetch_tools.ps1` can be re-run safely; see `docs/SETUP.md`). .NET SDK 10 builds the net8.0 targets.
@@ -983,15 +983,15 @@ Every case stays well under 16.7 ms.
 - The C# `nrg2cue` output is byte-identical to the verified one-off split.
 - The canonical file counts and byte totals match the Seabrook corpus exactly, and the `SKIPIT.EXE` SHA-256 matches. Same CD build.
 - MAP, BLK, SPR, IMG, FLI, VOC, ENC, ZZZ and KPG headers hold for every file (FORMATS.md).
-- `run_original.bat` reaches the game's 320Ã—200 graphics mode with no errors (checked in the DOSBox log).
+- `run_original.bat` reaches the game's 320×200 graphics mode with no errors (checked in the DOSBox log).
 
 **Not verified**
 - Nobody has looked at the game running yet. That's on the user checklist.
 - BLK record internals, SPR planar vs linear, and the meaning of MAP marker bits.
 - The patch's purpose (it has no readme).
 
-**Open questions:** see `docs/FORMATS.md` â†’ Open questions. The key ones:
+**Open questions:** see `docs/FORMATS.md` → Open questions. The key ones:
 - SCITY ID 19 has no block.
-- MAP bits 10â€“15 hold many marker types in every district.
+- MAP bits 10–15 hold many marker types in every district.
 - The DOS release differs in `CITY.MAP`, `CITYGUN.SPR` and `CITYOBJ.SPR`.
 - CLAUDE.md lists the wrong license for Seabrook's repo.
