@@ -179,15 +179,14 @@ namespace Quarantine
             Time.timeScale = 0;
         }
 
-        /// <summary>A password screen for a district under the current settings. Default: the EXE's password only, as the original
-        /// (prefix match; its key table types capitals only, so we upper-case). "Accept alternate passwords" (step 28, BACKLOG B3/G8)
-        /// adds <see cref="Campaign.AlsoAccepted"/>: the B3 spellings and the unverified numeric codes.</summary>
+        /// <summary>A password screen for a district: the EXE's password, by the original's rule (prefix match; its key table types
+        /// capitals only, so we upper-case), plus <see cref="Campaign.AlsoAccepted"/> always (the B3 spellings and the unverified
+        /// numeric codes; user decision 2026-11-28: no toggle).</summary>
         public ExitGate NewGate(int district)
         {
             var s = rig != null ? rig.Settings : null;
             bool locked = s != null && s.requireEarnedPasswords && !State.passwordKnown[district];
-            bool alt = s != null && s.acceptAltPasswords;
-            return new ExitGate(Campaign.Password(exe, district), alt ? district : -1, null, locked); // district -1 = no AlsoAccepted
+            return new ExitGate(Campaign.Password(exe, district), district, null, locked);
         }
 
         /// <summary>Submits a password to the open exit screen (Enter in the screen; tests call it directly).</summary>

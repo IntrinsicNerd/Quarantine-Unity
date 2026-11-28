@@ -330,7 +330,6 @@ namespace Quarantine
             panel.Add(Enum("Ammo", s.ammo, v => { s.ammo = v; Changed(); }));
 
             panel.Add(Toggle("Campaign: passwords must be earned", s.requireEarnedPasswords, v => { s.requireEarnedPasswords = v; Changed(); }));
-            panel.Add(Toggle("Campaign: accept alternate passwords (other spellings, numeric codes)", s.acceptAltPasswords, v => { s.acceptAltPasswords = v; Changed(); }));
 
             Section("World");
             panel.Add(Toggle("Traffic", s.traffic, v => { s.traffic = v; Changed(); }));

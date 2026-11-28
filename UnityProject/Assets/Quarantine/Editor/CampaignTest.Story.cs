@@ -14,7 +14,7 @@ namespace Quarantine.Editor
     /// -executeMethod Quarantine.Editor.CampaignTest.StoryBatch -dataPath dir -out file.
     /// New campaign goes through Cutscene.PlayIntro to KCITY; the KCITY entry writes the autosave; a save to slot 1, then a change
     /// of cash, job and integrity, then loading slot 1 gives the identical state; a wreck shows game over without a respawn and
-    /// "Load last save" restores the newest save; the alternate passwords open the gate only with the setting on; the ending
+    /// "Load last save" restores the newest save; the alternate passwords always open the gate; the ending
     /// (Cutscene.PlayEnding) reaches the title; a Free Roam wreck still respawns. Saves go to the batch-mode temp folder
     /// (<see cref="CampaignSaves.Folder"/>), never the player's; the saved campaign and last district are put back afterwards.
     /// The FLI frame checks are CutsceneTest's.
@@ -107,26 +107,24 @@ namespace Quarantine.Editor
                             && Mathf.Approximately(rig.damage.Integrity, expect.integrity) && !rig.damage.IsWrecked && !dir.GameOverShown && Time.timeScale == 1;
             Check($"wreck: game over shown, still wrecked, time stopped, no respawn, sequence {seq?.Cracks} cracks / {seq?.Current}: {over}; load last save ({newest}): cash {CampaignState.Current.cash} want {expect?.cash}, integrity {rig.damage.Integrity} want {expect?.integrity}", over && restored);
 
-            // Passwords: the alternates open the gate only with the setting on; the EXE's password always does.
+            // Passwords: the alternates and the EXE's password all open the gate.
             var s = rig.Settings;
-            bool alt0 = s.acceptAltPasswords, earned0 = s.requireEarnedPasswords;
+            bool earned0 = s.requireEarnedPasswords;
             s.requireEarnedPasswords = false;
             var variants = new List<(int d, string text)>();
             for (int d = 0; d < Campaign.Districts; d++) foreach (var v in Campaign.AlsoAccepted[d]) variants.Add((d, v));
             variants.Add((4, "kemo sity a nice place to visit"));
             string pwLog = "";
             bool pwOk = true;
-            foreach (bool on in new[] { false, true })
             {
-                s.acceptAltPasswords = on;
                 int opened = 0;
                 foreach (var (d, v) in variants) if (dir.NewGate(d).Submit(v, d == 4) != Campaign.ExitText.TwoLeft) opened++;
                 bool real = true;
                 for (int d = 0; d < Campaign.Districts; d++) real &= dir.NewGate(d).Submit(Campaign.Password(exe, d), d == 4) == (d == 4 ? Campaign.ExitText.ExternalAccess : Campaign.ExitText.TunnelOpened);
-                pwOk &= real && opened == (on ? variants.Count : 0);
-                pwLog += $"setting {(on ? "on" : "off")}: {opened}/{variants.Count} alternates open, EXE passwords open {real}; ";
+                pwOk &= real && opened == variants.Count;
+                pwLog += $"{opened}/{variants.Count} alternates open, EXE passwords open {real}";
             }
-            s.acceptAltPasswords = alt0; s.requireEarnedPasswords = earned0;
+            s.requireEarnedPasswords = earned0;
             Check("passwords: " + pwLog, pwOk);
 
             // The ending: leaving the tunnel after WCITY plays PlayEnding, whose done goes to the title.

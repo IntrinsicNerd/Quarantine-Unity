@@ -65,7 +65,7 @@ namespace Quarantine
                 var args = Environment.GetCommandLineArgs();
                 int di = Array.IndexOf(args, "-district"); // command line wins (benchmarks); doesn't touch the saved choice
                 if (di >= 0 && di + 1 < args.Length) stem = args[di + 1].ToUpperInvariant();
-                else if (BenchmarkRunner.Requested(out _, out _) || Application.isBatchMode) stem = FreeRoam.LastDistrict;
+                else if (BenchmarkRunner.Requested(out _, out _) || Application.isBatchMode || Array.IndexOf(args, "-screenshot") >= 0) stem = FreeRoam.LastDistrict;
                 else title = true;
             }
             if (title) ShowTitle(g);
@@ -96,7 +96,19 @@ namespace Quarantine
                 var b = player.AddComponent<BenchmarkRunner>();
                 b.rig = player.GetComponent<PlayerRig>(); b.seconds = secs; b.outPath = benchOut;
             }
+            int si = Array.IndexOf(Environment.GetCommandLineArgs(), "-screenshot");
+            if (si >= 0 && si + 1 < Environment.GetCommandLineArgs().Length) StartCoroutine(Screenshot(Environment.GetCommandLineArgs()[si + 1]));
             phase = Phase.Playing;
+        }
+
+        /// <summary>Debug: <c>-screenshot file.png</c> saves one frame 5 s after the district loads (the player's own settings), then quits.
+        /// For checking what a build draws against the editor.</summary>
+        static IEnumerator Screenshot(string path)
+        {
+            yield return new WaitForSecondsRealtime(5f);
+            ScreenCapture.CaptureScreenshot(path);
+            yield return new WaitForSecondsRealtime(1f);
+            Application.Quit();
         }
 
         // ---------- Title screen (step 12, UI Toolkit on the Player prefab's panel settings) ----------

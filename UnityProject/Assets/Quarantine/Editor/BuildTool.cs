@@ -73,6 +73,10 @@ namespace Quarantine.Editor
             var ssao = urp.rendererDataList.ToArray().Where(d => d != null).SelectMany(d => d.rendererFeatures)
                 .OfType<ScreenSpaceAmbientOcclusion>().Where(f => !f.isActive).ToList();
             ssao.ForEach(f => f.SetActive(true));
+            // Same for colour grading: URP keeps the HDR-grading post variants only when the asset is set to HDR. Ours is LDR
+            // (Original); Enhanced switches its runtime copy to HDR, which without them grades the whole frame far too dark.
+            var grading = urp.colorGradingMode;
+            urp.colorGradingMode = ColorGradingMode.HighDynamicRange;
             BuildReport report;
             try
             {
@@ -84,7 +88,7 @@ namespace Quarantine.Editor
                     options = BuildOptions.None,
                 });
             }
-            finally { ssao.ForEach(f => f.SetActive(false)); }
+            finally { ssao.ForEach(f => f.SetActive(false)); urp.colorGradingMode = grading; }
             Debug.Log($"Quarantine build: {report.summary.result}, {report.summary.totalSize / 1048576f:0.0} MB, {report.summary.totalErrors} errors → {exe}");
             return report;
         }

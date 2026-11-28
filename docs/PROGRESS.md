@@ -5,6 +5,8 @@
 - **Black-screen fix:** the first build showed only black: URP strips SSAO's resources when the feature is stored inactive (ours is, for Original), then throws a NullReferenceException creating the renderer every frame. `BuildTool.Build` now sets SSAO active in memory during the build only (`PostFx.Apply` sets it from the settings at run time). The fixed exe runs windowed with 0 exceptions in Player.log. The `-batchmode` benchmark missed this because batchmode doesn't render.
 - **Verified:** 657 xUnit pass; the built exe loads KCITY from the game data and runs `-batchmode -benchmark 5` (500 cars, 1000 peds, avg 2.48 ms at 3840×2160 internal) and quits cleanly.
 - **Not checked:** the first-run folder picker on a machine with no saved path; the Unity play-mode batches weren't re-run after the step 29 merge.
+- **Enhanced too dark in builds:** URP keeps its HDR colour-grading post variants only when the asset is set to HDR; ours is LDR (Original) and Enhanced switches the runtime copy to HDR, so builds graded every frame far too dark (dash included). `BuildTool.Build` now sets HDR grading during the build only, like SSAO. Found with the new `-screenshot file.png` player flag (one frame 5 s after the district loads, then quit). **Not yet rebuilt or checked** (the editor was open). The reported UI blur didn't show in the capture.
+- **Passwords:** the alternate spellings and numeric codes now always open the exit gate; the setting is gone (user decision). StoryBatch updated, not re-run.
 - Release notes drafted in `docs/RELEASE_NOTES.md`. Not tagged or published, and the repo has no LICENSE file yet.
 
 ## Steering wheel support (2026-11-28, user request after step 29)
