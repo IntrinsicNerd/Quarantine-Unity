@@ -64,7 +64,7 @@ The story missions: a job is a special fare = FARE%d.ENC dialogue (A/B) + a MISS
 **Shortcuts / open**
 - Targets stand still (the original's attack mode 6 wanders inside the box); targets with no mapped sprite bank borrow the first one; lumps and the hoverboy are drawn as vehicles.
 - Job thugs appear on walkways near the box (or near the cab in parkland) instead of dropping from the sky.
-- Kinds 10, 12, 13 win at 30 kills (our stand-in; the original's fixed droppers and crowd aren't decoded); the hoverboy's behaviour (0x13614) isn't decoded.
+- Kinds 10, 12, 13 win at 30 kills (our stand-in). Now decoded (DECOMP_LOG "follow-up 6–7", not ported yet): 10 = dropper, 30 kills; 13 = dropper, **40** kills; 12 = a crowd, 30 kills. The hoverboy's behaviour (0x13614) is decoded too: it bobs, steers to goals, fires homing missiles in JCITY, and 22-cal hits take 1 hp each.
 - The bomb/box throw isn't simulated: it lands 3 m ahead. The refusal line isn't used (no decline mechanic is decoded).
 - A job clock reaching 0:00 fails the job. (Corrected 2026-11-28: the original's `0x2FBDC(3)` is only a HUD ticker message; at 0:00 it drops the job and play goes on, no game over. See DECOMP_LOG "follow-up 1–5".)
 
@@ -84,7 +84,7 @@ In Campaign, fare cash buys weapons, ammo, repairs, batteries, armour and nitro 
 - Regression: 648 xUnit; WeaponTest PASS (Free Roam sandbox unchanged; return fire now all through HazardSystem: Original 19 hostile shots / 12 hits in 2 min, Calm 0; 5-min soak pools flat 23 → 23, drained), HostileTest soak, AI profile Original soak, CampaignTest foundation + fares, FareTest, traffic and ped soaks, Boot play test all PASS.
 
 **Shortcuts / open**
-- Most items fly like one of step 18's six stand-ins: the gel stream, mortar arcs, missile flights, the multi-target charge, mine throws (all dropped behind) and slot 17's 3-way shot aren't ported. Photon spinner damage is Unknown (plasma stand-in); remote bomber (64 m box kill) and bumper bombs (instant kill) use their decoded effects. Roof gun bursts of 4–6 aren't ported (steady fire).
+- Most items fly like one of step 18's six stand-ins: the gel stream, mortar arcs, missile flights, the multi-target charge, mine throws (all dropped behind) and slot 17's 3-way shot aren't ported. Photon spinner damage is Unknown (plasma stand-in; still Unknown after follow-up 7, `0x354B4` not read); remote bomber (64 m box kill) and bumper bombs (instant kill) use their decoded effects. Roof gun bursts of 4–6 aren't ported (steady fire).
 - Batteries are bought and stored but nothing uses them yet (the original's power grid isn't decoded).
 - The repair screen shows only the first line of the repair text plus the amount.
 

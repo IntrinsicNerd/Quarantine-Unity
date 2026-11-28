@@ -860,6 +860,61 @@ Prompt: `Prompts/DECOMP_FOLLOWUP.md`. Confidence per line.
   - 22: flyer;
   - 23: falls with growing speed and is retired below the floor (`0x1AC80`, Likely: off a ledge).
 
+## 2026-11-28: follow-up 6–7 (special jobs, campaign weapons)
+Prompt: `Prompts/DECOMP_FOLLOWUP.md`. Confidence per line.
+
+### 6. Special jobs (Verified unless marked)
+- **Kind 10** (`0x20F98`, the job start):
+  - a fixed **dropper** at (0x3B00, 0x5E40);
+  - quota (the counter `DS:390C`) **30**;
+  - the job clock is 5:00, and the fare's time limit gets +60 s;
+  - HUD message 14; mission state 10.
+  - **Spawner** `0x2106C`: up to **50** type-6 armed thugs, dropped from z −204 at the dropper, one every `F79A[rand % 5]`.
+- **Kind 13** (`0x211DC`): the same scheme with the dropper at (0x9700, 0xA620), quota **40**, message 15. **Spawner** `0x212B0`: up to **60**.
+- **Kind 12** (`0x209E8`): a **crowd** at the destination, quota **30**, message 12, mission state 8. **Spawner** `0x20AC8`: up to 50 type-7 walkers that count for the job, placed from the tables `DS:5994`/`59A0`/`59A6`.
+- **Win rule:** mission states 8–11 win when the counter `DS:390C` reaches 0. A kill lowers it only for actors that counted for the job (see follow-up 3).
+- **The hoverboy rival:**
+  - **Spawn** (`job_spawn_hoverboy_rival` `0x13460`): one type-11 actor, collision class 4, hp from `DS:314C` (filled at run time, value Unknown); mission state 5, counter 1, clock 5:00, message 10.
+  - **Behaviour** (`0x13614`):
+    - it bobs up and down and steers to goal points (`0x46DAC`);
+    - in JCITY it fires a homing missile (`0x22258(0, 1)`) every `F7F0`;
+    - it changes to random sub-states 1 and 5 and `0x13F9C` (Likely: dodges);
+    - when the job is dropped it climbs away and is retired;
+    - at hp 0 it explodes, and the counter goes to 0 (the job is won).
+  - **22-cal hits** take 1 hp each (`0x2E240`, below).
+  - **Cab contact** (`0x142C8`) is a mass bounce that stops the cab. It kills the hoverboy only if `DS:388A` == 1 (what sets `388A` is Unknown).
+- **Job targets move:** they run attack mode 6 like other actors (Verified).
+- **FORMATS Q27:** kinds 10, 12 and 13 are coded in the EXE as above and ship in the FARE files. That answers Q27's code side.
+
+### 7. Campaign weapons (Verified unless marked)
+- **Hood launcher** (`0x28D40`): items 1 and 3 (gel and mortar) share the handler `0x28F08`; item 2 goes to `0x294F8` and item 4 to `0x297BC`.
+- **`0x28F08`**, for gel and mortar:
+  - It counts down a refire timer (reloaded from `F794`, sound 0x13).
+  - Every `F792` frames it calls `0x292B4` when the row's type `DS:915B8` is 1, else `0x293AC`.
+  - Each shot runs the hitscan `0x29044` and spends 1 ammo. Type 1 fires again only after `DS:389A` passes `F792`.
+  - It stops when ammo runs out.
+  - Which of `0x292B4`/`0x293AC` draws the mortar's arc (`DS:6480`) is not read (Unknown).
+- **Gel hitscan** (`0x29044`): 20 steps of 56 units along the heading. The first actor hit takes the damage (`0x2E1F8`).
+- **Ballistic missile** (`0x299B8`):
+  - horizontal speed `+0x70`;
+  - the fall speed grows by 1 per frame up to 17;
+  - it explodes on an actor hit (`0x2DD18(2)`) or on the floor.
+- **Remote bomber** (`0x29CC8`): flies until it hits a wall, then plays 6 drop frames (`0x29FE8`). The kill flag `DS:3894` is set from frame 3.
+- **Slot 17** (`0x23BCD`): moves for `+0x6C` frames and explodes after `+0x56` frames or on a hit (`0x2DD18(4)`). The damage goes through `0x24C34`.
+- **Multi-target** (`0x2A1E5`): the charge builds up to 6 and decays when the key is let go. Each target loses the damage word `DS:25E2` (filled at run time) on every frame it is hit.
+- **Photon spinner:**
+  - `0x297BC` uses a hit box of 512 around the cab.
+  - `0x296AC` steps the animation table `DS:423E`. On step 7 it starts the beam actor `0x354B4`, which moves at speed 240.
+  - `0x2DC4C` only carries the spinner along with the cab: it adds the cab's velocity / 8 to the actor's position each frame. It is **not** a damage path. It also throws sparks (`0x243AC(1)`).
+  - **Its damage is still Unknown** (`0x354B4` is not read).
+- **22-cal roof gun:**
+  - `cab_fire_headlight_guns` `0x2DE50` spends 1 ammo every 8 frames and sets `DS:38C6` and `DS:38AE`. `DS:38AE` only drives the cockpit gun sprite (`0x14850`, `0x2D26A`).
+  - **The hit** (`0x2E240`, every frame `38C6` is set): a probe (`0x2D834(0, 0x60)`) along the cab's heading, with the cab's slot as a 40-frame shot of class 4. Then `0x26ADC` finds what it touches:
+    - **Collision class 4** (pedestrians and fares): **killed outright** (hp = 0, three blood bursts `0x2CFF0(1)`). The hoverboy (type 11) loses only 1 hp.
+    - **Class 3** (Likely: vehicles): loses `DS:2652` hp (a word filled at run time, value Unknown).
+- **Bumper bombs:** an instant kill (as decoded before).
+- **Not decoded:** targeted-missile steering and the speeds and turn rates of the other missiles.
+
 ## How to close the unknowns
 | Unknown | Method | Who | Cost |
 |---|---|---|---|
