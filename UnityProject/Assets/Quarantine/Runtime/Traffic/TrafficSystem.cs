@@ -1298,6 +1298,25 @@ namespace Quarantine
             if (rearEnding && c.hostile) { HostileHits++; c.backoff = Mathf.Lerp(tuning.ramBackoff.x, tuning.ramBackoff.y, (float)hostileRng.NextDouble()) * HeatScale(1.5f, 0.5f); }
         }
 
+        /// <summary>The original's cab damage from a car (vehicle_hits_cab 0x14A6C; DECOMP_LOG "follow-up 1–5"): false when
+        /// <paramref name="other"/> is not a live car. Only a side hit hurts: (mass / 10) × (the car's speed value / 4) points of 400;
+        /// the cab hitting a car's back, head-on hits and a car rear-ending the cab cost nothing.</summary>
+        public bool CabCarDamage(Collider other, Vector3 cabForward, out int points)
+        {
+            points = 0;
+            if (other == null) return false;
+            Car c = null;
+            for (int i = 0; i < cars.Count; i++) if (cars[i].active && cars[i].go == other.gameObject) { c = cars[i]; break; }
+            if (c == null) return false;
+            // shortcut: the relation test (0x15070) isn't decoded; a side hit is taken as headings more than 45° apart (and not head-on).
+            if (Mathf.Abs(Vector3.Dot(new Vector3(cabForward.x, 0, cabForward.z).normalized, c.fwd)) >= 0.7071f) return true;
+            int vt = c.kind >= 0 && enemy != null ? enemy.VehicleType(districtIndex, c.kind) : -1;
+            int mass = vt >= 0 && vt < 25 ? enemy.Mass(vt) : 15; // shortcut: cars without an ENEMY.ENC kind use 15, a common mass
+            int speedValue = (int)(c.speed / 0.75f);             // 12 units/s per speed value, 16 units per metre
+            points = mass / 10 * (speedValue / 4);
+            return true;
+        }
+
         /// <summary>Knocked off the lane: slide, stop, then steer back. Never into a wall (ray from the lane point, which is
         /// on the road, keeping half a car width clear) and never below the lane's floor (the knock is horizontal).</summary>
         void Knock(Car c, float dt)

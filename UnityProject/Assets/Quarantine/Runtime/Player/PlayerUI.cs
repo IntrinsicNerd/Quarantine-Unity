@@ -260,6 +260,7 @@ namespace Quarantine
             var dmg = new DropdownField("Cab durability", dmgNames, dmgIndex >= 0 ? dmgIndex : 1);
             dmg.RegisterValueChangedCallback(ev => { s.damageMultiplier = dmgValues[dmgNames.IndexOf(ev.newValue)]; Changed(); });
             panel.Add(dmg);
+            panel.Add(Enum("Crash damage (Original = decoded)", s.crashDamage, v => { s.crashDamage = v; Changed(); }));
             // Step 19 (BACKLOG Q1, Q2).
             var bounceNames = new System.Collections.Generic.List<string> { "Original (25%)", "Medium (15%)", "Low (8%)", "Soft (0%)" };
             float[] bounceValues = { 0.25f, 0.15f, 0.08f, 0f };

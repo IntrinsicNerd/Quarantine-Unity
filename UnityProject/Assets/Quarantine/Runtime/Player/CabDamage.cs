@@ -5,7 +5,10 @@ using UnityEngine;
 namespace Quarantine
 {
     /// <summary>
-    /// Cab integrity, OUR DESIGN (step 13; the original's damage rules are not decoded yet). Every
+    /// Cab integrity. <see cref="GameSettings.crashDamage"/> Original (default): the decoded rule (resolve_player_wall_contact 0x260C8,
+    /// vehicle_hits_cab 0x14A6C; DECOMP_LOG "follow-up 1–5"): a head-on wall hit (travel within 45° of the wall normal) above velocity 48
+    /// (6 m/s; 8 velocity units per m/s) costs velocity >> 7 points of 400, a glancing one nothing; cars cost points only on a side
+    /// hit (<see cref="TrafficSystem.CabCarDamage"/>). Ours (step 13's design): every
     /// <see cref="HovercabController.Impact"/> with a closing speed (speed × cos of the angle to the contact normal) over
     /// <see cref="deadzone"/> costs 100 · ((closing − deadzone) / (fullSpeed − deadzone))^exponent percent, times
     /// <see cref="GameSettings.damageMultiplier"/> (0 = invulnerable). A scrape along a wall has almost no closing speed, so
@@ -35,6 +38,7 @@ namespace Quarantine
         public int Wrecks { get; private set; }
 
         HovercabController cab;
+        TrafficSystem traffic;
         float wreckTimer, wreckAge;
         DirectionalBillboard blast;
 
@@ -58,6 +62,21 @@ namespace Quarantine
         {
             if (IsWrecked) return;
             float closing = -Vector3.Dot(relativeVelocity, normal);
+            if (rig != null && rig.Settings != null && rig.Settings.crashDamage == Rules.Original)
+            {
+                if (traffic == null && rig != null) traffic = rig.GetComponent<TrafficSystem>();
+                float strength = Mathf.Clamp01(closing / 68f);
+                if (traffic != null && traffic.CabCarDamage(other, cab.Forward, out int carPoints))
+                {
+                    if (carPoints > 0) ApplyDamage(carPoints * 100f / HazardSystem.CabHealthPoints, strength);
+                    return;
+                }
+                float v = relativeVelocity.magnitude;
+                if (v <= 0 || closing / v <= 0.7071f) return; // glancing: within 45° of the wall face
+                int wallPoints = (int)(v * 8) >> 7;              // nothing at or below velocity 48 either: 48 >> 7 = 0
+                if (wallPoints > 0) ApplyDamage(wallPoints * 100f / HazardSystem.CabHealthPoints, strength);
+                return;
+            }
             if (closing <= deadzone) return;
             ApplyDamage(Loss(closing), Mathf.Clamp01((closing - deadzone) / (fullSpeed - deadzone)));
         }

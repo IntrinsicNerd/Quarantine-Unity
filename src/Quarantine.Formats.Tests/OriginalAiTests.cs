@@ -73,6 +73,7 @@ public class OriginalAiTests
         Assert.Equal(EnemyTables.Placement.Never, t.Where(0, 6));    // CITY's blimp never spawns as traffic
         var cab = t.Stats(0, 0, 0);
         Assert.Equal((20, 18, 1, 8), (cab.Hp, cab.Cruise, cab.Accel, cab.Decel));
+        Assert.Equal(12, t.Mass(8));                                  // CAB1SPR: word 2 of type 8 (side-hit damage)
         int cursor = 5;
         Assert.Equal(0, t.NextKind(0, ref cursor, onRoad: true));   // skips kind 6 (placement 0)
         int pc = 2;

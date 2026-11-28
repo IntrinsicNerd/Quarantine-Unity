@@ -352,6 +352,14 @@ namespace Quarantine.Formats
             if (kind < 0 || kind >= Kinds) throw new ArgumentOutOfRangeException(nameof(kind));
         }
 
+        /// <summary>Word 2 of a vehicle type's 5-word record (words 70 + 5·type, DS:36A6): its mass. init_enemy_vehicle_from_enemy_enc
+        /// (0x1759C) copies it to the actor, and a side hit on the cab costs (mass / 10) × (speed / 4) points (vehicle_hits_cab 0x14A6C).</summary>
+        public int Mass(int vehicleType)
+        {
+            if (vehicleType < 0 || vehicleType >= 25) throw new ArgumentOutOfRangeException(nameof(vehicleType));
+            return (short)w[70 + vehicleType * 5 + 2];
+        }
+
         /// <summary>Vehicle type 0–20 (<see cref="OriginalAi.TypeBanks"/>) or <see cref="NoType"/>.</summary>
         public int VehicleType(int district, int kind) { Check(district, kind); return (short)w[district * Kinds + kind]; }
         public Placement Where(int district, int kind) { Check(district, kind); return (Placement)(short)w[35 + district * Kinds + kind]; }

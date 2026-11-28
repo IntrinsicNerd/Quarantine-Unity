@@ -53,6 +53,7 @@ namespace Quarantine.Editor
             if (!cab.TryGetComponent(out CabDamage dmg)) dmg = cab.gameObject.AddComponent<CabDamage>();
             dmg.rig = rig; rig.damage = dmg; dmg.Bind();
             rig.Settings.damageMultiplier = 1;
+            rig.Settings.crashDamage = Rules.Ours; // the checks below are for step 13's curve; the decoded rule is checked at the end
             float dt = cab.TickDt, tdt = 1f / t.tuning.tickRate;
             var spawn = cab.position;
             bool ok = true;
@@ -181,6 +182,17 @@ namespace Quarantine.Editor
             float inv = WallHit(cab, dmg, wallStart, wallYaw, 68, log, out _);
             log.AppendLine($"  invulnerable (x0, 68 m/s): loss {inv:0.00}% → {(inv == 0 ? "PASS" : "FAIL")}");
             ok &= inv == 0;
+
+            // The decoded rule (follow-up 1-5): head-on 68 m/s = velocity 544 >> 7 = 4 points of 400 = 1%; under 16 m/s and glancing hits cost 0.
+            rig.Settings.damageMultiplier = 1;
+            rig.Settings.crashDamage = Rules.Original;
+            float OrigHit(Vector3 rel) { dmg.Integrity = 100; cab.ReportImpact(null, Vector3.forward, rel); return 100 - dmg.Integrity; }
+            float head = OrigHit(-Vector3.forward * 68), slow = OrigHit(-Vector3.forward * 15),
+                  glance = OrigHit(Quaternion.Euler(0, 60, 0) * -Vector3.forward * 68);
+            bool origOk = Mathf.Abs(head - 1f) < 1e-3f && slow == 0 && glance == 0;
+            log.AppendLine($"  original rule: head-on 68 m/s {head:0.00}%, 15 m/s {slow:0.00}%, 60 deg glancing {glance:0.00}% → {(origOk ? "PASS" : "FAIL")}");
+            ok &= origOk;
+            dmg.Integrity = 100;
             return ok;
         }
 
