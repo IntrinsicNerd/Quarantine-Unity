@@ -49,6 +49,9 @@ namespace Quarantine
             public OriginalAi.PedCombat combat;
             public float combatTimer, seqTime, drop, dropVel;
             public int seq, seqFrame;
+            /// <summary>Step 22 Smart: the wreck this ped last gathered at, and whether it already waved at a slowing cab.</summary>
+            public int gathered;
+            public bool kerbHailed;
             public Vector3 pos, prevPos, fwd;
         }
 
@@ -67,6 +70,11 @@ namespace Quarantine
         Camera viewCam;
         readonly Plane[] frustum = new Plane[6];
         Vector3 lastCab; bool haveCab;
+        // Step 22: the cab slow and near enough to hail (Smart), and the latest wreck or corpse (Smart peds gather at it).
+        bool cabSlow; Vector3 wreckPos; float wreckUntil = -1; int wreckId;
+        public int GatherEvents { get; private set; }
+        public int KerbHails { get; private set; }
+        const float GatherNear = 12f, GatherFar = 60f, WreckSeconds = 40f, KerbHailRange = 40f, KerbHailSpeed = 8f, KerbHailChance = 0.25f;
 
         // Spatial grid (unity XZ, 16 m cells) of active peds, rebuilt every tick for the cars' sensors.
         const float GridCell = 16f;
@@ -196,7 +204,7 @@ namespace Quarantine
             if (ped == null) return false;
             ped.edge = e; ped.from = node; ped.to = Other(e, node); ped.s = 0;
             ped.speed = tuning.walkSpeed + ((float)rng.NextDouble() * 2 - 1) * tuning.walkSpeedSpread;
-            ped.state = State.Walk; ped.fleeing = false; ped.anim = (float)rng.NextDouble() * 2; ped.timer = 0; ped.pending = -1;
+            ped.state = State.Walk; ped.fleeing = false; ped.anim = (float)rng.NextDouble() * 2; ped.timer = 0; ped.pending = -1; ped.gathered = 0; ped.kerbHailed = false;
             // step 17: hailers only with fares on
             if (nodeKerb[node] && (Settings == null || Settings.fares) && rng.NextDouble() < tuning.hailShare) { ped.state = State.Hail; ped.timer = Range(tuning.hailSeconds); }
             ped.walker = rng.Next(PedSprites.Walkers);
@@ -308,7 +316,7 @@ namespace Quarantine
             ped.combat = kind == OriginalAi.PedKind.Armed ? OriginalAi.PedCombat.Thug : OriginalAi.PedCombat.None;
             ped.seq = 0; ped.combatTimer = 0; ped.drop = ped.dropVel = 0;
             ped.edge = e; ped.from = node; ped.to = Other(e, node); ped.s = 0;
-            ped.fleeing = false; ped.anim = (float)rng.NextDouble() * 2; ped.pending = -1;
+            ped.fleeing = false; ped.anim = (float)rng.NextDouble() * 2; ped.pending = -1; ped.gathered = 0; ped.kerbHailed = false;
             // Walkers draw from the series' second file (our walker B), armed peds from the first (walker A).
             ped.walker = kind == OriginalAi.PedKind.Walker ? 1 : kind == OriginalAi.PedKind.Armed ? 0 : rng.Next(PedSprites.Walkers);
             ped.speed = QuarantineWorld.Metres((kind == OriginalAi.PedKind.Armed ? OriginalAi.ThugSpeed : OriginalAi.WalkerSpeed) * OriginalAi.UnitsPerSecondPerSpeed);
@@ -394,13 +402,16 @@ namespace Quarantine
                 cabPos = rig.cab.position;
                 prevCab = haveCab ? lastCab : cabPos;
                 v = haveCab ? Vector3.Distance(new Vector3(cabPos.x, 0, cabPos.z), new Vector3(lastCab.x, 0, lastCab.z)) / dt : 0;
-                threat = Profile.flee && v > tuning.fleeCabSpeed && v < MaxHitSpeed; // a teleport is not a threat
+                threat = Profile.flee && v > tuning.fleeCabSpeed / Profile.fleeScale && v < MaxHitSpeed; // a teleport is not a threat
                 hits = (s == null || s.pedHits) && v < MaxHitSpeed; // faster = a teleport (respawn, district switch), not a drive
                 // The cab's own speed when it has one: in play mode it ticks on its own clock, so the motion per ped tick
                 // jitters (0, then twice). Scripted (teleported) cabs have none, so their motion counts.
                 hitV = Mathf.Abs(rig.cab.speed) > 0.01f ? Mathf.Abs(rig.cab.speed) : v;
                 lastCab = cabPos; haveCab = true;
             }
+            cabSlow = rig != null && rig.cab != null && hitV < KerbHailSpeed;
+            // Gentle flees from twice as far; heat (Reactive) widens it up to twice again.
+            float fleeR = tuning.fleeRadius * Profile.fleeScale * (1 + (traffic != null ? traffic.Heat.Level(s, Profile.id) : 0));
 
             Fleeing = Hailing = Waiting = 0;
             for (int i = 0; i < peds.Count; i++)
@@ -411,7 +422,7 @@ namespace Quarantine
                 if (threat)
                 {
                     var d = p.pos - cabPos;
-                    if (Mathf.Abs(d.y) < 6 && d.x * d.x + d.z * d.z < tuning.fleeRadius * tuning.fleeRadius) StartFlee(p, cabPos);
+                    if (Mathf.Abs(d.y) < 6 && d.x * d.x + d.z * d.z < fleeR * fleeR) StartFlee(p, cabPos);
                 }
                 if (hits && TryHit(p, prevCab, cabPos, hitV)) continue; // killed: released, now a corpse
                 if (Combat(p, dt)) { AddToGrid(i); Animate(p); continue; } // shooting, throwing or still falling: stands
@@ -444,6 +455,7 @@ namespace Quarantine
             {
                 case State.Idle:
                 case State.Hail:
+                    if (p.state == State.Hail && Profile.kerbHail && CabNear(p.pos, KerbHailRange) && cabSlow) return; // Smart: keep waving at a slow cab
                     p.timer -= dt;
                     if (p.timer <= 0) p.state = State.Walk;
                     return;
@@ -468,6 +480,7 @@ namespace Quarantine
             {
                 p.s -= edgeLen[p.edge];
                 int at = p.to;
+                if (SmartStop(p, at)) { p.s = edgeLen[p.edge]; break; }
                 int next = Choose(p, at, cab);
                 if (next < 0) { p.s = 0; break; }
                 if (edgeCross[next] && !CrossClear(next))
@@ -479,6 +492,38 @@ namespace Quarantine
                 if (!p.fleeing && !edgeCross[next] && Profile.hailAndIdle && rng.NextDouble() < tuning.idleChance) { p.state = State.Idle; p.timer = Range(tuning.idleSeconds); p.s = 0; break; }
             }
             UpdatePos(p);
+            if (p.state == State.Idle && p.gathered == wreckId && clock < wreckUntil) { var f = wreckPos - p.pos; f.y = 0; if (f.sqrMagnitude > 0.01f) p.fwd = f.normalized; }
+        }
+
+        /// <summary>Step 22: a wreck or corpse at p (Smart peds walk over and look for <see cref="WreckSeconds"/>).</summary>
+        public void NoteWreck(Vector3 p) { wreckPos = p; wreckUntil = clock + WreckSeconds; wreckId++; }
+
+        bool CabNear(Vector3 p, float range)
+        {
+            if (rig == null || rig.cab == null) return false;
+            var d = rig.cab.position - p;
+            return Mathf.Abs(d.y) < 6 && d.x * d.x + d.z * d.z < range * range;
+        }
+
+        bool WreckActive(Ped p) => Profile.gatherAtWrecks && !p.fleeing && clock < wreckUntil && p.gathered != wreckId;
+
+        /// <summary>Smart, on reaching node <paramref name="at"/>: stand and look when 8–12 m from a fresh wreck, or wave from a
+        /// kerb node at a slow cab within 40 m (once per ped; Fares on). True = it stopped there.</summary>
+        bool SmartStop(Ped p, int at)
+        {
+            if (p.fleeing) return false;
+            if (WreckActive(p))
+            {
+                var d = nodePos[at] - wreckPos;
+                if (Mathf.Abs(d.y) < 6 && d.x * d.x + d.z * d.z < GatherNear * GatherNear)
+                { p.gathered = wreckId; p.state = State.Idle; p.timer = Mathf.Lerp(8, 15, (float)rng.NextDouble()); GatherEvents++; return true; }
+            }
+            if (Profile.kerbHail && !p.kerbHailed && nodeKerb[at] && cabSlow && (Settings == null || Settings.fares) && CabNear(nodePos[at], KerbHailRange))
+            {
+                p.kerbHailed = true;
+                if (rng.NextDouble() < KerbHailChance) { p.state = State.Hail; p.timer = Range(tuning.hailSeconds); KerbHails++; return true; }
+            }
+            return false;
         }
 
         void Enter(Ped p, int edge, int at)
@@ -495,7 +540,15 @@ namespace Quarantine
             if (p.fleeing)
             {
                 int best = -1; float bestScore = float.MinValue;
-                var away = nodePos[at] - cab; away.y = 0; away.Normalize();
+                var away = nodePos[at] - cab; away.y = 0;
+                if (Profile.scatterSideways && rig != null && rig.cab != null)
+                {
+                    // Smart: away from the cab's line of travel, not along it.
+                    var v = rig.cab.Forward; v.y = 0; v.Normalize();
+                    away -= v * Vector3.Dot(away, v);
+                    if (away.sqrMagnitude < 0.01f) away = new Vector3(v.z, 0, -v.x);
+                }
+                away.Normalize();
                 for (int k = a; k < b; k++)
                 {
                     int e = adjList[k];
@@ -505,6 +558,23 @@ namespace Quarantine
                     if (score > bestScore) { bestScore = score; best = e; }
                 }
                 return best;
+            }
+            if (WreckActive(p))
+            {
+                // Smart: head for a fresh wreck within 60 m (greedy, no U-turn unless a dead end).
+                var w = wreckPos - nodePos[at];
+                if (Mathf.Abs(w.y) < 6 && w.x * w.x + w.z * w.z < GatherFar * GatherFar)
+                {
+                    int best = -1; float bestD = float.MaxValue;
+                    for (int k = a; k < b; k++)
+                    {
+                        int e = adjList[k];
+                        if ((e == p.edge && b - a > 1) || (avoidCross && edgeCross[e])) continue;
+                        float dd = (nodePos[Other(e, at)] - wreckPos).sqrMagnitude;
+                        if (dd < bestD) { bestD = dd; best = e; }
+                    }
+                    if (best >= 0) return best;
+                }
             }
             float total = 0;
             for (int k = a; k < b; k++) total += Weight(adjList[k], p.edge, b - a, avoidCross);
@@ -519,8 +589,21 @@ namespace Quarantine
 
         int Other(int e, int n) => edgeA[e] == n ? edgeB[e] : edgeA[e];
 
-        /// <summary>No car within crossClearance of the crosswalk.</summary>
-        bool CrossClear(int e) => traffic == null || !Profile.waitToCross || !traffic.AnyCarNear(nodePos[edgeA[e]], nodePos[edgeB[e]], tuning.crossClearance);
+        /// <summary>No car within crossClearance of the crosswalk. Smart instead: every car and the cab further away in time
+        /// than the crossing takes (+1.5 s). Gentle also waits while the cab is near or heading for it.</summary>
+        bool CrossClear(int e)
+        {
+            if (traffic == null) return true;
+            Vector3 a = nodePos[edgeA[e]], b = nodePos[edgeB[e]];
+            // Shared safety rule (step 22): even peds that just cross (Original) never step onto a crosswalk with a car body on it.
+            if (!Profile.waitToCross) return !traffic.AnyCarNear(a, b, CarOnCrosswalk);
+            if (Profile.gapAcceptance) return traffic.GapClear(a, b, edgeLen[e] / tuning.walkSpeed + 1.5f, CrossRadius, true, true);
+            if (traffic.AnyCarNear(a, b, tuning.crossClearance)) return false;
+            return !Profile.cabAware || traffic.GapClear(a, b, 6f, tuning.crossClearance, false, true);
+        }
+
+        const float CarOnCrosswalk = 3f;
+        const float CrossRadius = 12f; // Smart: a car this close blocks the crosswalk whatever its speed or heading (it may be about to turn onto it)
 
         void UpdatePos(Ped p)
         {

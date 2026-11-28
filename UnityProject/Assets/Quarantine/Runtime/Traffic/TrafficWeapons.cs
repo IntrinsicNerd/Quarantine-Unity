@@ -81,9 +81,12 @@ namespace Quarantine
 
         void DamageCar(Car c, float damage, List<Vector3> destroyed)
         {
+            CarAttacked(c, AggressionHeat.CarAttack); // step 22 heat (no-op unless Reactive)
             c.hp -= damage;
             if (c.hp > 0) return;
             destroyed?.Add(Centre(c));
+            Heat.Add(Settings, AggressionHeat.CarWreck, Aggro(c));
+            peds?.NoteWreck(Centre(c));
             CarsDestroyed++;
             Release(c); // the pool's out-of-view refill brings a new car later
         }

@@ -373,8 +373,8 @@ Code: `Formats/Hazards.cs` (`HazardTables`), Unity `Runtime/Traffic/HazardSystem
 | `ETRACERS.SPR` (4) | a fire ball: round (head-on) to long (side-on) | **tracers**, 9 views 0,1,2,3,3,3,2,1,0 as SB picks them |
 | `EXPLO.SPR` | fire burst | **mine explosion**, 1 unit/px (our scale) |
 
-## AI profiles (step 22, in progress)
-Settings **Car AI** and **Pedestrian AI** (`GameSettings.carAi`/`pedAi`), each Calm / Original / Smart / Gentle. The step 15 "Traffic aggression" setting migrated to Car AI (a saved Original becomes Car AI Original). Each profile is a data object (`Runtime/Traffic/AiProfiles.cs`: `CarAiProfile`, `PedAiProfile`) read every tick by the shared `TrafficSystem`/`PedestrianSystem` code. There are no forked copies of the lane or walkway logic, and every profile keeps the shared safety rules (junction reservations, the following brake, braking for peds, wall checks).
+## AI profiles (step 22)
+Settings **Car AI** and **Pedestrian AI** (`GameSettings.carAi`/`pedAi`), each Calm / Original / Smart / Gentle. The step 15 "Traffic aggression" setting migrated to Car AI (a saved Original becomes Car AI Original). Smart and Gentle are our design. Each profile is a data object (`Runtime/Traffic/AiProfiles.cs`: `CarAiProfile`, `PedAiProfile`) read every tick by the shared `TrafficSystem`/`PedestrianSystem` code. There are no forked copies of the lane or walkway logic, and every profile keeps the shared safety rules (junction reservations, the following brake, braking for peds, wall checks).
 
 **Built: Calm** (unchanged, the step 08/09 AI) **and Original** (the step 11 decode, rules in `Formats/OriginalAi.cs`):
 
@@ -392,34 +392,41 @@ Shortcuts in Original (in code comments):
 - A pooled car keeps the 3D prefab of the type it was created with.
 - Frame-counted rules use `TrafficTuning.originalFrameRate` (20, Unknown).
 
-**Planned: Smart** (the original's personality without the 1994 limits; measurably smarter than Original):
+**Built: Smart** (OUR DESIGN, on Original's personality without the 1994 limits; `CarAiProfile.Smart`, `PedAiProfile.Smart`):
 - Cars:
-  - plan a route a few cells ahead on the lane graph (A* to a random goal on the same island, with dead ends penalised);
-  - re-plan when queued for more than 3 s;
-  - overtake a slow car through the oncoming lane when the corridor ahead is clear;
-  - at junctions, treat the cab's predicted path (its speed and heading) as a reservation;
-  - hostile cars coordinate: one cuts in ahead while another holds alongside, instead of all tailgating.
+  - Original's equal left/right/straight turns and hostile drivers (the "Hostile drivers" share), but our density spawning (no 10-car window) and no crossroads stop-and-go;
+  - `routePlanning`: each car follows an A* route on the lane graph to a random lane edge of its island (step 23's search, `TrafficSystem.AStar`; car cost = length, U-turn +20 m, +15 m per stopped car on the edge, +200 m into a dead end). A new plan when the route runs out;
+  - `replanSeconds` (3 s): stuck that long in a queue or at a junction, and not yet holding the next edge, it re-plans around the edge it was waiting for (+1000 m on it);
+  - `yieldToCab`: it does not reserve a junction edge whose cell the cab will drive through in the next 2.5 s (the cab's speed and heading);
+  - `coordinatedHostiles`: only the nearest hostile car with the cab ahead lines up to ram; the others come up beside the cab (one body width off its line) and hold its speed, boxing it in. Hostile cars behind the cab still cut in and drop mines (step 15).
+  - Hazards Auto gives Mines + guns with Smart, as with Original (Off with Gentle, as Calm).
+  - Not built: overtaking through the oncoming lane (lanes are one-way edges; a car in the oncoming lane's space is invisible to oncoming cars' following logic, so it would risk overlaps).
 - Peds:
-  - look before crossing (time gap to each car from its speed, not a fixed radius);
-  - scatter perpendicular to the cab's velocity;
-  - gather (8–12 m) around a wreck for a while;
-  - hailers step to the kerb node when a slow cab comes within 40 m.
-- Profile fields to add: `routePlanning`, `overtake`, `yieldToCabPath`, `coordinatedHostiles`; for peds `gapAcceptance`, `scatterSideways`, `gatherAtWrecks`, `kerbHail`.
+  - `gapAcceptance`: cross only when every approaching car and the cab are further away in time (distance ÷ speed, from 12 m out) than the crossing takes + 1.5 s; any car within 12 m blocks whatever its heading (it may be about to turn onto the crosswalk; 4 m let peds walk into turning cars in the soak);
+  - `scatterSideways`: a fleeing ped picks the walkway edge pointing away from the cab's line of travel, not just away from the cab;
+  - `gatherAtWrecks`: after a car wreck or a corpse, peds within 60 m (not fleeing) walk toward it and stand 8–12 m away for 8–15 s, facing it, for 40 s after it happened;
+  - `kerbHail`: a walker reaching a kerb node waves (25 %, once per ped, Fares on) when the cab is slower than 8 m/s within 40 m; hailers keep waving while it is.
 
-**Planned: Gentle:**
-- Cars:
-  - no hostile drivers;
-  - double gap and headway;
-  - give way to the cab at junctions;
-  - pull toward the kerb and slow when the cab tailgates (within 10 m for 2 s).
-- Peds:
-  - never start crossing in front of the cab;
-  - flee at twice the radius and from a slower cab.
-- Profile fields: `gapScale`, `headwayScale`, `yieldToCab`, `pullAside`; for peds `cabAware`, `fleeScale`.
+**Shared rules changed in step 22** (found by the profile soak; they apply to every profile, Calm never reaches them):
+- Hostile sideways offset (step 15, used by Original and Smart): at most 1 m toward the kerb (further out is the walkway: peds walked into stopped hostile cars), eased out 1.5 s + 2 m ahead of a wall or the road's edge (it used to snap up to 3.5 m in one tick), and back to 0 through junctions (a turn swung it into the corner walls).
+- Peds that just cross (Original) still never step onto a crosswalk with a car body within 3 m of it (they walked through cars stopped on crosswalks).
 
-Tests (step 22 prompt):
-- `Editor/AiProfileTest.OriginalSoakBatch` checks the Original window: the 10/10 caps, nothing live at 6+ cells, cars on the road, spawns happen, and a live Original → Calm → Original switch.
-- Still to do: the shared-invariant soak per profile, Smart < Original on stuck respawns and queues, Gentle = zero hostile events, Calm equals today's numbers, and the four-way live switch.
+**Built: Gentle** (OUR DESIGN): no hostile drivers (and so no hostile fire or mines); 2× standstill gap and 2× time headway; yields to the cab's path at junctions (as Smart); pulls 2.5 m toward the kerb and halves its speed while the cab follows within 10 m behind, same way, for 2 s. Peds: Calm's, plus never starting to cross while the cab is within 30 m of the crosswalk or heading for it within 6 s; flee at 2× the radius from a cab slower by 2×.
+
+## Reactive aggression ("heat", step 22, OUR DESIGN; `Runtime/Traffic/AggressionHeat.cs`)
+- **Settings ▸ Gameplay:** Aggression source Fixed (default; the hostile share is the "Hostile drivers" slider) / Reactive; "Heat: quiet time before it cools" 10/30/60/120 s (default 30); "Heat: time to cool from full" 30 s/1/2/5 min (default 2 min). All live.
+- **Heat 0–100**, raised by the player's violence: a pedestrian killed +10 (cab hit or weapon); an attack on a car +15 (the cab ramming it above the step 13 damage deadzone of 5 m/s, or a step 18 weapon hit; at most once per car per second); a car wrecked by a weapon +25 more. A car running into the cab is not an attack.
+- **Self-defence:** no heat for hitting a car that is aggro'd (hostile, or a decoded B1 attack in the last 3 s) or a fighting pedestrian (gunner, grenadier, or an armed thug with heat over 30). Counted as `SelfDefence`.
+- **Decay:** after the quiet time with no heat-raising act, heat falls linearly from 100 to 0 in the decay time.
+- **What heat drives** (Reactive only; Fixed behaves exactly as before):
+  - hostile share = slider × heat/100. Each car keeps one hostile roll from spawn (the step 15 draw), and is hostile while that roll is under the share, so rising heat only adds hostiles and falling heat removes them;
+  - chase radius 0.5×–1.5× of 120 m; ram back-off and mine interval 1.5×–0.5×;
+  - pedestrians flee from up to 2× further;
+  - Original's armed thugs attack only from heat 30 up; Original's decoded car attacks only from cars the heat made hostile.
+- **Gentle caps heat at 0:** a system whose profile is Gentle reads heat as 0, and heat never rises while both profiles are Gentle.
+- **Feedback:** a HEAT bar and number under the integrity bar on the Clean HUD (Reactive only), and an F3 line (`AI cars … / peds …, aggression …: heat, quiet, hostile share, self-defence hits`). Nothing new on the Original HUD.
+
+Tests (step 22): `Editor/AiProfileSoakTest.ProfileSoakBatch` (every district × profile, the shared invariants, Smart < Original, Gentle = 0 hostile events, a live Calm → Smart → Gentle → Original switch per district) and `AiProfileSoakTest.HeatBatch`; Calm is checked unchanged with `TrafficTest.TrafficSoakBatch` and `PedTest.PedSoakBatch` (identical logs before and after). `AiProfileTest.OriginalSoakBatch` still checks the Original window.
 
 
 ## Original weapons (step 11 decode, details in docs/DECOMP_LOG.md "Vehicle weapons and attack modes")

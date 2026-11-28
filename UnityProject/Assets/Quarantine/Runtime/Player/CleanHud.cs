@@ -15,10 +15,10 @@ namespace Quarantine
     {
         public readonly VisualElement Root;
         readonly PlayerRig rig;
-        readonly VisualElement topLeft, topRight, bottomLeft, bottomRight, bar, barFill, radar, integrityBox, fareBox, weaponBox, speedBox, moneyBox, headingRow;
-        readonly Label integrity, warning, heading, clock, speed, money, fareHead, fareInfo, fareTimer, weapon;
+        readonly VisualElement topLeft, topRight, bottomLeft, bottomRight, bar, barFill, radar, integrityBox, heatBox, heatFill, fareBox, weaponBox, speedBox, moneyBox, headingRow;
+        readonly Label integrity, warning, heatValue, heading, clock, speed, money, fareHead, fareInfo, fareTimer, weapon;
         readonly List<Radar.Dot> dots = new List<Radar.Dot>();
-        FareSystem fares; WeaponSystem weapons; MapScreen map;
+        FareSystem fares; WeaponSystem weapons; MapScreen map; TrafficSystem traffic;
         const float Margin = 16, BottomMargin = 30; // the key-hint line runs along the bottom edge
 
         static readonly Color Panel = new Color(0.03f, 0.04f, 0.06f, 0.55f), Ink = new Color(0.92f, 0.96f, 1f), Dim = new Color(0.65f, 0.72f, 0.8f),
@@ -46,6 +46,16 @@ namespace Quarantine
             warning.style.paddingLeft = warning.style.paddingRight = 8; warning.style.paddingTop = warning.style.paddingBottom = 3; Round(warning, 4);
             warning.style.alignSelf = Align.FlexStart;
             topLeft.Add(warning);
+            // Step 22: the heat meter (Reactive aggression only).
+            heatBox = Box(topLeft); heatBox.style.marginTop = 6; heatBox.style.alignSelf = Align.FlexStart;
+            var heatRow = new VisualElement(); heatRow.style.flexDirection = FlexDirection.Row; heatRow.style.alignItems = Align.Center;
+            heatRow.Add(Text("HEAT", 11, Dim, 0));
+            heatValue = Text("0", 15, Ink, 8);
+            heatRow.Add(heatValue); heatBox.Add(heatRow);
+            var heatBar = new VisualElement(); heatBar.style.width = 170; heatBar.style.height = 6; heatBar.style.marginTop = 4; heatBar.style.backgroundColor = new Color(1, 1, 1, 0.15f);
+            Round(heatBar, 3);
+            heatFill = new VisualElement(); heatFill.style.height = new Length(100, LengthUnit.Percent); Round(heatFill, 3);
+            heatBar.Add(heatFill); heatBox.Add(heatBar);
 
             topRight = Corner("hud-top-right", left: false, top: true);
             topRight.style.alignItems = Align.FlexEnd;
@@ -150,7 +160,18 @@ namespace Quarantine
             bool low = hp < 25 && show.warning;
             Show(warning, low);
             if (low) warning.style.opacity = !s.flashes || Mathf.Repeat(time * 2f, 1f) < 0.5f ? 1f : 0.25f;
-            Show(topLeft, show.integrity || low);
+            if (traffic == null) traffic = rig.GetComponent<TrafficSystem>();
+            bool heatOn = traffic != null && AggressionHeat.Reactive(s);
+            Show(heatBox, heatOn);
+            if (heatOn)
+            {
+                float h = traffic.Heat.Value / AggressionHeat.Max;
+                Set(heatValue, Mathf.RoundToInt(traffic.Heat.Value).ToString());
+                var hc = h < 0.3f ? Dim : h < 0.7f ? Yellow : Red;
+                heatValue.style.color = hc;
+                heatFill.style.width = new Length(h * 100, LengthUnit.Percent); heatFill.style.backgroundColor = hc;
+            }
+            Show(topLeft, show.integrity || low || heatOn);
 
             Show(radar, show.radar);
             if (show.radar) { Radar.Collect(rig, dots); radar.MarkDirtyRepaint(); }

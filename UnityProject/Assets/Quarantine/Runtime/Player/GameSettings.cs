@@ -19,7 +19,9 @@ namespace Quarantine
     public enum Gore { Full, Reduced }
     /// <summary>Step 15 (BACKLOG Q4). Calm = the step 08 AI; Original = a share of drivers chase, ram and drop mines.</summary>
     public enum Aggression { Calm, Original }
-    /// <summary>Step 15. Auto = Mines + guns in Original aggression, Off in Calm.</summary>
+    /// <summary>Step 22. Fixed = the hostile share is the slider; Reactive = it follows heat (AggressionHeat, our design).</summary>
+    public enum AggressionSource { Fixed, Reactive }
+    /// <summary>Step 15. Auto = Mines + guns with Car AI Original or Smart, Off in Calm and Gentle.</summary>
     public enum Hazards { Auto, Off, Mines, MinesAndGuns }
     public enum Ammo { Limited, Unlimited }
     /// <summary>Step 19 (BACKLOG Q2). Arcade = the step 07 grip (default, the user likes it); Original = the cab drifts.</summary>
@@ -109,10 +111,13 @@ namespace Quarantine
         /// <summary>Step 24 (our design, user request): the exit gate refuses every code until the district's password has
         /// been unlocked in play (its last job won, step 27). Off = any code works, as in the original.</summary>
         public bool requireEarnedPasswords = false;        // roadmap B2: MAP-marker cars and pedestrians in the Original car profile
-        public Hazards EffectiveHazards => hazards != Hazards.Auto ? hazards : carAi == AiProfile.Original ? Hazards.MinesAndGuns : Hazards.Off;
+        public Hazards EffectiveHazards => hazards != Hazards.Auto ? hazards : carAi == AiProfile.Original || carAi == AiProfile.Smart ? Hazards.MinesAndGuns : Hazards.Off;
         // AI profiles (step 22): "Traffic aggression" became Car AI.
         public AiProfile carAi = AiProfile.Calm, pedAi = AiProfile.Calm;
         public int aiVersion;                   // 0 = saved before step 22 (migrate aggression)
+        // Reactive aggression (step 22, our design): heat from violence drives the hostile share; it decays after a quiet time.
+        public AggressionSource aggressionSource = AggressionSource.Fixed;
+        public float heatQuietSeconds = 30f, heatDecaySeconds = 120f; // decay = seconds from full heat to 0
         // Audio
         public float masterVolume = 1f, effectsVolume = 0.8f, musicVolume = 0.6f;
         public MusicSource musicSource = MusicSource.CD; // legacy (before step 21): migrated into the two toggles on Load

@@ -238,20 +238,36 @@ namespace Quarantine
             var fade = new DropdownField("Corpses fade after", fadeNames, fadeIndex >= 0 ? fadeIndex : 2);
             fade.RegisterValueChangedCallback(ev => { s.corpseSeconds = fadeValues[fadeNames.IndexOf(ev.newValue)]; Changed(); });
             panel.Add(fade);
-            // Step 22 AI profiles (Smart and Gentle not built yet). Live: TrafficSystem re-rolls hostile drivers on a change.
-            var aiNames = new System.Collections.Generic.List<string> { "Calm", "Original" };
-            var carAi = new DropdownField("Car AI", aiNames, Mathf.Clamp((int)s.carAi, 0, 1));
+            // Step 22 AI profiles, all live: TrafficSystem re-rolls hostile drivers on a change. Order = the AiProfile enum.
+            var aiNames = new System.Collections.Generic.List<string> { "Calm", "Original", "Smart (our design)", "Gentle (no hostiles)" };
+            var carAi = new DropdownField("Car AI", aiNames, Mathf.Clamp((int)s.carAi, 0, 3));
             carAi.RegisterValueChangedCallback(ev => { s.carAi = (AiProfile)aiNames.IndexOf(ev.newValue); Changed(); });
             panel.Add(carAi);
-            var pedAi = new DropdownField("Pedestrian AI", aiNames, Mathf.Clamp((int)s.pedAi, 0, 1));
+            var pedAi = new DropdownField("Pedestrian AI", aiNames, Mathf.Clamp((int)s.pedAi, 0, 3));
             pedAi.RegisterValueChangedCallback(ev => { s.pedAi = (AiProfile)aiNames.IndexOf(ev.newValue); Changed(); });
             panel.Add(pedAi);
             var shareNames = new System.Collections.Generic.List<string> { "Off", "10%", "30%", "50%", "100%" };
             float[] shareValues = { 0, 0.1f, 0.3f, 0.5f, 1f };
             int shareIndex = System.Array.IndexOf(shareValues, s.hostileShare);
-            var share = new DropdownField("Extra hostile drivers (Original, our design)", shareNames, shareIndex >= 0 ? shareIndex : 2);
+            var share = new DropdownField("Hostile drivers (Original, Smart; the maximum in Reactive)", shareNames, shareIndex >= 0 ? shareIndex : 2);
             share.RegisterValueChangedCallback(ev => { s.hostileShare = shareValues[shareNames.IndexOf(ev.newValue)]; Changed(); });
             panel.Add(share);
+            var srcNames = new System.Collections.Generic.List<string> { "Fixed", "Reactive (heat from your violence)" };
+            var src = new DropdownField("Aggression source", srcNames, (int)s.aggressionSource);
+            src.RegisterValueChangedCallback(ev => { s.aggressionSource = (AggressionSource)srcNames.IndexOf(ev.newValue); Changed(); });
+            panel.Add(src);
+            var quietNames = new System.Collections.Generic.List<string> { "10 s", "30 s", "60 s", "120 s" };
+            float[] quietValues = { 10, 30, 60, 120 };
+            int quietIndex = System.Array.IndexOf(quietValues, s.heatQuietSeconds);
+            var quiet = new DropdownField("Heat: quiet time before it cools", quietNames, quietIndex >= 0 ? quietIndex : 1);
+            quiet.RegisterValueChangedCallback(ev => { s.heatQuietSeconds = quietValues[quietNames.IndexOf(ev.newValue)]; Changed(); });
+            panel.Add(quiet);
+            var decayNames = new System.Collections.Generic.List<string> { "30 s", "60 s", "2 min", "5 min" };
+            float[] decayValues = { 30, 60, 120, 300 };
+            int decayIndex = System.Array.IndexOf(decayValues, s.heatDecaySeconds);
+            var decay = new DropdownField("Heat: time to cool from full", decayNames, decayIndex >= 0 ? decayIndex : 2);
+            decay.RegisterValueChangedCallback(ev => { s.heatDecaySeconds = decayValues[decayNames.IndexOf(ev.newValue)]; Changed(); });
+            panel.Add(decay);
             panel.Add(Toggle("Enemy weapons (Original)", s.enemyWeapons, v => { s.enemyWeapons = v; Changed(); }));
             panel.Add(Toggle("Map-marker actors (Original)", s.markerActors, v => { s.markerActors = v; Changed(); }));
             var hazNames = new System.Collections.Generic.List<string> { "Auto (by Car AI)", "Off", "Mines only", "Mines + guns" };
@@ -385,7 +401,10 @@ namespace Quarantine
             else
                 sb.Append($"fly speed {rig.FlySpeed:0.#} m/s (scroll to change, Shift ×{rig.cab.tuning.flyFastMultiplier:0})");
             if (traffic != null)
-                sb.Append($"\ntraffic {(rig.Settings.traffic ? "on" : "off")}: {traffic.LiveCars}/{traffic.TargetCars} cars, avg {traffic.AverageSpeed:0.0} m/s, stuck respawns {traffic.StuckRespawns}, lanes {(traffic.showLanes ? "shown" : "hidden")} (F4)   {traffic.Status}");
+            {
+                sb.Append($"\ntraffic {(rig.Settings.traffic ? "on" : "off")}: {traffic.LiveCars}/{traffic.TargetCars} cars, avg {traffic.AverageSpeed:0.0} m/s, stuck respawns {traffic.StuckRespawns}, queued {traffic.Queued}, lanes {(traffic.showLanes ? "shown" : "hidden")} (F4)   {traffic.Status}");
+                sb.Append($"\nAI cars {rig.Settings.carAi} / peds {rig.Settings.pedAi}, aggression {rig.Settings.aggressionSource}: heat {traffic.Heat.Value:0}/{AggressionHeat.Max:0} (quiet {traffic.Heat.Quiet:0} s), hostile share {traffic.EffectiveShare:P0}, self-defence hits {traffic.Heat.SelfDefence}");
+            }
             if (traffic != null && traffic.peds != null)
             {
                 var ped = traffic.peds;

@@ -110,6 +110,45 @@ namespace Quarantine
             return hit;
         }
 
+        float[] aStarG; int[] aStarVia; bool[] aStarClosed;
+        readonly SortedSet<(float f, int v)> aStarOpen = new SortedSet<(float f, int v)>();
+
+        /// <summary>A* over the lane graph from node <paramref name="start"/> to node <paramref name="goal"/> in one island; appends
+        /// the edges to <paramref name="edges"/>. Heuristic = straight line (admissible). Cost: guidance = lane length, U-turns
+        /// +20 m, ribbon-blocked edges +5000 m; cars (step 22 Smart) = <see cref="CarCost"/>. False when there is no path.</summary>
+        bool AStar(int start, int goal, bool forCars, List<int> edges)
+        {
+            int n = nodePos.Length;
+            if (island[start] != island[goal]) return false;
+            if (aStarG == null || aStarG.Length != n) { aStarG = new float[n]; aStarVia = new int[n]; aStarClosed = new bool[n]; }
+            var g = aStarG; var via = aStarVia; var closed = aStarClosed;
+            for (int i = 0; i < n; i++) { g[i] = float.MaxValue; via[i] = -1; closed[i] = false; }
+            var open = aStarOpen; open.Clear();
+            g[start] = 0; open.Add((Vector3.Distance(nodePos[start], nodePos[goal]), start));
+            while (open.Count > 0)
+            {
+                var (_, v) = open.Min; open.Remove(open.Min);
+                if (v == goal) break;
+                if (closed[v]) continue;
+                closed[v] = true;
+                for (int k = outStart[v]; k < outStart[v + 1]; k++)
+                {
+                    int e = outList[k], w = edgeTo[e];
+                    if (closed[w] || island[w] != island[start]) continue;
+                    float c = g[v] + (forCars ? CarCost(e) : edgeLen[e] + (edgeTurn[e] == TurnKind.UTurn ? 20f : 0f) + (Blocked(e) ? 5000f : 0f));
+                    if (c >= g[w]) continue;
+                    if (g[w] < float.MaxValue) open.Remove((g[w] + Vector3.Distance(nodePos[w], nodePos[goal]), w));
+                    g[w] = c; via[w] = e;
+                    open.Add((c + Vector3.Distance(nodePos[w], nodePos[goal]), w));
+                }
+            }
+            if (start != goal && via[goal] < 0) return false;
+            int mark = edges.Count;
+            for (int v = goal; v != start; v = edgeFrom[via[v]]) edges.Add(via[v]);
+            edges.Reverse(mark, edges.Count - mark);
+            return true;
+        }
+
         /// <summary>A route from <paramref name="from"/> (heading <paramref name="fwd"/>) to <paramref name="to"/> along the lane graph:
         /// <paramref name="points"/> every ~2 m on the lanes (lane heights), <paramref name="edges"/> the edges in order. False when
         /// either end has no lane or no path exists (different islands).</summary>
@@ -122,36 +161,8 @@ namespace Quarantine
             if (a == b && sb >= sa) edges.Add(a);
             else
             {
-                // A* from the end of a to the start of b; cost = lane length (U-turns +20 m), heuristic = straight line (admissible).
-                int start = edgeTo[a], goal = edgeFrom[b], n = nodePos.Length;
-                if (island[start] != island[goal]) return false;
-                var g = new float[n]; var via = new int[n];
-                for (int i = 0; i < n; i++) { g[i] = float.MaxValue; via[i] = -1; }
-                var open = new SortedSet<(float f, int v)>();
-                g[start] = 0; open.Add((Vector3.Distance(nodePos[start], nodePos[goal]), start));
-                var closed = new bool[n];
-                while (open.Count > 0)
-                {
-                    var (_, v) = open.Min; open.Remove(open.Min);
-                    if (v == goal) break;
-                    if (closed[v]) continue;
-                    closed[v] = true;
-                    for (int k = outStart[v]; k < outStart[v + 1]; k++)
-                    {
-                        int e = outList[k], w = edgeTo[e];
-                        if (closed[w] || island[w] != island[start]) continue;
-                        float c = g[v] + edgeLen[e] + (edgeTurn[e] == TurnKind.UTurn ? 20f : 0f) + (Blocked(e) ? 5000f : 0f);
-                        if (c >= g[w]) continue;
-                        if (g[w] < float.MaxValue) open.Remove((g[w] + Vector3.Distance(nodePos[w], nodePos[goal]), w));
-                        g[w] = c; via[w] = e;
-                        open.Add((c + Vector3.Distance(nodePos[w], nodePos[goal]), w));
-                    }
-                }
-                if (start != goal && via[goal] < 0) return false;
                 edges.Add(a);
-                int mark = edges.Count;
-                for (int v = goal; v != start; v = edgeFrom[via[v]]) edges.Add(via[v]);
-                edges.Reverse(mark, edges.Count - mark);
+                if (!AStar(edgeTo[a], edgeFrom[b], false, edges)) { edges.Clear(); return false; }
                 edges.Add(b);
             }
             for (int i = 0; i < edges.Count; i++)

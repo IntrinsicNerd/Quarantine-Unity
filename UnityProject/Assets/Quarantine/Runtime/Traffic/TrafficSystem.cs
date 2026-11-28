@@ -84,7 +84,22 @@ namespace Quarantine
             /// <summary>Step 18: hit points left (TrafficWeapons.cs). fireCool/burstTimer/burstLeft above are shared by step 18's
             /// hostile fire and the B1 decoded weapons.</summary>
             public float hp;
+            /// <summary>Step 22: the hostile roll (hostile while it is under the share in effect, so rising heat only adds
+            /// hostiles), seconds left aggro'd from a decoded attack, clock of the last heat this car gave, the Gentle
+            /// tailgate timer, and the Smart route (lane edges from the current one) with the index of the current edge.</summary>
+            public double hostileRoll = 1;
+            public float aggro, lastHeat = -10, tailgate;
+            public readonly List<int> route = new List<int>();
+            public int routeAt;
         }
+
+        /// <summary>Step 22 reactive aggression (Settings ▸ Gameplay ▸ Aggression source).</summary>
+        public readonly AggressionHeat Heat = new AggressionHeat();
+        /// <summary>Cars stopped behind another car (queued) and stopped at a junction, this tick (tests, F3).</summary>
+        public int Queued { get; private set; }
+        public int JunctionWaits { get; private set; }
+        float clock;
+        Car chaseLeader;
 
         /// <summary>The car AI profile in effect (step 22), from GameSettings.carAi each tick.</summary>
         public CarAiProfile Profile { get; private set; } = CarAiProfile.Calm;
@@ -141,7 +156,7 @@ namespace Quarantine
         GameObject lanesGo;
         Random rng = new Random(1234);
         Random hostileRng = new Random(1236); // separate, so Calm runs consume exactly the step 08 sequence
-        CarAiProfile lastProfile; float lastShare = -1;
+        CarAiProfile lastProfile; float lastShare = -1; bool lastReactive;
         // Original profile (step 11 decode): ENEMY.ENC kinds, TRIGDAT per cell, eligible edges per cell, spawn cadence.
         EnemyTables enemy;
         int districtIndex, kindCursor = -1, spawnTurn, spawnDir;
@@ -453,6 +468,65 @@ namespace Quarantine
             return -1;
         }
 
+        /// <summary>The edge car c takes after e: its Smart route when the profile plans routes (a new plan when the route
+        /// runs out), else <see cref="ChooseNext(int)"/>, so Calm consumes the same random sequence as before.</summary>
+        int NextFor(Car c, int e)
+        {
+            if (!Profile.routePlanning) return ChooseNext(e);
+            for (int i = c.routeAt; i + 1 < c.route.Count; i++)
+                if (c.route[i] == e) { c.routeAt = i; return c.route[i + 1]; }
+            return PlanRoute(c, e) ? c.route[1] : ChooseNext(e);
+        }
+
+        /// <summary>Smart: an A* route from the end of e to a random lane edge of the same island (step 23's search with car
+        /// costs: queued cars and dead ends cost extra, <see cref="avoidEdge"/> a lot). c.route = e, the path, the goal edge.</summary>
+        bool PlanRoute(Car c, int e)
+        {
+            c.route.Clear(); c.routeAt = 0;
+            int start = edgeTo[e];
+            for (int k = 0; k < 8; k++)
+            {
+                int goalEdge = eligible[rng.Next(eligible.Length)], goal = edgeFrom[goalEdge];
+                if (goal == start || island[goal] != island[start]) continue;
+                c.route.Add(e);
+                if (AStar(start, goal, true, c.route)) { c.route.Add(goalEdge); return c.route.Count >= 2; }
+                c.route.Clear();
+            }
+            return false;
+        }
+
+        /// <summary>Smart, stuck in a queue: a new route that avoids the edge it was waiting for. The new next edge, or -1.</summary>
+        int Replan(Car c)
+        {
+            avoidEdge = c.next;
+            bool ok = PlanRoute(c, c.edge);
+            avoidEdge = -1;
+            return ok ? c.route[1] : -1;
+        }
+
+        int avoidEdge = -1;
+        bool[] deadEnd; // per node: every way out is a U-turn
+
+        /// <summary>A car's cost for edge e: its length, U-turns +20 m, +15 m per stopped car on it, +200 m into a dead end.</summary>
+        float CarCost(int e)
+        {
+            if (deadEnd == null || deadEnd.Length != nodePos.Length)
+            {
+                deadEnd = new bool[nodePos.Length];
+                for (int v = 0; v < nodePos.Length; v++)
+                {
+                    bool any = false;
+                    for (int k = outStart[v]; k < outStart[v + 1]; k++) any |= edgeTurn[outList[k]] != TurnKind.UTurn;
+                    deadEnd[v] = !any;
+                }
+            }
+            float cost = edgeLen[e] + (edgeTurn[e] == TurnKind.UTurn ? 20f : 0f) + (deadEnd[edgeTo[e]] ? 200f : 0f) + (e == avoidEdge ? 1000f : 0f);
+            // edgeHead may be stale for edges no car touched this tick: check each car's edge, and bound the walk.
+            for (int j = edgeHead[e], n = 0; j >= 0 && n < cars.Count; j = carNextOnEdge[j], n++)
+                if (cars[j].active && cars[j].edge == e && cars[j].speed < 2f) cost += 15f;
+            return cost;
+        }
+
         float Weight(int e, int isl) => island[edgeTo[e]] != isl ? 0
             : edgeTurn[e] == TurnKind.Straight ? Profile.straightWeight : edgeTurn[e] == TurnKind.UTurn ? Profile.uTurnWeight : Profile.turnWeight;
 
@@ -532,7 +606,8 @@ namespace Quarantine
         /// consumes the same random sequence as before.</summary>
         void Activate(Car car, int e, float s, Vector3 p, Vector3 fwd, int kind, int variant)
         {
-            car.edge = e; car.s = s; car.next = ChooseNext(e); car.next2 = car.next >= 0 ? ChooseNext(car.next) : -1;
+            car.edge = e; car.s = s; car.route.Clear(); car.routeAt = 0; car.aggro = 0; car.tailgate = 0;
+            car.next = NextFor(car, e); car.next2 = car.next >= 0 ? NextFor(car, car.next) : -1;
             car.holdNext = car.rerouted = false; car.holdCur = car.holdPrev = -1; car.stuck = 0;
             car.knock = car.knockVel = Vector3.zero; car.bumpCooldown = 0;
             car.side = car.sideVel = 0; car.hp = CarHitPoints;
@@ -883,6 +958,8 @@ namespace Quarantine
         /// <summary>One fixed AI step (play mode runs it from Update; batch tests call it directly).</summary>
         public void Tick(float dt, Camera cam)
         {
+            clock += dt;
+            Heat.Tick(Settings, dt);
             if (peds != null) peds.Tick(dt, cam); // first, so the ped grid the cars sense is current
             if (!Ready || eligible.Length == 0) return;
             viewCam = cam;
@@ -898,11 +975,39 @@ namespace Quarantine
             SetBlimpsActive(true);
             // Car AI profile or hostile share changed (or first tick): re-roll every car's hostile flag live.
             Profile = CarAiProfile.For(s != null ? s.carAi : AiProfile.Calm); float share = s?.hostileShare ?? 0;
-            if (Profile != lastProfile || share != lastShare)
+            bool reactive = AggressionHeat.Reactive(s);
+            if (Profile != lastProfile || share != lastShare || reactive != lastReactive)
             {
-                lastProfile = Profile; lastShare = share;
+                lastProfile = Profile; lastShare = share; lastReactive = reactive;
                 if (!Profile.originalWindow) { for (int i = 0; i < cars.Count; i++) if (cars[i].parked) Release(cars[i]); HazardSystem.Instance?.ReleaseMarkerHazards(); }
                 for (int i = 0; i < cars.Count; i++) if (cars[i].active) RollHostile(cars[i]);
+            }
+            // Reactive: a car is hostile while its roll is under the heat-scaled share (rising heat adds hostiles, falling removes them).
+            if (reactive && Profile.hostile)
+            {
+                double now = EffectiveShare;
+                for (int i = 0; i < cars.Count; i++)
+                {
+                    var c = cars[i];
+                    bool h = c.active && c.hostileRoll < now;
+                    if (h == c.hostile) continue;
+                    c.hostile = h; c.backoff = 0;
+                    if (h) c.mineTimer = Roll(tuning.mineInterval.x, tuning.mineInterval.y) * HeatScale(1.5f, 0.5f);
+                }
+            }
+            // Smart: only the nearest hostile car with the cab ahead of it lines up to ram; the others box the cab in.
+            chaseLeader = null;
+            if (Profile.coordinatedHostiles && rig != null && rig.cab != null)
+            {
+                float best = float.MaxValue, r = tuning.chaseRadius * HeatScale(0.5f, 1.5f);
+                for (int i = 0; i < cars.Count; i++)
+                {
+                    var c = cars[i];
+                    if (!c.active || !c.hostile || c.parked) continue;
+                    var rel = rig.cab.position - c.pos;
+                    float d = rel.x * rel.x + rel.z * rel.z;
+                    if (rel.x * c.fwd.x + rel.z * c.fwd.z > 0 && d < r * r && d < best) { best = d; chaseLeader = c; }
+                }
             }
             if (Profile.originalWindow) OriginalWindowTick(dt);
             else
@@ -929,6 +1034,7 @@ namespace Quarantine
             for (int i = 0; i < cars.Count; i++) { var c = cars[i]; if (!c.active || c.parked) continue; carNextOnEdge[i] = edgeHead[c.edge]; edgeHead[c.edge] = i; }
 
             float speedSum = 0;
+            Queued = JunctionWaits = 0;
             for (int i = 0; i < cars.Count; i++)
             {
                 var c = cars[i];
@@ -936,6 +1042,7 @@ namespace Quarantine
                 if (c.parked) { ParkedTick(c, dt); continue; }
                 Drive(i, c, dt);
                 speedSum += c.speed;
+                if (c.active && c.speed < tuning.stuckSpeed) { if (c.block == 2) Queued++; else if (c.block == 1) JunctionWaits++; }
             }
             if (Profile.originalWindow) RetireFarCars();
             AverageSpeed = LiveCars > 0 ? speedSum / LiveCars : 0;
@@ -966,7 +1073,8 @@ namespace Quarantine
             float remain = edgeLen[c.edge] - c.s;
             float cruise = c.cruise, sideWant = 0, sideRate = t.hostileSideSpeed.x;
             bool chasing = c.hostile && Hostile(c, dt, ref cruise, ref sideWant, ref sideRate);
-            if (c.kind >= 0 && Profile.originalAttack && OriginalAttack(c, dt, ref cruise) && !c.hostile) chasing = true;
+            // Reactive: the decoded attacks too only for cars the heat made hostile.
+            if (c.kind >= 0 && Profile.originalAttack && (c.hostile || !AggressionHeat.Reactive(Settings)) && OriginalAttack(c, dt, ref cruise) && !c.hostile) chasing = true;
             float target = Mathf.Min(cruise, MaxSpeed(c.edge));
             if (c.next >= 0)
             {
@@ -979,11 +1087,18 @@ namespace Quarantine
             // Path look-ahead: cars further along this edge, then on the next one.
             float gap = float.MaxValue;
             for (int j = edgeHead[c.edge]; j >= 0; j = carNextOnEdge[j]) { var o = cars[j]; if (o != c && o.s > c.s) gap = Mathf.Min(gap, o.s - c.s); }
+            // Smart: queued a while (behind a car or at a junction) and not yet committed to the next edge: re-plan around it.
+            if (Profile.routePlanning && c.stuck > Profile.replanSeconds && !c.rerouted && c.next >= 0 && !c.holdNext)
+            {
+                c.rerouted = true;
+                int alt = Replan(c);
+                if (alt >= 0 && alt != c.next) { c.next = alt; c.next2 = NextFor(c, alt); }
+            }
             // Junction: only the first car of its lane may reserve (a queued car holding a reservation can deadlock a crossing).
             if (c.next >= 0 && edgeJunction[c.next] && !c.holdNext)
             {
                 // "Don't block the box": the exit edge must have room for this car, or it would stop inside the junction.
-                if (remain < t.reserveDistance && gap == float.MaxValue && ExitClear(c.next2)) c.holdNext = TryReserve(c.next);
+                if (remain < t.reserveDistance && gap == float.MaxValue && ExitClear(c.next2) && !(Profile.yieldToCab && !chasing && CabClaims(c.next))) c.holdNext = TryReserve(c.next);
                 if (!c.holdNext)
                 {
                     // Waiting a while: try another way out of the junction (once per wait; stuck still respawns at stuckSeconds).
@@ -1020,14 +1135,14 @@ namespace Quarantine
             }
             if (gap < float.MaxValue)
             {
-                float free = gap - carLength - t.minGap;
-                float follow = Mathf.Min(StopSpeed(free), Mathf.Max(0, free) / t.headway);
+                float free = gap - carLength - t.minGap * Profile.gapScale;
+                float follow = Mathf.Min(StopSpeed(free), Mathf.Max(0, free) / (t.headway * Profile.headwayScale));
                 if (follow < target) { target = follow; c.block = 2; }
             }
             if (rig != null && rig.cab != null && !chasing) // a chasing hostile car means to hit the cab
             {
-                float free = Corridor(c, rig.cab.position, t.playerHalfWidth) - (rig.cab.tuning.bodySize.z + carLength) / 2 - t.minGap;
-                float follow = Mathf.Min(StopSpeed(free), Mathf.Max(0, free) / t.headway);
+                float free = Corridor(c, rig.cab.position, t.playerHalfWidth) - (rig.cab.tuning.bodySize.z + carLength) / 2 - t.minGap * Profile.gapScale;
+                float follow = Mathf.Min(StopSpeed(free), Mathf.Max(0, free) / (t.headway * Profile.headwayScale));
                 if (follow < target) { target = follow; c.block = 3; }
             }
 
@@ -1037,6 +1152,8 @@ namespace Quarantine
                 float follow = StopSpeed(free);
                 if (follow < target) { target = follow; c.block = 4; }
             }
+            // Gentle: tailgated by the cab, pull toward the kerb and slow to let it by.
+            if (Profile.pullAside && PullAside(c, dt)) { sideWant = (t.leftHand ? -1 : 1) * PullAsideOffset; target = Mathf.Min(target, c.cruise * 0.5f); }
 
             if (target > c.speed) c.speed = Mathf.Min(target, c.speed + c.accel * dt);
             else c.speed = Mathf.Max(target, c.speed - c.decel * dt);
@@ -1051,14 +1168,14 @@ namespace Quarantine
                 c.holdCur = c.holdNext ? c.next : -1;
                 c.holdNext = false;
                 c.edge = c.next; c.next = c.next2;
-                c.next2 = c.next >= 0 ? ChooseNext(c.next) : -1;
+                c.next2 = c.next >= 0 ? NextFor(c, c.next) : -1;
             }
             if (c.holdPrev >= 0 && c.s > carLength * 0.6f + 1) { occupancy[c.holdPrev]--; c.holdPrev = -1; }
 
             c.prevPos = c.pos; c.prevFwd = c.fwd;
             c.pos = Eval(c.edge, c.s, out c.fwd);
             if (c.knock != Vector3.zero || c.knockVel != Vector3.zero) Knock(c, dt);
-            if (c.hostile || c.side != 0) Swerve(c, sideWant, sideRate, dt);
+            if (c.hostile || c.side != 0 || sideWant != 0) Swerve(c, sideWant, sideRate, dt);
             // Step 18's stand-in hostile guns only for cars without decoded ENEMY.ENC weapons (B1 fires those, OriginalAttack).
             if (c.hostile && !(Profile.originalAttack && c.kind >= 0)) HostileFire(c, dt);
             c.bumpCooldown -= dt;
@@ -1090,7 +1207,9 @@ namespace Quarantine
             c.knockVel += push - c.fwd * along;
             // A cab that drove into the car already bounced off it (HovercabController.Move); one that was hit gets shoved.
             if (rearEnding) rig.cab.shove -= push;
-            if (rearEnding && c.hostile) { HostileHits++; c.backoff = Mathf.Lerp(tuning.ramBackoff.x, tuning.ramBackoff.y, (float)hostileRng.NextDouble()); }
+            // Step 22 heat: the cab rammed this car above the step 13 damage deadzone (a car running into the cab is not an attack).
+            else if (closing > (rig != null && rig.damage != null ? rig.damage.deadzone : 5f)) CarAttacked(c, AggressionHeat.CarAttack);
+            if (rearEnding && c.hostile) { HostileHits++; c.backoff = Mathf.Lerp(tuning.ramBackoff.x, tuning.ramBackoff.y, (float)hostileRng.NextDouble()) * HeatScale(1.5f, 0.5f); }
         }
 
         /// <summary>Knocked off the lane: slide, stop, then steer back. Never into a wall (ray from the lane point, which is
@@ -1121,13 +1240,67 @@ namespace Quarantine
             return best;
         }
 
+        // ---------- Step 22 Smart / Gentle helpers and reactive heat (OUR DESIGN) ----------
+        const float PullAsideOffset = 2.5f, HostileKerbOffset = 1f, TailgateDistance = 10f, TailgateSeconds = 2f, CabPathSeconds = 2.5f, HeatCooldown = 1f;
+
+        /// <summary>The hostile share in effect: the slider (Fixed) or the slider × heat (Reactive).</summary>
+        public float EffectiveShare
+        {
+            get
+            {
+                var s = Settings;
+                if (s == null) return 0;
+                return AggressionHeat.Reactive(s) ? s.hostileShare * Heat.Level(s, s.carAi) : s.hostileShare;
+            }
+        }
+
+        /// <summary>1 in Fixed; in Reactive, from <paramref name="cold"/> at no heat to <paramref name="hot"/> at full heat.</summary>
+        float HeatScale(float cold, float hot) => AggressionHeat.Reactive(Settings) ? Mathf.Lerp(cold, hot, Heat.Level(Settings, Profile.id)) : 1f;
+
+        /// <summary>Aggro'd toward the cab (hostile, or a decoded attack in the last 3 s): hitting it is self-defence.</summary>
+        static bool Aggro(Car c) => c.hostile || c.aggro > 0;
+
+        /// <summary>The cab drives through junction edge e's cell within the next 2.5 s at its speed and heading (Smart, Gentle).</summary>
+        bool CabClaims(int e)
+        {
+            var cab = rig != null ? rig.cab : null;
+            if (cab == null || cab.tuning == null || Mathf.Abs(cab.speed) < 2f) return false;
+            if (Mathf.Abs(cab.position.y - cab.tuning.rideHeight - nodePos[edgeFrom[e]].y) > 4f) return false;
+            for (float k = 0; k <= CabPathSeconds; k += 0.5f)
+                if (IsRoadCell(cab.position + cab.Forward * (cab.speed * k), out int x, out int y) && x + y * map.Width == edgeCell[e]) return true;
+            return false;
+        }
+
+        /// <summary>Gentle: true once the cab has followed within 10 m behind, same way, for 2 s.</summary>
+        bool PullAside(Car c, float dt)
+        {
+            var cab = rig != null ? rig.cab : null;
+            if (cab == null || cab.tuning == null) { c.tailgate = 0; return false; }
+            var rel = cab.position - c.pos;
+            float along = rel.x * c.fwd.x + rel.z * c.fwd.z, lat = Mathf.Abs(rel.x * c.fwd.z - rel.z * c.fwd.x);
+            bool behind = Mathf.Abs(rel.y - cab.tuning.rideHeight) < 3f && along < 0 && along > -(TailgateDistance + carLength) && lat < 4f
+                          && Vector3.Dot(cab.Forward, c.fwd) > 0.5f;
+            c.tailgate = behind ? c.tailgate + dt : 0;
+            return c.tailgate > TailgateSeconds;
+        }
+
+        /// <summary>A ram or weapon hit on car c by the cab: heat (once per car per second), unless c was aggro'd.</summary>
+        void CarAttacked(Car c, float amount)
+        {
+            if (clock - c.lastHeat < HeatCooldown) return;
+            c.lastHeat = clock;
+            Heat.Add(Settings, amount, Aggro(c));
+        }
+
         // ---------- Hostile drivers (step 15, BACKLOG Q4 "Original" aggression; behaviour is OUR DESIGN) ----------
         void RollHostile(Car c)
         {
             var s = Settings;
-            c.hostile = s != null && CarAiProfile.For(s.carAi).hostile && hostileRng.NextDouble() < s.hostileShare;
+            // The same single draw as step 15 (so Fixed Original is unchanged); Reactive compares it to the heat share every tick.
+            c.hostileRoll = s != null && CarAiProfile.For(s.carAi).hostile ? hostileRng.NextDouble() : 1;
+            c.hostile = c.hostileRoll < EffectiveShare;
             c.backoff = 0;
-            if (c.hostile) c.mineTimer = Mathf.Lerp(tuning.mineInterval.x, tuning.mineInterval.y, (float)hostileRng.NextDouble());
+            if (c.hostile) c.mineTimer = Mathf.Lerp(tuning.mineInterval.x, tuning.mineInterval.y, (float)hostileRng.NextDouble()) * HeatScale(1.5f, 0.5f);
             c.fireCool = 0; c.burstLeft = 0;
         }
 
@@ -1142,17 +1315,26 @@ namespace Quarantine
             var t = tuning;
             if (c.backoff > 0) c.backoff -= dt;
             var rel = cab.position - c.pos;
-            if (Mathf.Abs(rel.y - cab.tuning.rideHeight) > 3f || rel.x * rel.x + rel.z * rel.z > t.chaseRadius * t.chaseRadius) return false;
+            if (Mathf.Abs(rel.y - cab.tuning.rideHeight) > 3f || rel.x * rel.x + rel.z * rel.z > Sq(t.chaseRadius * HeatScale(0.5f, 1.5f))) return false;
             float along = rel.x * c.fwd.x + rel.z * c.fwd.z, lat = rel.x * c.fwd.z - rel.z * c.fwd.x, lim = t.hostileMaxOffset;
             if (along < 0)
             {
                 c.mineTimer -= dt;
-                if (c.mineTimer <= 0) { c.mineTimer = Mathf.Lerp(t.mineInterval.x, t.mineInterval.y, (float)hostileRng.NextDouble()); DropMine(c); }
+                if (c.mineTimer <= 0) { c.mineTimer = Mathf.Lerp(t.mineInterval.x, t.mineInterval.y, (float)hostileRng.NextDouble()) * HeatScale(1.5f, 0.5f); DropMine(c); }
                 if (along > -t.cutInDistance && cab.speed > 8 && Vector3.Dot(cab.Forward, c.fwd) > 0.5f)
                 { sideWant = Mathf.Clamp(c.side + lat, -lim, lim); cruise = Mathf.Min(cruise, cab.speed * 0.6f); }
                 return false; // the cab-follow sensor only looks ahead anyway
             }
             if (c.backoff > 0) return false;
+            if (Profile.coordinatedHostiles && chaseLeader != null && chaseLeader != c)
+            {
+                // Smart box-in: not the leader, so come up beside the cab (one body width off its line) and hold its speed.
+                float hold = (tuning.colliderSize.x + cab.tuning.bodySize.x) / 2 + 0.5f;
+                sideWant = Mathf.Clamp(c.side + lat - (lat >= 0 ? hold : -hold), -lim, lim);
+                sideWant = tuning.leftHand ? Mathf.Max(0, sideWant) : Mathf.Min(0, sideWant); // only toward the road's centre, never onto the kerb
+                cruise = along > carLength * 3 ? Mathf.Max(cruise, t.chaseSpeed) : Mathf.Max(0, cab.speed + Mathf.Min(2f, along));
+                return true;
+            }
             cruise = Mathf.Max(cruise, t.chaseSpeed);
             sideWant = Mathf.Clamp(c.side + lat, -lim, lim);
             if (along < (carLength + cab.tuning.bodySize.z) / 2 + 1) sideRate = t.hostileSideSpeed.y;
@@ -1163,7 +1345,24 @@ namespace Quarantine
         /// meets a wall (ray from the lane point, which is on the road); calm cars only ever ease back to 0.</summary>
         void Swerve(Car c, float want, float rate, float dt)
         {
-            float next = Mathf.MoveTowards(c.side, c.hostile ? want : 0, rate * dt);
+            if (want != 0)
+            {
+                // Step 22: look 1.5 s + 2 m ahead along the edge and ease the offset out before a wall or the road's edge
+                // arrives, instead of the clamp below snapping the car up to 3.5 m sideways in one tick.
+                // Hostile cars keep within 1 m of the lane on the kerb side: further out is the walkway (peds walked into them).
+                float kerb = tuning.leftHand ? -1 : 1;
+                if (c.hostile && want * kerb > HostileKerbOffset) want = kerb * HostileKerbOffset;
+                float sgn = Mathf.Sign(want), half = tuning.colliderSize.x / 2, lim = Mathf.Abs(want), look = c.speed * 1.5f + 2f;
+                var ahead = Eval(c.edge, Mathf.Min(edgeLen[c.edge], c.s + look), out var af);
+                var ar = new Vector3(af.z, 0, -af.x);
+                // Back on the lane through junctions: a turn swings the offset into the corner walls.
+                if (edgeJunction[c.edge] || (c.next >= 0 && edgeJunction[c.next] && edgeLen[c.edge] - c.s < look)) lim = 0;
+                else if (!IsRoadCell(ahead + ar * (want + sgn * half), out _, out _)) lim = 0;
+                else lim = Mathf.Min(lim, Mathf.Max(0, WallFree(ahead, ar * sgn, lim + half) - half));
+                if (lim < Mathf.Abs(c.side)) rate = Mathf.Max(rate, tuning.hostileSideSpeed.y);
+                want = sgn * lim;
+            }
+            float next = Mathf.MoveTowards(c.side, want, rate * dt); // only hostile and pulling-aside cars ask for an offset
             var right = new Vector3(c.fwd.z, 0, -c.fwd.x);
             if (next != 0)
             {
@@ -1206,6 +1405,7 @@ namespace Quarantine
             float cabYaw = Mathf.Atan2(f.x, f.z) * Mathf.Rad2Deg, carYaw = Mathf.Atan2(c.fwd.x, c.fwd.z) * Mathf.Rad2Deg;
             int heading = Mathf.RoundToInt(Mathf.DeltaAngle(cabYaw, carYaw) / 90f) & 3;
             var shot = OriginalAi.Decide(c.attack, depth, lat, heading, out bool flat);
+            c.aggro = flat || shot != OriginalAi.Shot.None ? 3f : c.aggro - dt; // attacking: hitting it back is self-defence (step 22)
             // shortcut: "flat out" is our chaseSpeed; the original's cruise cap per car is not decoded.
             if (flat && !c.hostile) { cruise = Mathf.Max(cruise, tuning.chaseSpeed); FlatOutTicks++; }
             if (shot != OriginalAi.Shot.None && c.fireCool <= 0 && c.burstLeft == 0 && WeaponsOn) Fire(c, shot == OriginalAi.Shot.Front);
@@ -1323,6 +1523,34 @@ namespace Quarantine
                 if ((a + ab * t - c.pos).sqrMagnitude < r2) return true;
             }
             return false;
+        }
+
+        /// <summary>Step 22 peds' look before crossing: false when a car (with <paramref name="cars"/>) or the cab (with
+        /// <paramref name="cab"/>) is within <paramref name="radius"/> of segment ab, or heading for it and closer in time than
+        /// <paramref name="seconds"/> at its speed.</summary>
+        public bool GapClear(Vector3 a, Vector3 b, float seconds, float radius, bool cars, bool cab)
+        {
+            if (cars)
+                for (int i = 0; i < this.cars.Count; i++)
+                {
+                    var c = this.cars[i];
+                    if (c.active && !Gap(a, b, c.pos, c.fwd, c.speed, seconds, radius)) return false;
+                }
+            var rc = rig != null ? rig.cab : null;
+            return !cab || rc == null || rc.tuning == null || Gap(a, b, rc.position - Vector3.up * rc.tuning.rideHeight, rc.Forward, Mathf.Abs(rc.speed), seconds, radius);
+        }
+
+        static bool Gap(Vector3 a, Vector3 b, Vector3 p, Vector3 fwd, float speed, float seconds, float radius)
+        {
+            var ab = b - a;
+            float t = Mathf.Clamp01(Vector3.Dot(p - a, ab) / Mathf.Max(1e-4f, ab.sqrMagnitude));
+            var to = a + ab * t - p;
+            if (Mathf.Abs(to.y) > 4f) return true;
+            to.y = 0;
+            float d = to.magnitude;
+            if (d < radius) return false;
+            if (Vector3.Dot(to, new Vector3(fwd.x, 0, fwd.z)) < 0.3f * d) return true; // not heading for it
+            return (d - radius) / Mathf.Max(speed, 0.5f) >= seconds;
         }
 
         // Lane walking for scripted drivers (batch tests).

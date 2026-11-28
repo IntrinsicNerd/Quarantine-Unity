@@ -1,5 +1,22 @@
 # Progress
 
+## Step 22: AI profiles — DONE (2026-11-27)
+- **Built (our design, docs/TRAFFIC.md "AI profiles" and "Reactive aggression"):**
+  - **Smart** cars: Original's turn weights and hostile drivers on our density spawning; A* route planning on the lane graph (step 23's search, now shared as `TrafficSystem.AStar`, with car costs for queues and dead ends); re-plan after 3 s in a queue; yield to the cab's predicted path at junctions; coordinated hostiles (one rams, the others box the cab in). Smart peds: time-gap crossing, scatter sideways from the cab's line, gather at wrecks/corpses, kerb hails at a slow cab.
+  - **Gentle**: no hostile drivers, 2× gap and headway, yield to the cab, pull aside when tailgated. Gentle peds: never cross in front of the cab, flee from 2× as far.
+  - **Reactive aggression** (`AggressionHeat`): +10 per ped killed, +15 per car attack (ram above the 5 m/s deadzone or weapon hit, once per car per second), +25 more for a wreck; nothing for self-defence; quiet time then linear decay. Heat drives the hostile share, chase radius, ram back-off, mine interval, ped flee radius and Original's armed thugs (from heat 30). Gentle reads heat as 0.
+  - Settings ▸ Gameplay: Car AI and Pedestrian AI (all four), Hostile drivers (the maximum in Reactive), Aggression source, the two heat times. Hazards Auto = Mines + guns with Smart too.
+  - Heat meter on the Clean HUD (Reactive only) and an F3 line (profiles, heat, quiet time, hostile share, self-defence hits, queued cars). Nothing new on the Original HUD.
+- **Shared fixes found by the new soak** (Original showed them before this step): hostile cars at most 1 m toward the kerb, ease their offset out before walls and back to the lane through junctions (they used to snap up to 3.5 m in a tick); peds that just cross (Original) never step onto a crosswalk with a car within 3 m of it.
+- **Verified:**
+  - `AiProfileSoakTest.ProfileSoakBatch -minutes 10` PASS: 5 districts × 4 profiles, plus a live Calm → Smart → Gentle → Original switch per district (0 jumps, 0 off-road, 0 errors). Every run: 0 off-road, 0 car–ped overlaps, 0 jumps over 3 m, 0 ped wall/floor runs.
+    - Per 100 car-minutes, all districts: stuck respawns Calm 0.93, Original 8.26, **Smart 1.10**, Gentle 1.07. Share of car-ticks queued + waiting at junctions: Original 0.21 % + 4.58 %, **Smart 0.06 % + 0.96 %**, Calm 0.01 % + 1.07 %, Gentle 0.01 % + 1.16 %.
+    - Gentle: 0 hostile events, 0 hostile cars. Smart: 4–18 hostile events per district.
+  - **Calm unchanged:** `TrafficTest.TrafficSoakBatch` and `PedTest.PedSoakBatch` (10 min) logs identical to the run on ed0700f before the change (apart from wall-clock times).
+  - `AiProfileSoakTest.HeatBatch` PASS (CITY): 3 kills → 30, a ram → 45, a weapon hit → 60, a second ram within 1 s → 60; share 0.60 and 96/150 hostile cars, each car's flag matching its roll; ramming/shooting a hostile car and killing a fighting thug leave heat at 60; a wreck → 100; after the quiet time and decay heat 0, share 0, 0 hostile cars; Gentle stays 0; Fixed stays 0. Smart peds by a stopped cab and a fresh wreck: kerb hail and gathering both happened.
+  - Re-runs PASS: `AiProfileTest.OriginalSoakBatch -minutes 3`, `HostileTest.SoakBatch -minutes 3 -aggression Both`, `PedHitTest`, `WeaponTest`, `AiProfileTest.PedCombatSoakBatch -minutes 3`, `CleanHudTest` (two new heat shots). `DriveTest.CockpitRenderBatch`: `cockpit_spawn_original_1920x1080.png` **byte-identical** to `baseline_6000.6`.
+- **Unverified / not built:** Smart overtaking through the oncoming lane (not built: oncoming cars would not see it); scatter-sideways and gathering only checked by a scripted case, not by eye; Smart is not better than Calm on stuck respawns (only measured against Original, as asked); heat amounts and decay times are our guesses for feel; no play-mode feel test.
+
 ## Step 24: campaign foundation — DONE (2026-11-27, branch ClC/step11-decomp-b79025)
 - **Decoded** (DECOMP_LOG "the tunnel exit, the exit screen texts and the bay banks"):
   - the block-script table;

@@ -27,6 +27,13 @@ namespace Quarantine
 
         bool CombatOn => Profile.originalWindow && Settings != null && Settings.enemyWeapons && HazardSystem.Instance != null && rig != null && rig.cab != null && rig.cab.tuning != null;
 
+        /// <summary>Step 22 Reactive: armed thugs turn on the cab only from this much heat (our design); Fixed = always.</summary>
+        const float ThugHeat = 0.3f;
+        bool ThugsAngry => !AggressionHeat.Reactive(Settings) || (traffic != null && traffic.Heat.Level(Settings, Profile.id) >= ThugHeat);
+
+        /// <summary>Aggro'd toward the cab (a fighting ped: gunner, grenadier, or a thug that is angry): hitting it is self-defence.</summary>
+        bool Aggro(Ped p) => p.seq != 0 || (p.combat != OriginalAi.PedCombat.None && CombatOn && (p.combat != OriginalAi.PedCombat.Thug || ThugsAngry));
+
         /// <summary>The cab's relation to a point: depth and lateral in relation steps (32 units, + depth = in front of the
         /// cab), and the heading of <paramref name="fwd"/> against the cab's, snapped to 90° (0 same, 2 oncoming).</summary>
         void Relation(Vector3 pos, Vector3 fwd, out float depth, out float lateral, out int heading)
@@ -57,6 +64,7 @@ namespace Quarantine
             switch (p.combat)
             {
                 case OriginalAi.PedCombat.Thug:
+                    if (!ThugsAngry) return false;
                     var attack = OriginalAi.ThugDecide(depth, lateral, heading, rng.Next(8));
                     if (attack == OriginalAi.PedAttack.None) return false;
                     bool longRest = attack == OriginalAi.PedAttack.Shoot && depth < 0;

@@ -146,7 +146,10 @@ namespace Quarantine.Editor
                 shots.Enqueue(new Shot { name = "clean_low_integrity_3440x1440", w = 3440, h = 1440, setup = () => { All(true); rig.damage.Integrity = 18; } });
                 shots.Enqueue(new Shot { name = "clean_scale150_1280x720", w = 1280, h = 720, setup = () => { All(true); s.hudScale = 1.5f; s.hudOpacity = 0.7f; rig.damage.Integrity = 100; } });
                 shots.Enqueue(new Shot { name = "clean_guidance_both_1920x1080", w = 1920, h = 1080, setup = () => { All(true); s.hudScale = 1; s.hudOpacity = 0.9f; s.guidance = GuidanceStyle.Both; } });
-                shots.Enqueue(new Shot { name = "chase_original_hud_1920x1080", w = 1920, h = 1080, setup = () => { s.guidance = GuidanceStyle.Off; s.hud = HudMode.Original; s.view = CameraView.Chase; } });
+                // Step 22: the heat meter (Reactive aggression), under the integrity bar.
+                shots.Enqueue(new Shot { name = "clean_heat_1920x1080", w = 1920, h = 1080, setup = () => { s.guidance = GuidanceStyle.Off; s.aggressionSource = AggressionSource.Reactive; traffic.Heat.Add(s, 65 - traffic.Heat.Value, false); } });
+                shots.Enqueue(new Shot { name = "clean_heat_low_integrity_3440x1440", w = 3440, h = 1440, setup = () => { rig.damage.Integrity = 18; traffic.Heat.Add(s, 100, false); } });
+                shots.Enqueue(new Shot { name = "chase_original_hud_1920x1080", w = 1920, h = 1080, setup = () => { s.guidance = GuidanceStyle.Off; s.hud = HudMode.Original; s.view = CameraView.Chase; rig.damage.Integrity = 100; s.aggressionSource = AggressionSource.Fixed; } });
             }
 
             static void Size(int w, int h)

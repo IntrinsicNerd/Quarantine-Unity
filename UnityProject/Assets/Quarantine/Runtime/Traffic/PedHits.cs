@@ -127,6 +127,7 @@ namespace Quarantine
         void Kill(Ped p, float v)
         {
             Killed++;
+            if (traffic != null) traffic.Heat.Add(Settings, AggressionHeat.PedKill, Aggro(p)); // step 22 (no-op unless Reactive)
             LastKillPos = p.pos;
             bool full = Settings == null || Settings.gore == Gore.Full;
             var c = NextCorpse();
@@ -153,6 +154,7 @@ namespace Quarantine
                 var d = q.pos - c.pos;
                 if (Mathf.Abs(d.y) < 6 && d.x * d.x + d.z * d.z < r2) StartFlee(q, c.pos);
             }
+            NoteWreck(c.pos);
         }
 
         /// <summary>Step 18: weapon hits. Any hit kills (our design); a blast (missile, plasma, flame, mine) gibs or explodes
