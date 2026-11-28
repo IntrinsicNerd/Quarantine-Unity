@@ -1,5 +1,17 @@
 # Progress
 
+## Campaign gaps from the manual (2026-11-28, part 2)
+**Done**
+- **Armour** (`CabDamage.Armour`, decoded 0x31F88): while the armour's points last they take a hit's points and the integrity loses points >> shift, the shift per type from DS:8C34 (0/1/2/3, read from the EXE). The type is stored when armour is bought (`CampaignState.armourType`). That the armour loses the full points is our reading (Likely).
+- **Ticker** (`Ticker.cs`): the EXE's 14 ticker texts in FONT.SPR, scrolling along the windscreen's bottom; PASSENGER PICKUP (+ TAXI1-4.VOC) when a hailer is within 40 m, MISSION COMMENCING / COMPLETED / TIME UP, PACKAGE EJECTED, ENEMIES LEFT =n. Triggers and placement are ours (open question 32).
+- **Weapon screen:** the selected special weapon's CWICON icon (half size, WEAPKING palette) under its ammo; icon per shop slot in `WeaponSystem.IconOfSlot` (some certain, the rest by order: Likely).
+- **Vidcom:** the passenger's head and shoulders in the round monitor at the top left while riding.
+- **Fare meter:** the campaign always shows the time left.
+- **Side arm:** the drive-by screen needs the 33 or 50 cal hood guns (their 'free sub machine gun'; open question 33). Free Roam has the 50 cal.
+- **Sounds** from the EXE's sound table: Enter horn (HORN.VOC), F10 curse (UPYERS.VOC), CARDOOR on accepting a fare, THANKS on a paid delivery, EJECT3 when a passenger leaves.
+**Verified:** compiles; `CampaignTest.ShopsBatch` PASS. **Not run since:** the other batches, a build, any look at the new dash parts.
+**Not done:** choosing the wayfinder target on the map (REPAIR / WEAPON / EXIT labels are WAYP2 frames 16, 18, 19; PICK UP 17, DROP OFF 20) and T for the next target.
+
 ## Original controls and dash from the manual (2026-11-28, user request)
 Sources: the user's play memory, the original manual and DOS reference card (facts paraphrased in `docs/MANUAL_FACTS.md`), the decomp.
 **Done**

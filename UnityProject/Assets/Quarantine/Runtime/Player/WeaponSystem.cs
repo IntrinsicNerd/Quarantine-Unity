@@ -209,6 +209,35 @@ namespace Quarantine
         public int HoodAmmo => Campaign ? (CampaignState.Current.weaponItem[ShopTables.RoofGunRow] > 0 ? CampaignState.Current.weaponAmmo[ShopTables.RoofGunRow] : -1)
             : Roam && roamHood >= 0 ? roamAmmo[roamHood] : -1;
 
+        /// <summary>CWICON weapon icon (0-20; frame = 2 × icon) per shop stats slot row * 5 + col, -1 none. By the icon banners
+        /// (read 2026-11-28): Ground Round = the roller-mine rack (its text says so), Fission Boy = the uranium-fuelled photon spinner,
+        /// Thrasher shows a saw, Hood Guns .22/.33/.50; the rest follow the shop order within their row (Likely).</summary>
+        static readonly int[] IconOfSlot =
+        {
+            4, 5, 6, 16, -1,     // gel lobber (Fire Belcher), flamethrower (Charbroiler), mortar (Can Man), photon spinner (Fission Boy)
+            7, 8, 9, 10, -1,     // missile racks: Reaper, Obliterater, Snakebite, Wide n'Shriek
+            11, 12, 13, 20, -1,  // mines: Widowmaker, Devastater, Backjack, Ground Round
+            15, 14, -1, -1, -1,  // power saw (Thrasher), bumper bombs (Backstabber)
+            0, 3, 1, 2, -1,      // row 4 (its text is the roof cannons': FORMATS open question 33): Punisher, Mr. Mulch, Banshee, Shocker
+            17, 18, 19, -1, -1,  // the hood guns on Space: .22, .33 + Uzi, .50 + Uzi
+        };
+
+        /// <summary>The weapon screen's icon frame for the selected special weapon (CockpitOverlay), -1 none.</summary>
+        public int SpecialIcon
+        {
+            get
+            {
+                int k = -1;
+                if (Campaign) { var st = CampaignState.Current; if (st.weaponItem[st.selectedWeapon] > 0) k = st.selectedWeapon * 5 + st.weaponItem[st.selectedWeapon] - 1; }
+                else if (Roam) k = roamItems[roamSel];
+                return k >= 0 && k < IconOfSlot.Length && IconOfSlot[k] >= 0 ? 2 * IconOfSlot[k] : -1;
+            }
+        }
+
+        /// <summary>The side arm: the 33 or 50 cal hood guns come with a free sub machine gun (their shop text; the icons say
+        /// "HOOD GUNS + UZI"), which makes the side views the drive-by screen. Free Roam has the 50 cal. Stand-in mode: always.</summary>
+        public bool HasSideArm => Campaign ? CampaignState.Current.weaponItem[ShopTables.RoofGunRow] >= 2 : !Roam || roamHood % 5 >= 1;
+
         /// <summary>The selected special weapon's ammo (the top display); -1 = none.</summary>
         public int SpecialAmmo
         {

@@ -11,8 +11,8 @@ namespace Quarantine
     /// screen"; reference card: Space fires the Uzi in a side view). The frame is LDOOR35.IMG (the left door window; mirrored for
     /// the right, our design), the arm UZISPR.SPR frames 0-2 with the muzzle flashes 3-5, all read from the player's data at run
     /// time. Our improvement: a crosshair the mouse (or the right stick) moves inside the window, and the Uzi fires along it.
-    /// Unknown, so our design: which shop item is the side arm (every cab has one here) and what the Uzi spends (the hood guns'
-    /// rounds). See docs/MANUAL_FACTS.md and FORMATS open question 31.
+    /// The side arm is the free sub machine gun of the 33 / 50 cal hood guns (their shop texts; WeaponSystem.HasSideArm). Unknown,
+    /// so our design: what the Uzi spends (the hood guns' rounds). See docs/MANUAL_FACTS.md and FORMATS open questions 31 and 33.
     /// </summary>
     public sealed class DriveBy : MonoBehaviour
     {
@@ -26,7 +26,10 @@ namespace Quarantine
         public bool Loaded => door != null;
         /// <summary>Showing: cockpit view, cab mode, looking out of a side window.</summary>
         public bool Active => Loaded && rig != null && rig.mode == PlayerRig.Mode.Cab && rig.SideLook != 0 && !rig.LookingBack
-            && rig.Settings != null && rig.Settings.view == CameraView.Cockpit && !rig.MenuOpen;
+            && rig.Settings != null && rig.Settings.view == CameraView.Cockpit && !rig.MenuOpen && SideArm;
+        /// <summary>The cab has the side arm (WeaponSystem.HasSideArm); without it a side view is just a look out of the window.</summary>
+        bool SideArm { get { if (weaponsRef == null && rig != null) weaponsRef = rig.GetComponent<WeaponSystem>(); return weaponsRef == null || weaponsRef.HasSideArm; } }
+        WeaponSystem weaponsRef;
         public Ray AimRay => rig.cam.ViewportPointToRay(new Vector3(Aim.x, Aim.y, 0));
         /// <summary>The window in LDOOR35 pixels (top-down), found as the see-through region round the image centre.</summary>
         public RectInt Window { get; private set; }

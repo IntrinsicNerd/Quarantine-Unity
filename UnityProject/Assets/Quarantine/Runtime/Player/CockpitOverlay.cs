@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Quarantine.Formats;
 using UnityEngine;
@@ -49,7 +50,94 @@ namespace Quarantine
             // Step 18: the hand with the uzi (UZISPR.SPR, linear; frames 3-5 are its muzzle flashes).
             if (g.Has(UziFile)) uziGlyphs = g.GetSprite(UziFile).Frames.ConvertAll(f => (f.Width, f.Height, f.Pixels)).ToArray();
             if (g.Has(FareFile)) fareGlyphs = g.GetSprite(FareFile).Frames.ConvertAll(f => (f.Width, f.Height, f.Deplanarize())).ToArray();
+            // 2026-11-28: the weapon screen's icons (CWICON1-4.SPR, planar, the weapons shop's WEAPKING.IMG palette) and the vidcom.
+            try
+            {
+                var icons = new List<(int, int, byte[])>();
+                for (int n = 1; n <= 4 && g.Has($"CWICON{n}.SPR"); n++) icons.AddRange(g.GetSprite($"CWICON{n}.SPR").Frames.ConvertAll(f => (f.Width, f.Height, f.Deplanarize())));
+                iconGlyphs = icons.ToArray();
+                iconPalette = g.Has("WEAPKING.IMG") ? g.GetImg("WEAPKING.IMG").Palette.ToRgba32(index0Transparent: false) : palette;
+            }
+            catch (Exception e) { Debug.LogWarning("Quarantine: no weapon icons (" + e.Message + ")"); iconGlyphs = null; }
+            if (basePx != null) vidcomMask = Region(basePx, Texture.width, Texture.height, VidcomSeed);
             return true;
+        }
+
+        // ---------- Weapon screen and vidcom (2026-11-28; manual pages 5, 8 and 10) ----------
+        /// <summary>The top-left weapon screen's inside (dash pixels, top-down): the selected special weapon's CWICON, drawn at half
+        /// size under its ammo digits (our placement; the original's isn't decoded).</summary>
+        public static readonly RectInt WeaponScreen = new RectInt(76, 10, 46, 33);
+        /// <summary>A pixel inside the round vidcom monitor at the far top left (its black screen spans x 5-47, y 1-43).</summary>
+        public static readonly Vector2Int VidcomSeed = new Vector2Int(19, 19);
+        /// <summary>CWICON weapon frame (even frames; the odd ones are their ammo) to draw, -1 none. Set before <see cref="SetReadouts"/>.</summary>
+        public int WeaponIcon = -1;
+        /// <summary>The passenger on the vidcom (portrait indices and their colours), null = empty screen.</summary>
+        public (int W, int H, byte[] Px, Func<int, Color32> Colour)? Vidcom;
+        public int VidcomId;
+        (int w, int h, byte[] px)[] iconGlyphs;
+        byte[] iconPalette;
+        bool[] vidcomMask;
+        RectInt vidcomRect;
+
+        bool[] Region(Color32[] px, int w, int h, Vector2Int seed)
+        {
+            // Flood the colour at seed (top-down coordinates) to a mask, and its bounding box.
+            var mask = new bool[w * h];
+            int Idx(int x, int y) => (h - 1 - y) * w + x;
+            var c = px[Idx(seed.x, seed.y)];
+            var q = new Queue<Vector2Int>(); q.Enqueue(seed); mask[Idx(seed.x, seed.y)] = true;
+            int x0 = seed.x, x1 = seed.x, y0 = seed.y, y1 = seed.y;
+            while (q.Count > 0)
+            {
+                var p = q.Dequeue();
+                x0 = Mathf.Min(x0, p.x); x1 = Mathf.Max(x1, p.x); y0 = Mathf.Min(y0, p.y); y1 = Mathf.Max(y1, p.y);
+                foreach (var d in new[] { Vector2Int.right, Vector2Int.left, Vector2Int.up, Vector2Int.down })
+                {
+                    var n = p + d;
+                    if (n.x < 0 || n.y < 0 || n.x >= w || n.y >= h || mask[Idx(n.x, n.y)]) continue;
+                    var k = px[Idx(n.x, n.y)];
+                    if (k.r != c.r || k.g != c.g || k.b != c.b) continue;
+                    mask[Idx(n.x, n.y)] = true; q.Enqueue(n);
+                }
+            }
+            vidcomRect = new RectInt(x0, y0, x1 - x0 + 1, y1 - y0 + 1);
+            return mask;
+        }
+
+        void DrawWeaponScreen(Color32[] px)
+        {
+            if (WeaponIcon < 0 || iconGlyphs == null || WeaponIcon >= iconGlyphs.Length || iconPalette == null) return;
+            var (w, h, src) = iconGlyphs[WeaponIcon];
+            int dw = w / 2, dh = h / 2, ox = WeaponScreen.x + (WeaponScreen.width - dw) / 2, oy = WeaponScreen.yMax - dh - 1;
+            for (int y = 0; y < dh; y++)
+                for (int x = 0; x < dw; x++)
+                {
+                    int i = src[(2 * y) * w + 2 * x];
+                    if (i == 0) continue;
+                    int X = ox + x, Y = oy + y;
+                    if (!WeaponScreen.Contains(new Vector2Int(X, Y))) continue;
+                    px[(Texture.height - 1 - Y) * Texture.width + X] = new Color32(iconPalette[i * 4], iconPalette[i * 4 + 1], iconPalette[i * 4 + 2], 255);
+                }
+        }
+
+        void DrawVidcom(Color32[] px)
+        {
+            if (!Vidcom.HasValue || vidcomMask == null) return;
+            var (w, h, src, colour) = Vidcom.Value;
+            if (w <= 0 || h <= 0) return;
+            // Head and shoulders: the portrait's top square, scaled to fill the monitor (our framing).
+            int size = Mathf.Min(w, h);
+            float scale = (float)size / Mathf.Max(vidcomRect.width, vidcomRect.height);
+            for (int y = vidcomRect.yMin; y < vidcomRect.yMax; y++)
+                for (int x = vidcomRect.xMin; x < vidcomRect.xMax; x++)
+                {
+                    int k = (Texture.height - 1 - y) * Texture.width + x;
+                    if (!vidcomMask[k]) continue;
+                    int sx = (int)((x - vidcomRect.xMin) * scale) + (w - size) / 2, sy = (int)((y - vidcomRect.yMin) * scale);
+                    if (sx < 0 || sy < 0 || sx >= w || sy >= h) continue;
+                    int i = src[sy * w + sx];
+                    if (i != 0) px[k] = colour(i);
+                }
         }
 
         // ---------- Readouts ----------
@@ -108,7 +196,7 @@ namespace Quarantine
             int centiKm = fare.HasValue ? Mathf.Clamp(Mathf.RoundToInt(fare.Value.km * 100), 0, 9999) : 0;
             int left = fare.HasValue ? Mathf.Clamp(fare.Value.secondsLeft, 0, 99 * 60 + 59) : 0;
             hoodAmmo = Mathf.Clamp(hoodAmmo, 0, 999); specialAmmo = Mathf.Clamp(specialAmmo, 0, 999); battery = Mathf.Clamp(battery, 0, 99);
-            string key = $"{hoodAmmo} {specialAmmo} {battery} {hp} {kmh} {money} {minutes} {heading} {blinkOff} {radar?.Count ?? 0} {radarHash} {fare.HasValue} {centiKm} {fare?.arrow} {fare?.timer} {left} {uziFlash}";
+            string key = $"{WeaponIcon} {(Vidcom.HasValue ? VidcomId : -1)} {hoodAmmo} {specialAmmo} {battery} {hp} {kmh} {money} {minutes} {heading} {blinkOff} {radar?.Count ?? 0} {radarHash} {fare.HasValue} {centiKm} {fare?.arrow} {fare?.timer} {left} {uziFlash}";
             if (key == lastReadouts) return;
             lastReadouts = key;
 
@@ -204,6 +292,8 @@ namespace Quarantine
                             if (b.r == screen.r && b.g == screen.g && b.b == screen.b) px[k] = d.target ? target : d.ped ? ped : car;
                         }
             }
+            DrawWeaponScreen(px);
+            DrawVidcom(px);
             Texture.SetPixels32(px);
             Texture.Apply(false, false);
         }
@@ -238,10 +328,14 @@ namespace Quarantine
             if (fares == null && rig != null) fares = rig.GetComponent<FareSystem>();
             FareDash? fd = null;
             if (fares != null && fares.Riding)
-                fd = new FareDash { km = fares.DistanceKm, arrow = fares.Arrow, timer = rig.Settings != null && rig.Settings.fareTimer, secondsLeft = Mathf.CeilToInt(fares.SecondsLeft) };
+                // The campaign fare meter always shows the time left (manual: "a certain amount of time to make your delivery").
+                fd = new FareDash { km = fares.DistanceKm, arrow = fares.Arrow, timer = CampaignState.Active || (rig.Settings != null && rig.Settings.fareTimer), secondsLeft = Mathf.CeilToInt(fares.SecondsLeft) };
             if (weapons == null && rig != null) weapons = rig.GetComponent<WeaponSystem>();
             int uzi = weapons != null && weapons.CockpitUzi(out int uziFlash) ? uziFlash : -2;
             if (battery == null && rig != null) battery = rig.GetComponent<Battery>();
+            WeaponIcon = weapons != null ? weapons.SpecialIcon : -1;
+            if (fares != null && fares.Riding && fares.PortraitReady) { Vidcom = (fares.Portrait.W, fares.Portrait.H, fares.Portrait.Px, fares.PortraitColour); VidcomId = fares.Boardings; }
+            else Vidcom = null;
             SetReadouts(cab != null ? cab.speed : 0, integrity, DashReadouts.Money, Time.time, cab != null ? cab.yaw : 0, flash, radarDots, fd, uzi,
                 weapons != null ? weapons.HoodAmmo : -1, weapons != null ? weapons.SpecialAmmo : -1, battery != null ? Mathf.CeilToInt(battery.Power) : 30);
         }

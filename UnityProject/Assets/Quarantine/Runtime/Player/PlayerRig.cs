@@ -56,6 +56,8 @@ namespace Quarantine
             weapons.rig = this;
             if (!TryGetComponent<Battery>(out var battery)) battery = gameObject.AddComponent<Battery>(); // 2026-11-28, not in the prefab
             battery.rig = this;
+            if (!TryGetComponent<Ticker>(out var ticker)) ticker = gameObject.AddComponent<Ticker>(); // 2026-11-28, not in the prefab
+            ticker.rig = this;
             if (!TryGetComponent<DriveBy>(out var driveBy)) driveBy = gameObject.AddComponent<DriveBy>(); // 2026-11-28, not in the prefab
             driveBy.rig = this;
             if (!TryGetComponent<Guidance>(out var guidance)) guidance = gameObject.AddComponent<Guidance>(); // step 23, not in the prefab
@@ -75,7 +77,7 @@ namespace Quarantine
             cab.EnsureProbe();
             // Both paths spawn the Player at the district's Spawn and the root never moves (the cab and camera are children).
             cab.Teleport(transform.position, transform.eulerAngles.y);
-            try { var g = QuarantinePaths.Open(); cockpit.Load(g); landing = SeatPattern(g, 4); }
+            try { var g = QuarantinePaths.Open(); cockpit.Load(g); landing = SeatPattern(g, 4); CabDamage.LoadArmourTable(g); }
             catch (Exception e) { Debug.LogWarning("Quarantine: no game data for the cockpit overlay (" + e.Message + "). Set the data folder via Quarantine > Import."); }
             ApplySettings();
         }
@@ -127,6 +129,12 @@ namespace Quarantine
                 if (SideLook != was) Changed?.Invoke();
             }
             if (mode != Mode.Cab) SideLook = 0;
+            // Enter = horn (sound 15, HORN.VOC), F10 = curse words (sound 34, UPYERS.VOC): the original's sound table DS:BF36.
+            if (!MenuOpen && Time.timeScale > 0 && kb != null && mode == Mode.Cab)
+            {
+                if (kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame) Sfx.Play("HORN.VOC");
+                if (kb.f10Key.wasPressedThisFrame) Sfx.Play("UPYERS.VOC");
+            }
             Cursor.lockState = MenuOpen || !Application.isFocused ? CursorLockMode.None : CursorLockMode.Locked;
             Cursor.visible = MenuOpen;
 

@@ -27,6 +27,8 @@ namespace Quarantine
         public bool[] passwordKnown = new bool[Campaign.Districts];
         /// <summary>DS:15B8 rows 0–5: fitted item (1-based, 0 = none) and ammo; DS:258C repair stock (step 26).</summary>
         public int[] weaponItem = new int[6], weaponAmmo = new int[6], repairStock = new int[4];
+        /// <summary>The armour fitted (0 none, 1 steel, 2 titanium, 3 plastisteel); its points are <c>repairStock[2]</c>.</summary>
+        public int armourType;
         /// <summary>DS:3884: the weapon row Ctrl fires (0–4; row 5 is the roof gun on Space).</summary>
         public int selectedWeapon;
         /// <summary>True between the exit gate and the tunnel's far end (the cab is in SCITY).</summary>

@@ -60,6 +60,13 @@ namespace Quarantine
         static GameData data;
         Random rng = new Random();
         (int W, int H, byte[] Px) portrait;
+        /// <summary>The passenger's figure (BODA layers; map palette indices) for the dash's vidcom.</summary>
+        public (int W, int H, byte[] Px) Portrait => portrait;
+        public bool PortraitReady => portrait.Px != null && map != null && map.View != null;
+        /// <summary>A portrait index in the map screen's palette (the passenger screen draws the same figure with it).</summary>
+        public Color32 PortraitColour(int i) { var p = map.View.Palette; return new Color32(p.R(i), p.G(i), p.B(i), 255); }
+        /// <summary>Passengers boarded so far (the vidcom redraws for each).</summary>
+        public int Boardings { get; private set; }
         MapScreen map;
         TrafficSystem traffic;
         bool unavailable;
@@ -108,6 +115,7 @@ namespace Quarantine
             if (traffic == null || !traffic.Ready || traffic.peds == null) return;
             var cab = rig.cab;
             bool stopped = Mathf.Abs(cab.speed) < StopSpeed;
+            HailNotice();
             if (CampaignState.Active) { CampaignTick(dt, stopped); return; }
             if (Riding)
             {
@@ -126,6 +134,25 @@ namespace Quarantine
             }
         }
 
+        /// <summary>Someone nearby hails a cab: "PASSENGER PICKUP" on the ticker and a TAXI*.VOC call (manual; the original's
+        /// fare_waiting_hail_update shows the ticker). Our trigger: a hailer within <see cref="HailNoticeRange"/>, once per 20 s.</summary>
+        void HailNotice()
+        {
+            if (Riding || Time.time < nextHailNotice || traffic == null || traffic.peds == null) return;
+            foreach (var p in traffic.peds.peds)
+            {
+                if (!p.active || (p.state != PedestrianSystem.State.Hail && !p.fareMarker)) continue;
+                var d = p.pos - rig.cab.position; d.y = 0;
+                if (d.sqrMagnitude > HailNoticeRange * HailNoticeRange) continue;
+                nextHailNotice = Time.time + 20f;
+                if (Ticker.Show(Ticker.PassengerPickup)) Sfx.Play(HailCalls[rng.Next(HailCalls.Length)]);
+                return;
+            }
+        }
+        public const float HailNoticeRange = 40f;
+        static readonly string[] HailCalls = { "TAXI1.VOC", "TAXI2.VOC", "TAXI3.VOC", "TAXI4.VOC" };
+        float nextHailNotice;
+
         bool Board(PedestrianSystem.Ped p)
         {
             if (!Load()) return false;
@@ -136,7 +163,7 @@ namespace Quarantine
             traffic.peds.Board(p);
             Speaker = ambient[rng.Next(ambient.Count)];      // the original: rand % 80 + 1 over FARE.ENC
             Figure = BodaFigure.Random(rng);
-            portrait = Figure.Compose(n => data.GetSprite($"BODA{n}.SPR"));
+            portrait = Figure.Compose(n => data.GetSprite($"BODA{n}.SPR")); Boardings++;
             Destination = dest; Cells = cells;
             int c = Mathf.RoundToInt(cells);
             Price = rules.Price(district, c, rng.Next(16));
@@ -157,6 +184,7 @@ namespace Quarantine
             LastPay = Price + tip;
             DashReadouts.Money += LastPay;
             Earned += LastPay; Fares++;
+            if (!late) Sfx.Play("THANKS.VOC");
             OpenScreen(late ? FareLine.Late : FareLine.Thanks); // late only changes the line: Free Roam never fails
         }
 
@@ -228,7 +256,7 @@ namespace Quarantine
             // An ordinary fare: rand % 80 + 1 over FARE.ENC's 80 blocks.
             Speaker = ambient[rng.Next(ambient.Count)];
             Figure = BodaFigure.Random(rng);
-            portrait = Figure.Compose(n => data.GetSprite($"BODA{n}.SPR"));
+            portrait = Figure.Compose(n => data.GetSprite($"BODA{n}.SPR")); Boardings++;
             float dist = Mathf.Sqrt((dx - cx) * (dx - cx) + (dy - cy) * (dy - cy));
             int d = Mathf.RoundToInt(dist);
             Cells = dist;
@@ -255,7 +283,7 @@ namespace Quarantine
             ActiveJob = job; jobB = useB; pendingJob = (jobs, district, rec);
             Speaker = job.Variant(useB);
             Figure = BodaFigure.Random(rng);
-            portrait = Figure.Compose(n => data.GetSprite($"BODA{n}.SPR"));
+            portrait = Figure.Compose(n => data.GetSprite($"BODA{n}.SPR")); Boardings++;
             int dx = Mathf.FloorToInt(rec.BoxCentre.X), dy = Mathf.FloorToInt(rec.BoxCentre.Y);
             float dist = Mathf.Sqrt((dx - cx) * (dx - cx) + (dy - cy) * (dy - cy));
             Cells = dist;
@@ -320,6 +348,7 @@ namespace Quarantine
 
         void StartRide()
         {
+            Sfx.Play("CARDOOR.VOC");
             AwaitingAnswer = false;
             if (pendingJob.HasValue) { var p = pendingJob.Value; p.jobs.Begin(p.district, ActiveJob, p.rec, jobB); pendingJob = null; }
             Elapsed = 0;
@@ -327,6 +356,7 @@ namespace Quarantine
 
         void DropPassenger()
         {
+            if (Riding) Sfx.Play("EJECT3.VOC");
             Riding = false; ActiveJob = null; pendingJob = null;
             Guidance.Clear();
         }
@@ -356,6 +386,7 @@ namespace Quarantine
             st.fareCooldown--; // two ordinary fares between special jobs
             LastDelivery = late ? Delivery.Late : Delivery.OnTime;
             st.Save();
+            if (!late) Sfx.Play("THANKS.VOC");
             OpenScreen(late ? FareLine.Late : FareLine.Thanks);
         }
 

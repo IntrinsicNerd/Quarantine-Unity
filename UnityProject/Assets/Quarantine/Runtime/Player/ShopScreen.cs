@@ -137,6 +137,7 @@ namespace Quarantine
             else
             {
                 ok = Shop.BuyRepairItem(tables, District, Row, Col, ref cash, s.repairStock);
+                if (ok && Row == 2) s.armourType = Col + 1; // steel 1, titanium 2, plastisteel 3: the DS:8C34 shift index
                 Message = ok ? "" : s.repairStock[Row] >= tables.RepairItem(Row, Col).W2 ? "FULL" : "NOT ENOUGH MONEY";
             }
             s.cash = cash;

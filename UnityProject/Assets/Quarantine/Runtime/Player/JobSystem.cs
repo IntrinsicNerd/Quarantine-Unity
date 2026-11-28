@@ -78,6 +78,8 @@ namespace Quarantine
 
         // ---------- Start ----------
         /// <summary>start_special_job 0x45B9C: the job clock and the kind's setup.</summary>
+        int lastLeft = -1;
+
         public void Begin(int district, SpecialJob job, MissilRecord rec, bool useB)
         {
             if (traffic == null && rig != null) traffic = rig.GetComponent<TrafficSystem>();
@@ -85,6 +87,8 @@ namespace Quarantine
             ClockLeft = JobRules.ClockSeconds(job.Kind); clockAcc = 0;
             Spawned = 0; Drops = 0; dropTimer = 0; LastResult = Result.None; LastReason = "";
             killsAtStart = traffic != null && traffic.peds != null ? traffic.peds.JobKills : 0;
+            lastLeft = -1;
+            Ticker.Show(Ticker.MissionCommencing);
             if (traffic == null) return;
             var centre = CellCentre(rec.BoxCentre.X, rec.BoxCentre.Y);
             switch (job.Kind)
@@ -145,6 +149,10 @@ namespace Quarantine
                 if (--ClockLeft <= 0) { Fail(Job.Kind == 5 ? "the bomb went off in the cab" : "time up", Job.Kind == 5); return; }
             }
             if (TargetJob(Job.Kind) && Spawned > 0 && traffic != null && traffic.JobTargetsAlive == 0) { Win("targets destroyed"); return; }
+            // "ENEMIES LEFT =..." each time one goes (our trigger; the original's isn't decoded).
+            int left = TargetJob(Job.Kind) && traffic != null ? traffic.JobTargetsAlive : KillJob(Job.Kind) ? Mathf.Max(0, JobRules.KillQuota(Job.Kind) - Kills) : -1;
+            if (left >= 0 && lastLeft >= 0 && left < lastLeft) Ticker.Show(Ticker.EnemiesLeft, left);
+            if (left >= 0) lastLeft = left;
             if (KillJob(Job.Kind))
             {
                 if (Kills >= JobRules.KillQuota(Job.Kind)) { Win($"{Kills} kills"); return; }
@@ -189,6 +197,7 @@ namespace Quarantine
             var at = rig.cab.position + rig.cab.Forward * 3f;
             var e = DistrictLayout.UnityToEngine(new System.Numerics.Vector3(at.x, at.y, at.z) * QuarantineWorld.EngineUnitsPerMetre);
             int cx = Mathf.FloorToInt(e.X / DistrictLayout.CellSize), cy = Mathf.FloorToInt(e.Y / DistrictLayout.CellSize);
+            Ticker.Show(Ticker.PackageEjected);
             if (Record.InBox(cx, cy)) Win(Job.Kind == 5 ? "bomb in the box" : "dropped in the box");
             else Fail("dropped outside the box", false);
         }
@@ -207,6 +216,7 @@ namespace Quarantine
             st.jobProgress[District] = JobRules.Won(st.jobProgress[District]);
             if (Record.Last) { st.fareGate = 0; st.passwordKnown[District] = true; } // its success text holds the exit password
             End(Result.Won, reason, Record.Pay);
+            Ticker.Show(Ticker.MissionCompleted);
         }
 
         void Fail(string reason, bool bombInCab)
@@ -218,6 +228,7 @@ namespace Quarantine
             if (bombInCab && rig != null && rig.damage != null) rig.damage.ApplyDamage(JobRules.BombInCabDamage * 100f / HazardSystem.CabHealthPoints, 1f);
             // shortcut: the original runs its game-over path (0x2FBDC(3)) when the job clock runs out; here the job just fails.
             End(Result.Failed, reason, 0);
+            if (reason == "time up") Ticker.Show(Ticker.TimeUp);
         }
 
         void End(Result r, string reason, int pay)

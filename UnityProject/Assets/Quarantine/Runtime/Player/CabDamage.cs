@@ -87,10 +87,45 @@ namespace Quarantine
         {
             if (IsWrecked) return;
             Shake = Mathf.Max(Shake, strength);
+            percent = Armour(percent);
             float mult = rig != null && rig.Settings != null ? rig.Settings.damageMultiplier : 1f;
             Integrity = Mathf.Clamp(Integrity - percent * mult, 0, 100);
             Hit?.Invoke(strength);
             if (Integrity <= 0) Wreck();
+        }
+
+        /// <summary>The original's damage routine 0x31F88 (DECOMP_LOG "follow-up 1"): while the armour's points (repair shop row 2,
+        /// <c>repairStock[2]</c>) last they take the hit, and the integrity only loses points >> shift, the shift per armour type from the
+        /// table at DS:8C34 (0, 1, 2, 3: steel halves, titanium quarters, plastisteel eighths). Points are of 400. Likely: that the
+        /// armour loses the hit's full points is our reading of "absorb the hit first". Campaign only.</summary>
+        public static float Armour(float percent)
+        {
+            if (!CampaignState.Active || percent <= 0) return percent;
+            var st = CampaignState.Current;
+            if (st.repairStock[2] <= 0 || st.armourType <= 0) return percent;
+            float points = percent * HazardSystem.CabHealthPoints / 100f;
+            int shift = st.armourType < ArmourShift.Length ? ArmourShift[st.armourType] : 0;
+            st.repairStock[2] = Mathf.Max(0, st.repairStock[2] - Mathf.CeilToInt(points));
+            if (st.repairStock[2] == 0) st.armourType = 0; // worn through
+            return points / (1 << shift) * 100f / HazardSystem.CabHealthPoints;
+        }
+
+        /// <summary>DS:8C34 per armour type, read from the player's SKIPIT.EXE (0, 1, 2, 3); this default until then.</summary>
+        public static int[] ArmourShift = { 0, 1, 2, 3 };
+
+        /// <summary>Reads DS:8C34 (file 0x7D600 + 0x8C34) from the player's EXE.</summary>
+        public static void LoadArmourTable(GameData g)
+        {
+            try
+            {
+                if (g == null || !g.Has("SKIPIT.EXE")) return;
+                var b = System.IO.File.ReadAllBytes(g.PathOf("SKIPIT.EXE"));
+                int o = 0x7D600 + 0x8C34;
+                var r = new int[4];
+                for (int i = 0; i < 4; i++) r[i] = Mathf.Clamp((short)(b[o + 2 * i] | b[o + 2 * i + 1] << 8), 0, 8);
+                ArmourShift = r;
+            }
+            catch (Exception e) { Debug.LogWarning("Quarantine: armour table not read (" + e.Message + ")"); }
         }
 
         void Wreck()

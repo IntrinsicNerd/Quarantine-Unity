@@ -102,6 +102,7 @@ namespace Quarantine
             var s = rig.Settings;
             AudioListener.volume = s.masterVolume;
             float sfx = s.effectsVolume;
+            Sfx.Volume = sfx;
             oneShot2D.volume = sfx;
             hornCooldown -= Time.deltaTime; impactCooldown -= Time.deltaTime;
 
