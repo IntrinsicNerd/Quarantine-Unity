@@ -329,7 +329,7 @@ In Campaign, fares follow the decoded original rules (docs/DECOMP_LOG.md "fares"
 
 **Not verified / Unknown**
 - Nothing confirmed at run time or by eye: which side cars drive on, pop-in, crossroads stops, how many pedestrians the original shows in PCITY/JCITY/WCITY.
-- The original's frame rate (`TrafficTuning.originalFrameRate` guesses 20).
+- The original's frame rate (`TrafficTuning.originalFrameRate` guesses 20). Follow-up 11 settles which rules use it: AI acceleration, the crossroads cooldown, the scanner cadence and per-frame chances count raw frames; movement, timers and the cab's driving scale with the measured fps.
 - Some vehicle sub-states, who sets attack mode 1, the volley/bomb pattern tables, types 11–15, markers 39/51/54/55.
 - Calm was not re-compared number-for-number after the step 22 changes (it is unchanged by construction).
 - How to close each unknown: DECOMP_LOG "How to close the unknowns".

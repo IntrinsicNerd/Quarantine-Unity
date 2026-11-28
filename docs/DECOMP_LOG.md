@@ -915,6 +915,104 @@ Prompt: `Prompts/DECOMP_FOLLOWUP.md`. Confidence per line.
 - **Bumper bombs:** an instant kill (as decoded before).
 - **Not decoded:** targeted-missile steering and the speeds and turn rates of the other missiles.
 
+## 2026-11-28: follow-up 8–11 (actor gaps, rendering, .GAM saves, timing)
+Prompt: `Prompts/DECOMP_FOLLOWUP.md`. Addresses here are linear (DS:xxxx = 0x80000 + xxxx).
+
+### 8. Actor gaps
+- **Already closed by earlier sections:**
+  - marker 39 (grenade trap), markers 51/55 (missile post) and the flyer projectile damage (3 for the spinner bomb, 20 for the blimp shell);
+  - `0x16314` is `vehicle_start_u_turn`;
+  - type 11 is the hoverboy (follow-up 6).
+- **Marker 54** (`0x4E430`, the PCITY lump) is as logged; its handler is not read further (Unknown).
+- **Type 12** (`0x203B8`, Verified structure, Likely meaning: a time bomb):
+  - it draws sprite `DS:5728` and counts down `+0x4C`;
+  - at 0, if the cab is within 200 units (`0x269C8(200)`), the cab takes 12 points (`0x31F88(0xC)`) plus a jolt (`0x31F20(0)`);
+  - then it explodes (`0x32B5C` with `0x3DB4C`).
+- **Type 13** (`0x206B8`, Likely: getting up):
+  - it steps the animation table `DS:5980` once per frame;
+  - at the 99 entry it becomes **type 8** (an armed thug), faces away from the cab (cab heading +180°) and walks at speed 4;
+  - its first rest is `F7A0[rand % 32]`.
+- **Type 14** (`0x20830`, Verified; it is set when the floor is more than 30 above the actor, "fell inside geometry"):
+  - it moves toward the floor height with a speed growing by 1 per frame up to 24;
+  - at floor − 10 it becomes a **type-1 body**, sub-state 2, with the 8.3 s timer `F858`.
+- **Type 15** (`0x2096C`, Likely: falls out of the world):
+  - it moves with a speed growing by 1 per frame up to 16 (it pauses while `DS:13934` ≠ 0);
+  - it is retired (`0x19E58`) once it is 20 past the floor.
+- **Goals** (`0x46AE0(kind)`, Verified): kind −1 picks `rand % 3`, and the kind is stored at `+0x72`. Then:
+  - **0:** a random cell inside the box `DS:138F4..13902` (the cell centre, +128);
+  - **1:** the point `DS:1348C/13490` (Likely: the job or fare destination);
+  - **2:** the cab's position (`DS:13480/13484`);
+  - **3:** a point 768 units from the cab, at a heading of the cab's heading plus `rand % 20 × 16 + 0x1040` (or +0x500 for odd actor slots).
+  - The actor's target heading is set toward the goal. Its speed is `0x16E90()` × 20 for collision class 4 (pedestrians), else × 8.
+  - So the PCITY thugs and the scripted-area actors (attack mode 6) walk to a random spot in the mission box, to the destination, straight at the cab, or to a point near the cab.
+
+### 9. Rendering
+- **1b, sky scroll** (`draw_district_sky` `0x3932C`, Verified):
+  - The sky is copied into the 4-plane back buffer (80 bytes per row per plane, so 320 pixels).
+  - The column offset is `(6000 − (heading & 0xFFF0) / 18) mod 80` bytes, with the heading in 1/16° (5760 per turn). One byte is 4 pixels.
+  - **So the 320-pixel panorama scrolls in 4-pixel steps (one per 1.125° of turn) and repeats every 90°, 4 times per full turn.** Our port (as Seabrook) wraps it once per 360°.
+  - The heading offset is 0 at heading 0. The panorama starts at row `pitch / 4` (`DS:13488 >> 2`) and is drawn down to the horizon row (`DS:8CBC`). Rows below the image and the rest of the sky are filled with colour `DS:13953`.
+  - A district whose flag `DS:97AA[district]` is 0 gets only that flat colour. In low detail (`param_1` ≠ 0) only planes 0 and 2 are drawn.
+- **1c / 28, the palette snap** (`build_depth_shade_tables` `0x34094`, `find_palette_color_in_range` `0x35BFC`, Verified):
+  - Each of the 16 shade levels blends every palette colour toward the fog colour by `DS:8C5A[level] / 16`. The 64 depth bands pick a level from `DS:8C7A`. (This matches DistrictRender.)
+  - The snap is a **3-d tree range search** over the palette (`build_palette_search_tree` `0x35950`: the axes cycle R, G, B; the root is the entry nearest mid-grey (31, 31, 31), `0x35E10`).
+  - The search takes the entry with the **smallest squared distance** among the nodes it visits whose split-axis value lies within **±10** of the target.
+  - If none is found, it returns the tree's sentinel entry (Unknown which; Likely rare).
+  - So "nearest palette entry" is right whenever an entry lies within ±10 on each channel (Likely nearly always). The text brightening (FORMATS 28) calls the same routine with range 10, so the same holds there.
+- **Not attempted this session:** the per-channel fade steps (`DS:8C56`), wall images 12/13 (FORMATS 0b), the CITY placements past OBJECTS.SPR (FORMATS 0) and MAP bits 10–15 (FORMATS 2). They stay Unknown. 0 and 0b are fastest settled by the screenshots in "How to close the unknowns".
+
+### 10. The .GAM save layout (Verified)
+- **The path:** `format_save_slot_path` (`0x46FA0`) builds `%s\save%d.gam` (`DS:3284`).
+- **The writer:** `write_save_slot` (`0x479B0`) writes:
+  - 1 byte `'1'` (an empty slot starts with `'0'`, as in `0NO GAME SAVED\r\n`);
+  - **40 bytes** of description (`DS:E710`, typed at "PLEASE ENTER A BRIEF GAME DESCRIPTION");
+  - then the blocks of the table at `DS:AFA0`, in order. Each table entry is 8 bytes: a linear pointer, a byte count and a pad. The list ends at count 0. There are **104 blocks, 6,962 bytes**, so **a used slot is 7,003 bytes**.
+- **The reader:** `read_save_slot_state` (`0x47A4C`) first runs the new-game reset (`0x326A8`, `0x3297C`), reads the header, then the same blocks, then calls `0x4672C` (Likely: rebuilds the district).
+- **The main blocks** (file offset: linear address, bytes, meaning where known):
+  - 0: `0x9391A`, 2: district index (Likely; the scanner tests it for SCITY = 5).
+  - 2: `0x93920`, 2: cab integrity (0–400).
+  - 4: `0x915B8`, 48: the weapon rows.
+  - 52: `0x92588`, 40: the second row table.
+  - 92 and 104: `0x93480` and `0x93474`, 12 each: the cab position (Likely).
+  - 124: `0x8EC90`, 2: cab heading.
+  - 132: `0x9381C`, 2: cab velocity. 134: `0x93418`, 4: the drift slip.
+  - 150–157: `0x937CC/937D6/937DE/937CE`: the play clock (seconds, minutes, hours, and the tick counter).
+  - 158–163: `0x9390A`, `0x93912`, `0x9390C`: mission state and the job counter.
+  - **270: `0x8FC20`, 6,200: the whole actor pool (50 × 124 bytes).**
+  - 6470 onward: smaller tables (`0x930F8` 40, `0x934F8` 28, `0x93140` 128, `0x8ED50` 240) and words. Their meaning is not read.
+  - The full list (all 104 entries) can be printed from the EXE: `DS:AFA0`, 8-byte entries.
+- **For the port:**
+  - The import needs the cash, the district and the inventory words, which sit among the unnamed 2-byte blocks.
+  - Matching them takes one real save (see "user checks").
+
+### 11. Timing (Verified)
+- **The measurement** (in `game_main`, `0x10630`): fps is the average of the last 4 samples (`DS:F998..F99E`), stored at `DS:137D0`. Then `rebuild_speed_and_timer_tables_for_fps` (`0x10844`) rebuilds the tables when it changes by more than 3. A zero fps counts as 10.
+- **What scales with the measured fps:**
+  - all **movement** (speed values through `F9A0`: 12·v units per second);
+  - every **timer** read from `F790` (1/12 s steps);
+  - **the cab's own driving.** `update_player_driving` (`0x1AD98`) and the drift code divide by fps (`DS:137D0`) in 16 places, so the cab's acceleration, turning and slip are per second.
+- **What counts raw frames** (faster at a higher fps):
+  - **AI car acceleration and deceleration** (`vehicle_approach_target_speed` `0x19010`: +accel or −decel speed values per frame, no table);
+  - the **crossroads cooldown** (`+0x4C` = 60 frames);
+  - the **actor scanner** (`0x25240`), which runs one phase of 5 per frame, so spawn checks and the ambient flyer's "every 40 scanner frames" are per frame;
+  - every **per-frame random chance** (1/32 goals, 1/128 crossings, 1 in 4 U-turns, the lane changes);
+  - the gravity steps (+1 per frame), the volley and trail tables (one entry per frame), the animation tables and the 22-cal's 1 ammo per 8 frames;
+  - the save-restored PIT clock `DS:137CE` is separate: it counts 18 ticks to a second.
+- **So `TrafficTuning.originalFrameRate` matters exactly for the raw-frame list above.** The value itself can only be measured (see "user checks").
+
+### User checks (follow-up 1–11, in the running original)
+1. **Frame rate:**
+   - In DOSBox at the cycles setting you normally play with, record 20 s of driving with a screen recorder at 60 fps (for example OBS).
+   - Step through one second of the video and count the frames where the picture changes. That count is the game's fps.
+   - Tell us the count and the DOSBox cycles value.
+2. **A real save:**
+   - Start a new game in KCITY. Note the cash and the integrity bar, then drive a little.
+   - Save to the first slot with the description `TEST1`. Copy the `SAVE?.GAM` file that just changed (the newest one in the game folder) somewhere outside the repo.
+   - Tell us its size (we expect 7,003 bytes), the cash on screen, and the district.
+3. **The sky:** park on a straight road and turn slowly on the spot through a full circle. Does the skyline picture repeat 4 times (every quarter turn)?
+4. **Kind 13 (ZOO):** take it from FARE2 and count the kills until the job ends. We expect 40.
+5. **Hover drift:** if you have a joystick or gamepad, map it in DOSBox and drive with the analog throttle. The cab should slide; on the keyboard it should never slide.
+
 ## How to close the unknowns
 | Unknown | Method | Who | Cost |
 |---|---|---|---|
