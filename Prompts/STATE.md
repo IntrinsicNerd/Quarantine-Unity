@@ -4,7 +4,7 @@ Current step: 28
 Updated: 2026-11-27
 
 ## Next action
-Plan step 28 (Prompts/28_story_saves_and_cutscenes.md). Unity: C:/Unity/6000.6.10f1/Editor/Unity.exe.
+Step 28 in progress: work the board top to bottom. Unity: C:/Unity/6000.6.10f1/Editor/Unity.exe.
 
 ## Open question
 (none blocking) S10-T06 texture upscaling skipped pending the client. Optional: check step 20 open map questions in the running original (FORMATS.md Open questions 0, 0b, 1).
@@ -51,11 +51,16 @@ Plan step 28 (Prompts/28_story_saves_and_cutscenes.md). Unity: C:/Unity/6000.6.1
 | 25 | 25_campaign_fares.md | DONE | special jobs hook for step 27 (cooldown < 0); board within 4 m of a fare |
 | 26 | 26_shops_and_bays.md | DONE | enemy projectiles unified in HazardSystem; most items fly like step 18 stand-ins |
 | 27 | 27_special_jobs.md | DONE | kinds 10-13 ship (FORMATS Q27); targets stand still; 10/12/13 kill-job stand-ins; hoverboy stand-in |
-| 28 | 28_story_saves_and_cutscenes.md | TODO | |
+| 28 | 28_story_saves_and_cutscenes.md | IN_PROGRESS | |
 
 ## Board (current step)
 | ID | Task | Owns | Deps | Owner | Status | Acceptance |
 |----|------|------|------|-------|--------|------------|
+| S28-T01 | Saves: CampaignState (+ integrity) JSON slots in persistentDataPath, autosave on district entry, pause-menu Save/Load (Campaign); .GAM import skipped (no occupied original save to verify) | CampaignSaves.cs, CampaignDirector, PlayerUI | - | main | TODO | save/load round trip identical |
+| S28-T02 | Cutscenes: Formats FLI chunk decoder (checked vs ffmpeg), cutscene player: intro (INTRO.FLI + opening text), ending (END.FLI, ENDSS2-4, ending text, CRED1-4) | Formats/FliDecoder.cs, Runtime/Cutscene.cs | - | main | TODO | first/last frames decode; LOOK intro frame, text scroll, credit |
+| S28-T03 | Game over: Campaign cab wreck -> game over screen, load last save / title; job clock out stays a job failure (0x2FBDC is a HUD ticker message, not game over) | GameOver in CampaignDirector | T01 | main | TODO | wreck -> game over -> load restores |
+| S28-T04 | Passwords: optional setting accepting BACKLOG B3 spellings; original exact match default | Campaign exit, GameSettings | - | main | TODO | variants accepted only with the setting |
+| S28-T05 | CampaignTest.StoryBatch + LOOK | Editor/CampaignTest.Story.cs | T01-T04 | main | TODO | batch PASS |
 
 ## Lanes / active workers
 (decomp branch merged into main by the user, ed0700f; its sessions are idle)
@@ -133,3 +138,4 @@ Plan step 28 (Prompts/28_story_saves_and_cutscenes.md). Unity: C:/Unity/6000.6.1
 - 2026-11-27 main (laptop): pushed step 25. Step 26 planned (T01-T05). Shop text = EXE DS:3CB8/3D94 offsets, '#' line breaks, 5 lines; screen layout measured from WEAPKING/REPAIRMA
 - 2026-11-27 main (laptop): **Step 26 DONE** (T01-T05). Shop tables/text/rules in Formats (4 tests), ShopScreen on WEAPKING/REPAIRMA, campaign weapons from the inventory (Ctrl/Alt/Space/Tab), enemy projectiles unified in HazardSystem. ShopsBatch PASS x5; 648 xUnit; WeaponTest, HostileTest, AI soak, campaign, fares, soaks, Boot PASS
 - 2026-11-27 main (laptop): **Step 27 DONE**. Formats Jobs.cs (MISSIL, A/B jobs by position, JobRules; 3 tests), JobSystem (kinds 1,3,5-13), FareSystem job offers/A-B/pay/progress, last job = password + fares stop. JobsBatch PASS (all 11 shipped kinds); data finding: kinds 10-13 ship, B blocks mislabelled, FARE1 5/7-line blocks (FORMATS Q27). 651 xUnit; all regression batches PASS
+- 2026-11-27 main (laptop): pushed step 27. Step 28 planned. Finding: 0x2FBDC(3) = HUD ticker message (DS:137AA, strings DS:7164), not a game over; job clock out ends the job only
