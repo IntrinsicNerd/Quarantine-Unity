@@ -182,7 +182,9 @@ namespace Quarantine
             {
                 // 2×2 dots, only over the radar screen's own colour (clips to its rounded corners, keeps the cab dot of the art).
                 var screen = new Color32(palette[Radar.ScreenIndex * 4], palette[Radar.ScreenIndex * 4 + 1], palette[Radar.ScreenIndex * 4 + 2], 255);
-                var car = Nearest(252, 0, 0); var ped = Nearest(252, 252, 0); var target = Nearest(252, 252, 252);
+                bool cb = rig != null && rig.Settings != null && rig.Settings.colourBlindRadar;
+                var car = cb ? Nearest(0, 140, 252) : Nearest(252, 0, 0); var ped = Nearest(252, 252, 0); var target = Nearest(252, 252, 252);
+                if (cb && car.r == screen.r && car.g == screen.g && car.b == screen.b) car = Nearest(0, 0, 252); // the district palette's nearest blue is the screen itself
                 foreach (var d in radar)
                     for (int dy = 0; dy < 2; dy++)
                         for (int dx = 0; dx < 2; dx++)

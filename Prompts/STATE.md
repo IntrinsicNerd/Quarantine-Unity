@@ -1,10 +1,10 @@
 # Quarantine Port — Run State
 STATUS: RUNNING            <!-- RUNNING | NEEDS_USER | DONE -->
-Current step: -
-Updated: 2026-11-27
+Current step: 29
+Updated: 2026-11-28
 
 ## Next action
-Wait for the user: Phase A and C steps are all done (28 finished). Remaining: Phase D release polish (ROADMAP), the human checks above, and the open questions in FORMATS.md / DECOMP_LOG.md.
+Wait for the user: step 29 (Phase D) is done except S29-T06 texture upscaling (pending the client). The user should check the gamepad bindings and the colour-blind radar in play (step 29 under Human checks).
 
 ## Open question
 (none blocking) S10-T06 texture upscaling skipped pending the client. Optional: check step 20 open map questions in the running original (FORMATS.md Open questions 0, 0b, 1).
@@ -19,6 +19,7 @@ Wait for the user: Phase A and C steps are all done (28 finished). Remaining: Ph
 - **Step 23 clean HUD + guidance:** H to Clean HUD, drive: corners update, radar rotates with the cab; Settings > HUD scale/opacity/per-element toggles; integrity < 25 % warning blinks (steady with Dash flashes off); guidance Both: pick up a fare, follow ribbon + arrow, leave the route on purpose and it re-plans; Tab map shows the route; rear-view inset on: arrow sits under it in both HUD modes. Known: F3 debug overlay overlaps the integrity corner; arrow looks only 12 m ahead (turns late at speed); first route from an open street cell can start at a lane off to the side; first plan can hitch ~100 ms.
 - **Step 22 AI profiles:** Settings > Gameplay: all four profiles in Car AI and Pedestrian AI, Aggression source, quiet/decay rows; switch live while driving. Reactive: kill peds and ram cars, HEAT bar and F3 line rise; stop for the quiet time and heat falls, hostiles calm. Ram/shoot a car that is chasing you: heat must not rise. Smart: one car boxes you in while another rams; peds scatter sideways, gather at a wreck, wave when you slow at a kerb. Gentle: tailgate 2 s and the car pulls aside; peds never step out in front. Original/Smart hostiles no longer pop sideways at walls/junctions or drive on the walkway (a small change to Original's feel).
 - **Step 28 story:** Title > New campaign: intro (4 stills, INTRO animation, text over its last frame) draws, then KCITY loads; Esc/Enter/click skips a section, holding a key skips all. Pause > Save / Load in a campaign (not in Free Roam): slot summaries, Save here, Load. Crash to 0 % in a campaign: blast, then GAME OVER; both buttons work and Esc does not restart the world behind it. Title > Continue campaign picks the newest save. Finish WCITY: END.FLI, stills, ending text over ENDSS4, 4 credit pages, then the title. Settings > Gameplay "Campaign: accept alternate passwords": alternate spellings (and the numeric international codes) only open with it on. Compare FLI/scroll pace with the original if you can.
+- **Step 29 gamepad + accessibility:** with a pad: Start opens the pause menu and the d-pad/stick + A move through it (title screen too); D-pad down map (stick pans, bumpers zoom, B closes); shop d-pad/A/B; any face button skips cutscenes and closes the passenger screen; D-pad right next track; campaign: d-pad left drop, right bumper roof gun, left bumper nitro. Settings > Camera > Colour-blind radar: cars show blue on the dash and clean-HUD radars in every district.
 - Older: step 13-15 play-mode feel partly checked; wall guns not yet seen.
 
 ## Steps
@@ -53,6 +54,7 @@ Wait for the user: Phase A and C steps are all done (28 finished). Remaining: Ph
 | 26 | 26_shops_and_bays.md | DONE | enemy projectiles unified in HazardSystem; most items fly like step 18 stand-ins |
 | 27 | 27_special_jobs.md | DONE | kinds 10-13 ship (FORMATS Q27); targets stand still; 10/12/13 kill-job stand-ins; hoverboy stand-in |
 | 28 | 28_story_saves_and_cutscenes.md | DONE | game-over screen is our design (original path not decoded); .GAM import skipped |
+| 29 | 29_release_polish.md | DONE | Phase D: gamepad, colour-blind radar, README, build check; T06 upscaling waits on the client |
 
 ## Board (current step)
 | ID | Task | Owns | Deps | Owner | Status | Acceptance |
@@ -144,3 +146,4 @@ Wait for the user: Phase A and C steps are all done (28 finished). Remaining: Ph
 - 2026-11-27 main (desktop): pulled steps 20, 25-27 and the step 28 plan. Step 28 split into two lanes: cutscene (T02) and story (T01, T03-T05), with the Cutscene stub as the contract
 - 2026-11-27 main (desktop): **Step 28 DONE** (16800ac cutscenes, db86298 saves/game over/passwords). Main re-ran: 657 xUnit, StoryBatch 7/7, CutsceneTest, FoundationBatch PASS, cockpit byte-identical; ending text frame looked at. Behaviour change: the numeric international exit codes now also need the alternate-passwords setting (default off)
 - 2026-11-27 user: keep the numeric international exit codes behind the alternate-passwords setting (default off)
+- 2026-11-28 main: S29 Phase D release polish done (gamepad gaps, menu focus, colour-blind radar, README); tests + build.ps1 pass.

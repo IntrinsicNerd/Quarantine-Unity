@@ -182,15 +182,17 @@ namespace Quarantine
         void Update()
         {
             var kb = Keyboard.current;
-            if (kb == null || rig == null) return;
-            bool toggle = (!CampaignState.Active && kb.tabKey.wasPressedThisFrame) || kb.mKey.wasPressedThisFrame; // Campaign: Tab is nitro (step 26), M the map, as in the original
+            if (rig == null) return;
+            var pad = Gamepad.current;
+            bool toggle = (kb != null && ((!CampaignState.Active && kb.tabKey.wasPressedThisFrame) || kb.mKey.wasPressedThisFrame)) // Campaign: Tab is nitro (step 26), M the map, as in the original
+                       || (pad != null && pad.dpad.down.wasPressedThisFrame); // step 29: d-pad down
             if (!IsOpen)
             {
                 if (toggle && !rig.MenuOpen) Open();
                 return;
             }
             if (toggle) { Close(); return; }
-            if (kb.escapeKey.wasPressedThisFrame)
+            if ((kb != null && kb.escapeKey.wasPressedThisFrame) || PadInput.Back || (pad != null && pad.startButton.wasPressedThisFrame))
             {
                 if (rig.MenuOpen) { rig.MenuOpen = false; rig.ApplySettings(); } // the rig saw the same Esc: keep the pause menu shut
                 Close();
@@ -199,10 +201,18 @@ namespace Quarantine
             if (rig.MenuOpen) { IsOpen = false; return; } // paused some other way: the pause menu owns time now
 
             float wheel = Mouse.current?.scroll.ReadValue().y ?? 0;
-            if (kb.equalsKey.wasPressedThisFrame || kb.numpadPlusKey.wasPressedThisFrame || wheel > 0) zoom = Mathf.Min(4, zoom * 2);
-            if (kb.minusKey.wasPressedThisFrame || kb.numpadMinusKey.wasPressedThisFrame || wheel < 0) zoom = Mathf.Max(1, zoom / 2);
-            var move = new Vector2((kb.rightArrowKey.isPressed || kb.dKey.isPressed ? 1 : 0) - (kb.leftArrowKey.isPressed || kb.aKey.isPressed ? 1 : 0),
-                                   (kb.downArrowKey.isPressed || kb.sKey.isPressed ? 1 : 0) - (kb.upArrowKey.isPressed || kb.wKey.isPressed ? 1 : 0));
+            bool zoomIn = wheel > 0 || (pad != null && pad.rightShoulder.wasPressedThisFrame), zoomOut = wheel < 0 || (pad != null && pad.leftShoulder.wasPressedThisFrame);
+            var move = new Vector2(PadInput.Move.x, -PadInput.Move.y); // screen y runs down
+            if (kb != null)
+            {
+                zoomIn |= kb.equalsKey.wasPressedThisFrame || kb.numpadPlusKey.wasPressedThisFrame;
+                zoomOut |= kb.minusKey.wasPressedThisFrame || kb.numpadMinusKey.wasPressedThisFrame;
+                move += new Vector2((kb.rightArrowKey.isPressed || kb.dKey.isPressed ? 1 : 0) - (kb.leftArrowKey.isPressed || kb.aKey.isPressed ? 1 : 0),
+                                    (kb.downArrowKey.isPressed || kb.sKey.isPressed ? 1 : 0) - (kb.upArrowKey.isPressed || kb.wKey.isPressed ? 1 : 0));
+            }
+            if (zoomIn) zoom = Mathf.Min(4, zoom * 2);
+            if (zoomOut) zoom = Mathf.Max(1, zoom / 2);
+            move = Vector2.ClampMagnitude(move, 1);
             pan += move * (160f / zoom * Time.unscaledDeltaTime);
             Render();
         }

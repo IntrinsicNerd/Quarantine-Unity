@@ -379,7 +379,7 @@ namespace Quarantine
             var kb = Keyboard.current;
             bool esc = kb != null && kb.escapeKey.wasPressedThisFrame;
             if (esc && rig.MenuOpen) { rig.MenuOpen = false; rig.ApplySettings(); } // the rig saw the same Esc: keep the pause menu shut
-            bool any = (kb != null && kb.anyKey.wasPressedThisFrame) || (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame);
+            bool any = (kb != null && kb.anyKey.wasPressedThisFrame) || (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame) || PadInput.AnyPressed;
             if (any || screenTimer <= 0) CloseScreen();
         }
 

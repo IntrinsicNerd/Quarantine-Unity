@@ -161,19 +161,20 @@ namespace Quarantine
         {
             if (!IsOpen) return;
             var kb = Keyboard.current;
-            if (kb == null) return;
-            if (kb.escapeKey.wasPressedThisFrame)
+            var step = PadInput.Step(); // step 29: d-pad / stick moves, A buys, B leaves
+            if ((kb != null && kb.escapeKey.wasPressedThisFrame) || PadInput.Back)
             {
                 if (rig != null && rig.MenuOpen) { rig.MenuOpen = false; rig.ApplySettings(); } // the rig saw the same Esc
                 Close();
                 return;
             }
             bool changed = true;
-            if (kb.upArrowKey.wasPressedThisFrame) SelectRow(Row - 1);
-            else if (kb.downArrowKey.wasPressedThisFrame) SelectRow(Row + 1);
-            else if (kb.leftArrowKey.wasPressedThisFrame) Cycle(-1);
-            else if (kb.rightArrowKey.wasPressedThisFrame) Cycle(1);
-            else if (kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame) { Buy(); changed = false; }
+            if ((kb != null && kb.upArrowKey.wasPressedThisFrame) || step.y > 0) SelectRow(Row - 1);
+            else if ((kb != null && kb.downArrowKey.wasPressedThisFrame) || step.y < 0) SelectRow(Row + 1);
+            else if ((kb != null && kb.leftArrowKey.wasPressedThisFrame) || step.x < 0) Cycle(-1);
+            else if ((kb != null && kb.rightArrowKey.wasPressedThisFrame) || step.x > 0) Cycle(1);
+            else if ((kb != null && (kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame)) || PadInput.Confirm) { Buy(); changed = false; }
+            else if (kb == null) changed = false;
             else
             {
                 changed = false;

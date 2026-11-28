@@ -1,5 +1,28 @@
 # Progress
 
+## Step 29 (Phase D): release polish — gamepad, accessibility, README (2026-11-28)
+Plan: `Prompts/29_release_polish.md`.
+
+**Done**
+- **Gamepad** (`PadInput.cs`, a null-safe helper):
+  - map: d-pad down opens it, the stick pans, the bumpers zoom, and B or Start closes it;
+  - shop: the d-pad or stick moves, A buys, B leaves;
+  - fare, game-over and cutscene screens: any face button or Start skips, and holding one skips the whole cutscene;
+  - jukebox: d-pad right plays the next track;
+  - campaign: drop on d-pad left, the roof gun on the right bumper, nitro on the left bumper.
+- **Menus with a pad:** UI Toolkit already falls back to the Input System's `DefaultInputActions` (pad navigate and submit) when there are no project-wide actions (`InputSystemProvider.cs`). So the only change is `Menus.FocusFirst`: with a pad connected, it focuses the first button whenever the pause, settings, music, saves, districts or title menu opens.
+- **Accessibility:** Settings ▸ Camera ▸ "Colour-blind radar (cars blue)" covers the dash radar and the clean-HUD radar. Screen shake, dash flashes, subtitle sizes and HUD scale were already in.
+- **README:** the campaign and Free Roam modes, a keyboard and gamepad controls table, the settings and accessibility options, the save folder and the Unity version.
+- **Texture upscaling (S10-T06):** still skipped until the client decides.
+
+**Verified**
+- MapTest, RadarTest, FareTest, CutsceneTest, CampaignTest.ShopsBatch and CampaignTest.StoryBatch pass, with no compile errors.
+- `tools/build.ps1`: Build OK, 101.6 MB, no game data signatures.
+
+**Unverified (user checks; no pad in batch runs)**
+- Every gamepad binding, and moving through the menus with a pad (focus, A to select).
+- The colour-blind radar's look on the dash: in some district palettes the nearest blue may be dark.
+
 ## Decomp follow-up ports: game over, crash damage, ped hits, kind 13, sky — DONE (2026-11-28)
 Ported the Verified items from `Prompts/DECOMP_FOLLOWUP.md` (decoded in DECOMP_LOG "follow-up 1–5" to "8–11"), one commit each.
 

@@ -142,6 +142,13 @@ namespace Quarantine
             panel.style.paddingLeft = panel.style.paddingRight = panel.style.paddingTop = panel.style.paddingBottom = 12;
         }
 
+        /// <summary>Step 29: with a gamepad connected, focuses the first button of a page that just became visible (next frame,
+        /// once it can take focus), so the d-pad / stick can move through it.</summary>
+        public static void FocusFirst(VisualElement page)
+        {
+            if (page != null && UnityEngine.InputSystem.Gamepad.current != null) page.schedule.Execute(() => page.Q<Button>()?.Focus());
+        }
+
         public static Button Button(string text, Action click)
         {
             var b = new Button(click) { text = text };

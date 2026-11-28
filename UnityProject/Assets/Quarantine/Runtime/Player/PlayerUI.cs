@@ -118,11 +118,17 @@ namespace Quarantine
         }
 
         void OnDestroy() { if (rig != null) rig.Changed -= Refresh; }
+        Page focusedPage;
 
         void Refresh()
         {
             if (menu == null) return;
             if (rig.MenuOpen && !wasOpen) CurrentPage = Page.Pause; // Esc always opens on the pause page
+            if (rig.MenuOpen && (!wasOpen || CurrentPage != focusedPage))
+            {
+                focusedPage = CurrentPage;
+                Menus.FocusFirst(CurrentPage switch { Page.Settings => menu, Page.Music => musicPage, Page.Saves => savesPage, Page.Districts => districts, _ => pause });
+            }
             wasOpen = rig.MenuOpen;
             menu.style.display = rig.MenuOpen && CurrentPage == Page.Settings ? DisplayStyle.Flex : DisplayStyle.None;
             pause.style.display = rig.MenuOpen && CurrentPage == Page.Pause ? DisplayStyle.Flex : DisplayStyle.None;
@@ -186,6 +192,7 @@ namespace Quarantine
             panel.Add(Enum("HUD", s.hud, v => { s.hud = v; Changed(); }));
             panel.Add(Toggle("Stretch dashboard to screen width", s.hudStretch, v => { s.hudStretch = v; Changed(); }));
             panel.Add(Slider("Dash radar range (m)", s.radarRange, 50, 500, v => { s.radarRange = v; Changed(); }));
+            panel.Add(Toggle("Colour-blind radar (cars blue)", s.colourBlindRadar, v => { s.colourBlindRadar = v; Changed(); }));
             panel.Add(Enum("Camera view (V)", s.view, v => { s.view = v; Changed(); }));
             panel.Add(Toggle("Rear-view inset (cockpit view; B = look back)", s.rearView, v => { s.rearView = v; Changed(); }));
 

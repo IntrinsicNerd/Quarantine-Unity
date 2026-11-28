@@ -86,7 +86,7 @@ namespace Quarantine
         {
             var k = UnityEngine.InputSystem.Keyboard.current;
             var m = UnityEngine.InputSystem.Mouse.current;
-            return (k != null && k.anyKey.wasPressedThisFrame) || (m != null && m.leftButton.wasPressedThisFrame);
+            return (k != null && k.anyKey.wasPressedThisFrame) || (m != null && m.leftButton.wasPressedThisFrame) || PadInput.AnyPressed;
         }
 
         void Play(AudioClip c)

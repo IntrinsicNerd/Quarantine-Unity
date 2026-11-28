@@ -151,6 +151,7 @@ namespace Quarantine
         public List<MusicFolder> musicFolders = new List<MusicFolder>(); // custom music: any number of folders (albums), each scanned with its subfolders
         // Map and radar (step 16)
         public float radarRange = 150f;        // m, dash radar radius
+        public bool colourBlindRadar;          // step 29: cars blue instead of red on both radars (red/yellow is the hard pair for red-green colour blindness)
         // Free Roam fares (step 17): no story, nothing fails
         public bool fares = true;              // off = hailers do not wave and nobody gets in
         public bool fareTimer = false;         // on = a timer with a tip for arriving fast
