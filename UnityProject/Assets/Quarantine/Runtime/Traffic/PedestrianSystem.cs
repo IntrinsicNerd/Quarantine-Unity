@@ -46,6 +46,8 @@ namespace Quarantine
             public int markerCell = -1;
             /// <summary>Step 25: a Campaign waiting fare from markers 60–63 (it hails until boarded).</summary>
             public bool fareMarker;
+            /// <summary>Step 27: spawned by a special job (its kills count toward the job).</summary>
+            public bool jobTarget;
             /// <summary>Pedestrian combat (Original): who fights, the time to the next attack, the running sequence (0 none,
             /// 1 shoot, 2 throw, 3 hold after a throw), its clock and frame, and the height still to fall (dropped thugs).</summary>
             public OriginalAi.PedCombat combat;
@@ -282,6 +284,19 @@ namespace Quarantine
 
         /// <summary>Step 25: a Campaign waiting fare (markers 60–63) on a walkway node of its cell, hailing until the cab picks it up.
         /// Spawns under any ped AI profile (fares are the campaign's core loop). False when the cell has no walkway or the cap is full.</summary>
+        /// <summary>Step 27 kill jobs: kills of job-spawned peds since the job began.</summary>
+        public int JobKills;
+
+        /// <summary>Step 27: an armed thug for a special job (RING O TREES and the other crowd kinds) on a walkway node of cell (x, y),
+        /// under any ped AI profile. shortcut: it appears on the walkway; the original drops gang members from the sky.</summary>
+        public bool SpawnJobThug(int x, int y)
+        {
+            var p = SpawnInCell(x, y, OriginalAi.MarkerActor.ArmedThug, -1, anyProfile: true);
+            if (p == null) return false;
+            p.jobTarget = true;
+            return true;
+        }
+
         public bool SpawnFareHailer(int x, int y, int cell)
         {
             var p = SpawnInCell(x, y, OriginalAi.MarkerActor.Fare, cell, anyProfile: true);
@@ -326,7 +341,7 @@ namespace Quarantine
             var ped = FreePed();
             if (ped == null) return null;
             ped.markerCell = markerCell;
-            ped.fareMarker = false;
+            ped.fareMarker = false; ped.jobTarget = false;
             ped.combat = kind == OriginalAi.PedKind.Armed ? OriginalAi.PedCombat.Thug : OriginalAi.PedCombat.None;
             ped.seq = 0; ped.combatTimer = 0; ped.drop = ped.dropVel = 0;
             ped.edge = e; ped.from = node; ped.to = Other(e, node); ped.s = 0;

@@ -59,6 +59,7 @@ namespace Quarantine
             Instance = this;
             if (rig == null) rig = GetComponent<PlayerRig>();
             if (!TryGetComponent<ShopScreen>(out _)) gameObject.AddComponent<ShopScreen>().rig = rig; // step 26: the repair and weapons bays
+            if (!TryGetComponent<JobSystem>(out _)) gameObject.AddComponent<JobSystem>().rig = rig;   // step 27: special jobs
             try { Init(QuarantinePaths.Open()); }
             catch (Exception e) { Status = "off: " + e.Message; Debug.LogWarning("Quarantine campaign: " + e.Message); }
         }

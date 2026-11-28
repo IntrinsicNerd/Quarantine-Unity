@@ -89,7 +89,7 @@ namespace Quarantine
             Heat.Add(Settings, AggressionHeat.CarWreck, Aggro(c));
             peds?.NoteWreck(Centre(c));
             CarsDestroyed++;
-            Release(c); // the pool's out-of-view refill brings a new car later
+            Release(c, true); // the pool's out-of-view refill brings a new car later (job targets too: destroyed)
         }
 
         void DamageBlimp(Blimp b, float damage, List<Vector3> destroyed)

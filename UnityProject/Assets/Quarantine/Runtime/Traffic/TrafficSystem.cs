@@ -84,6 +84,8 @@ namespace Quarantine
             /// <summary>Step 18: hit points left (TrafficWeapons.cs). fireCool/burstTimer/burstLeft above are shared by step 18's
             /// hostile fire and the B1 decoded weapons.</summary>
             public float hp;
+            /// <summary>Step 27: a special job's target: persistent (only weapons remove it, as the original's +0x70 = 2), parked.</summary>
+            public bool jobTarget;
             /// <summary>Step 22: the hostile roll (hostile while it is under the share in effect, so rising heat only adds
             /// hostiles), seconds left aggro'd from a decoded attack, clock of the last heat this car gave, the Gentle
             /// tailgate timer, and the Smart route (lane edges from the current one) with the index of the current edge.</summary>
@@ -875,6 +877,49 @@ namespace Quarantine
 
         public int LiveMarkerCars { get { int n = 0; for (int i = 0; i < cars.Count; i++) if (cars[i].active && cars[i].parked) n++; return n; } }
 
+        // ---------- Special job targets (step 27) ----------
+        /// <summary>Live job targets (each destroyed one is released, which clears the flag).</summary>
+        public int JobTargetsAlive { get { int n = 0; for (int i = 0; i < cars.Count; i++) if (cars[i].active && cars[i].jobTarget) n++; return n; } }
+
+        /// <summary>A job target from a MISSIL actor line: ENEMY.ENC kind and variant at <paramref name="pos"/>, facing
+        /// <paramref name="yawDeg"/>, with the line's hit points. shortcut: targets stand still; the original's attack mode 6 (wander
+        /// inside the job box) isn't ported. Null if the kind has no sprite bank here or the pool is full.</summary>
+        public Car SpawnJobTarget(Vector3 pos, float yawDeg, int kind, int variant, float hp)
+        {
+            if (enemy == null || districtIndex >= EnemyTables.Districts || eligible.Length == 0) return null;
+            kind = Mathf.Clamp(kind, 0, 6);
+            variant = Mathf.Clamp(variant, 0, EnemyTables.Variants - 1);
+            int vt = enemy.VehicleType(districtIndex, kind);
+            // shortcut: a target whose vehicle type has no mapped sprite bank (VehicleSprites.Types) is drawn with the first ground
+            // bank; it keeps its kind's speeds/weapons and the actor line's hit points.
+            int bank = vt >= 0 && vt < bankOfType.Length && bankOfType[vt] >= 0 ? bankOfType[vt] : 0;
+            var car = FreeCar(overCap: true);
+            if (car == null) return null;
+            IsRoadCell(pos, out int cx, out int cy);
+            int cell = cx >= 0 && cy >= 0 && cx < map.Width && cy < map.Height ? cx + cy * map.Width : -1;
+            int e = cell >= 0 && cellEdges[cell].Length > 0 ? cellEdges[cell][0] : eligible[0]; // any valid edge: a parked car doesn't move
+            car.type = bank;
+            car.edge = e; car.s = 0; car.next = car.next2 = -1;
+            car.holdNext = car.rerouted = false; car.holdCur = car.holdPrev = -1; car.stuck = 0;
+            car.knock = car.knockVel = Vector3.zero; car.bumpCooldown = 0; car.side = car.sideVel = 0;
+            car.stopCell = -1; car.stopping = false; car.hostile = false; car.backoff = 0;
+            SetSpeeds(car, kind, variant);
+            RollWeapons(car, kind, variant);
+            car.hp = hp > 0 ? hp : car.hp;
+            car.speed = 0; car.parked = true; car.markerCell = -1; car.flyer = false; car.jobTarget = true;
+            var fwd = Quaternion.Euler(0, yawDeg, 0) * Vector3.forward;
+            car.pos = car.prevPos = pos; car.fwd = car.prevFwd = fwd;
+            car.active = true;
+            car.billboard.Init(banks[car.type], rng.Next(banks[car.type].Colours), material);
+            car.go.SetActive(true);
+            Place(car, 1);
+            LiveCars++;
+            return car;
+        }
+
+        /// <summary>The job is over: its remaining targets go.</summary>
+        public void ReleaseJobTargets() { for (int i = 0; i < cars.Count; i++) if (cars[i].jobTarget) Release(cars[i], true); }
+
         /// <summary>Markers 38/48: an ENEMY.ENC flyer hovering over the cell centre (38: DS:B4EC kind, 220 units up; 48: kind 5,
         /// 120 up). shortcut: only cells with a lane edge (for the floor height); marker 48's road patrol (selector 1) and the
         /// spinner's spin, crash and climb-away modes (1–5) are not ported, nor the blimps' bob (DS:B516).</summary>
@@ -945,10 +990,10 @@ namespace Quarantine
             c.speed = 0;
         }
 
-        Car FreeCar()
+        Car FreeCar(bool overCap = false)
         {
             for (int i = 0; i < cars.Count; i++) if (!cars[i].active) return cars[i];
-            if (cars.Count >= Cap) return null;
+            if (cars.Count >= Cap && !overCap) return null; // job targets (step 27) always get a car; ambient trimming makes room
             var go = new GameObject("Car " + cars.Count, typeof(MeshFilter), typeof(MeshRenderer));
             go.transform.SetParent(transform, false);
             float r = (float)rng.NextDouble(); int type = 0;
@@ -966,9 +1011,11 @@ namespace Quarantine
             return car;
         }
 
-        void Release(Car c)
+        /// <summary>Returns a car to the pool. Job targets go only when <paramref name="force"/> (destroyed, or the job ended).</summary>
+        void Release(Car c, bool force = false)
         {
-            if (!c.active) return;
+            if (!c.active || (c.jobTarget && !force)) return;
+            c.jobTarget = false;
             if (c.holdNext) occupancy[c.next]--;
             if (c.holdCur >= 0) occupancy[c.holdCur]--;
             if (c.holdPrev >= 0) occupancy[c.holdPrev]--;

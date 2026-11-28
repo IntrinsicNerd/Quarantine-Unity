@@ -1,10 +1,10 @@
 # Quarantine Port — Run State
 STATUS: RUNNING            <!-- RUNNING | NEEDS_USER | DONE -->
-Current step: 27
+Current step: 28
 Updated: 2026-11-27
 
 ## Next action
-Plan step 27 (Prompts/27_special_jobs.md). FareSystem.CampaignBoard has the hook for special jobs (cooldown < 0). Unity: C:/Unity/6000.6.10f1/Editor/Unity.exe.
+Plan step 28 (Prompts/28_story_saves_and_cutscenes.md). Unity: C:/Unity/6000.6.10f1/Editor/Unity.exe.
 
 ## Open question
 (none blocking) S10-T06 texture upscaling skipped pending the client. Optional: check step 20 open map questions in the running original (FORMATS.md Open questions 0, 0b, 1).
@@ -50,7 +50,7 @@ Plan step 27 (Prompts/27_special_jobs.md). FareSystem.CampaignBoard has the hook
 | 24 | 24_campaign_foundation.md | DONE | built on the decomp branch, merged ed0700f |
 | 25 | 25_campaign_fares.md | DONE | special jobs hook for step 27 (cooldown < 0); board within 4 m of a fare |
 | 26 | 26_shops_and_bays.md | DONE | enemy projectiles unified in HazardSystem; most items fly like step 18 stand-ins |
-| 27 | 27_special_jobs.md | TODO | |
+| 27 | 27_special_jobs.md | DONE | kinds 10-13 ship (FORMATS Q27); targets stand still; 10/12/13 kill-job stand-ins; hoverboy stand-in |
 | 28 | 28_story_saves_and_cutscenes.md | TODO | |
 
 ## Board (current step)
@@ -132,3 +132,4 @@ Plan step 27 (Prompts/27_special_jobs.md). FareSystem.CampaignBoard has the hook
 - 2026-11-27 main (laptop): **Step 25 DONE** (T01-T04). Campaign fares from markers 60-63 (any car AI), DECOMP rules for price/limit/late/payout/cooldown; CampaignTest.FaresBatch PASS in 5 districts; 644 xUnit, FareTest (Free Roam unchanged), CampaignTest foundation, soaks, Boot + KCITY play PASS
 - 2026-11-27 main (laptop): pushed step 25. Step 26 planned (T01-T05). Shop text = EXE DS:3CB8/3D94 offsets, '#' line breaks, 5 lines; screen layout measured from WEAPKING/REPAIRMA
 - 2026-11-27 main (laptop): **Step 26 DONE** (T01-T05). Shop tables/text/rules in Formats (4 tests), ShopScreen on WEAPKING/REPAIRMA, campaign weapons from the inventory (Ctrl/Alt/Space/Tab), enemy projectiles unified in HazardSystem. ShopsBatch PASS x5; 648 xUnit; WeaponTest, HostileTest, AI soak, campaign, fares, soaks, Boot PASS
+- 2026-11-27 main (laptop): **Step 27 DONE**. Formats Jobs.cs (MISSIL, A/B jobs by position, JobRules; 3 tests), JobSystem (kinds 1,3,5-13), FareSystem job offers/A-B/pay/progress, last job = password + fares stop. JobsBatch PASS (all 11 shipped kinds); data finding: kinds 10-13 ship, B blocks mislabelled, FARE1 5/7-line blocks (FORMATS Q27). 651 xUnit; all regression batches PASS

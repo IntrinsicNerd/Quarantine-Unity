@@ -185,6 +185,14 @@ namespace Quarantine
             if (!stopped) { lastStopCell = -1; return; }
             if (!Load()) return;
             int cell = CellOf(rig.cab.position, out int cx, out int cy);
+            if (Riding && ActiveJob != null)
+            {
+                var js = GetComponent<JobSystem>();
+                if (cell == lastStopCell || js == null || !js.Active) return;
+                lastStopCell = cell;
+                if (ActiveJob.Kind == 7 && js.Record.InBox(cx, cy)) js.Delivered(Mathf.FloorToInt(Elapsed) > LimitSeconds);
+                return;
+            }
             if (Riding)
             {
                 if (cell == lastStopCell) return; // one result per stop
@@ -211,10 +219,12 @@ namespace Quarantine
             if (district >= rules.RatePerCell.Length) return false;
             var st = CampaignState.Current;
             var map = data.GetMap(Textures.Districts[district]);
+            var jobs = GetComponent<JobSystem>();
+            if (st.fareCooldown < 0 && jobs != null && jobs.NextJob(data, district, out var job, out var rec, out bool useB))
+                return CampaignBoardJob(p, cx, cy, jobs, job, rec, useB);
             if (!destinations.Pick(map, cx, cy, () => rng.Next(256), out int dx, out int dy)) { Debug.LogWarning("Quarantine: no fare destination 8-49 cells away"); return false; }
             traffic.peds.Board(p);
-            // shortcut: step 27 puts the district's next special job here when st.fareCooldown < 0; until then every passenger is
-            // an ordinary fare, rand % 80 + 1 over FARE.ENC's 80 blocks.
+            // An ordinary fare: rand % 80 + 1 over FARE.ENC's 80 blocks.
             Speaker = ambient[rng.Next(ambient.Count)];
             Figure = BodaFigure.Random(rng);
             portrait = Figure.Compose(n => data.GetSprite($"BODA{n}.SPR"));
@@ -232,6 +242,52 @@ namespace Quarantine
             Guidance.SetTarget(Destination);
             OpenScreen(FareLine.Offer);
             return true;
+        }
+
+        /// <summary>Step 27: the passenger is the district's next special job (select_district_fare_record 0x45AA4): its A/B text,
+        /// the record's box as the destination, the record's pay as the price, the kind's extra fare time; the cooldown goes to 1.</summary>
+        bool CampaignBoardJob(PedestrianSystem.Ped p, int cx, int cy, JobSystem jobs, SpecialJob job, MissilRecord rec, bool useB)
+        {
+            var st = CampaignState.Current;
+            int district = District;
+            traffic.peds.Board(p);
+            ActiveJob = job; jobB = useB;
+            Speaker = job.Variant(useB);
+            Figure = BodaFigure.Random(rng);
+            portrait = Figure.Compose(n => data.GetSprite($"BODA{n}.SPR"));
+            int dx = Mathf.FloorToInt(rec.BoxCentre.X), dy = Mathf.FloorToInt(rec.BoxCentre.Y);
+            float dist = Mathf.Sqrt((dx - cx) * (dx - cx) + (dy - cy) * (dy - cy));
+            Cells = dist;
+            DestinationCell = new Vector2Int(dx, dy);
+            var c = QuarantineWorld.Position(new System.Numerics.Vector3(rec.BoxCentre.X * DistrictLayout.CellSize, rec.BoxCentre.Y * DistrictLayout.CellSize, 0));
+            Destination = new Vector3(c.x, rig.cab.position.y, c.z);
+            Elapsed = 0;
+            LimitSeconds = rules.CampaignLimitSeconds(district, Mathf.RoundToInt(dist), rng.Next(10), st.fareGate, 0) + JobRules.ExtraLimitSeconds(job.Kind, rec);
+            Price = rec.Pay;
+            st.fareCooldown = 1; // DS:AE38: after an offer, two ordinary fares come before the next job
+            Riding = true; LastDelivery = Delivery.None;
+            jobs.Begin(district, job, rec, useB);
+            Guidance.SetTarget(Destination);
+            OpenScreen(FareLine.Offer);
+            return true;
+        }
+
+        /// <summary>Step 27: the job in progress (null for an ordinary fare), and whether its B text is used.</summary>
+        public SpecialJob ActiveJob { get; private set; }
+        bool jobB;
+
+        /// <summary>Called by JobSystem when a job is won or lost: pay (the record's pay or 0), the success or failure line.</summary>
+        public void EndJob(bool won, int pay)
+        {
+            var st = CampaignState.Current;
+            Riding = false;
+            Guidance.Clear();
+            LastPay = pay; PendingPay += pay; Earned += pay; Fares++;
+            st.fareCooldown--;
+            LastDelivery = won ? Delivery.OnTime : Delivery.Late;
+            st.Save();
+            OpenScreen(won ? FareLine.Thanks : FareLine.Late);
+            ActiveJob = null;
         }
 
         void CampaignDeliver()
@@ -291,7 +347,7 @@ namespace Quarantine
         void OpenScreen(FareLine line)
         {
             ScreenLine = line;
-            ScreenText = Speaker.Lines[(int)line];
+            ScreenText = ActiveJob != null ? ActiveJob.Line(jobB, line) : Speaker.Lines[(int)line]; // step 27: job text without its code digits
             map = map != null ? map : GetComponent<MapScreen>();
             if (map == null || !map.Load()) { ScreenOpen = false; return; }
             ScreenOpen = true; screenTimer = ScreenSeconds;

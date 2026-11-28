@@ -1,5 +1,29 @@
 # Progress
 
+## Step 27: special jobs — DONE (2026-11-27)
+The story missions: a job is a special fare = FARE%d.ENC dialogue (A/B) + a MISSIL%d.IMG record + a fixed state machine per kind (docs/DECOMP_LOG.md "mission scripting").
+
+**Done**
+- **Formats** (`Jobs.cs`): `MissilFile` (box, pay, count, 9-value actor lines; actors capped at what the record holds), `SpecialJob` (A/B blocks paired by position, kind + record from the offer's hex digits, text without the digits, missing-line fallback), `JobRules` (job clocks 50:00 / 30:00 for kind 3 / 5:00 for kinds 8 and 9, extra fare time, the progress byte: win = next index, fail = bit 7 → B text, the lump grid).
+- **Offer:** when the cooldown is below 0 the next passenger is the district's next job: its A or B text on the passenger screen, the record's box as the destination, the record's pay as the price, the kind's extra fare time; the cooldown goes to 1 (two ordinary fares between jobs).
+- **`JobSystem`** (per kind): 1 = one target from the first actor line at the destination; 3 = every actor line's target at its cell; 8 = the hoverboy rival (behaviour Unknown: a parked stand-in from the actor line); 9 = 15 one-hit objects on the decoded grid; 5 = bomb run, 11 = box drop (E drops; inside the box wins, outside loses; kind 5's clock running out does 100 damage in the cab); 7 = delivery (stop in the box: on time pays, late pays 0); 6 = RING O TREES (armed thugs appear near the box, win at 30 kills); 10, 12, 13 play like 6 (stand-in). Job clock ticks once a second; at 0:00 the job fails. HUD job message: title, clock, goal and the job's "contents" line.
+- **Results:** a win pays the record's pay and advances the index; a fail or late delivery sets bit 7 so the B text is offered next. The district's last job (first value under 20) makes its password known and stops fares (fare gate 0).
+- Job targets are persistent parked cars (only weapons remove them; they may exceed the traffic cap); job thugs' kills are counted.
+- Tests: `JobTests` (3: MISSIL parsing, progress byte and clocks, every district's 7/7/9/11/8 jobs and records), `CampaignTest.JobsBatch`.
+
+**Verified**
+- `CampaignTest.JobsBatch` PASS: the first job of every kind in the shipped files (1, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13) offered and won, paying exactly the record's pay (500 or 1000) and advancing the index; KCITY job 0 failed by clock → bit 7 → re-offered with the B text → won; KCITY's last job (kind 3, 4 targets) made the password known and stopped fares.
+- The briefing screen looked at (CITY job 0: offer line without its code digits, passenger figure, $500 in the fare box). The HUD job message is IMGUI (not rendered in batch); its text is logged, e.g. "TANKER 30:00 targets left 3".
+- Regression: 651 xUnit; CampaignTest fares, shops and foundation, FareTest, WeaponTest, AI profile soak, traffic and ped soaks, Boot play test all PASS.
+- **Data finding (FORMATS.md Open question 27):** kinds 10–13 do ship (DECOMP_LOG says they don't); two B blocks are labelled "A"; FARE1 has a 5- and a 7-line block.
+
+**Shortcuts / open**
+- Targets stand still (the original's attack mode 6 wanders inside the box); targets with no mapped sprite bank borrow the first one; lumps and the hoverboy are drawn as vehicles.
+- Job thugs appear on walkways near the box (or near the cab in parkland) instead of dropping from the sky.
+- Kinds 10, 12, 13 win at 30 kills (our stand-in; the original's fixed droppers and crowd aren't decoded); the hoverboy's behaviour (0x13614) isn't decoded.
+- The bomb/box throw isn't simulated: it lands 3 m ahead. The refusal line isn't used (no decline mechanic is decoded).
+- A job clock reaching 0:00 fails the job; the original runs its game-over path (0x2FBDC(3)).
+
 ## Step 26: shops and bays — DONE (2026-11-27)
 In Campaign, fare cash buys weapons, ammo, repairs, batteries, armour and nitro in the two bay shops, and the cab fires what you bought. Free Roam's weapons sandbox (step 18) keeps its settings.
 

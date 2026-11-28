@@ -127,6 +127,7 @@ namespace Quarantine
         void Kill(Ped p, float v)
         {
             Killed++;
+            if (p.jobTarget) JobKills++; // step 27
             if (traffic != null) traffic.Heat.Add(Settings, AggressionHeat.PedKill, Aggro(p)); // step 22 (no-op unless Reactive)
             LastKillPos = p.pos;
             bool full = Settings == null || Settings.gore == Gore.Full;
