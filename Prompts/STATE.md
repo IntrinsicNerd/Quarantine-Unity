@@ -143,3 +143,4 @@ Wait for the user: Phase A and C steps are all done (28 finished). Remaining: Ph
 - 2026-11-27 main (laptop): pushed step 27. Step 28 planned. Finding: 0x2FBDC(3) = HUD ticker message (DS:137AA, strings DS:7164), not a game over; job clock out ends the job only
 - 2026-11-27 main (desktop): pulled steps 20, 25-27 and the step 28 plan. Step 28 split into two lanes: cutscene (T02) and story (T01, T03-T05), with the Cutscene stub as the contract
 - 2026-11-27 main (desktop): **Step 28 DONE** (16800ac cutscenes, db86298 saves/game over/passwords). Main re-ran: 657 xUnit, StoryBatch 7/7, CutsceneTest, FoundationBatch PASS, cockpit byte-identical; ending text frame looked at. Behaviour change: the numeric international exit codes now also need the alternate-passwords setting (default off)
+- 2026-11-27 user: keep the numeric international exit codes behind the alternate-passwords setting (default off)
