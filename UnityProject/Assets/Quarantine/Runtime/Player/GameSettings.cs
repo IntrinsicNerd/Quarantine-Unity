@@ -166,7 +166,8 @@ namespace Quarantine
         public bool fares = true;              // off = hailers do not wave and nobody gets in
         public bool fareTimer = false;         // on = a timer with a tip for arriving fast
         // Weapons sandbox (step 18): guessed stats until the originals are decoded
-        public bool weapons = false;
+        public bool battery = true;            // off-road battery power (the dash's red counter); off = unlimited
+        public bool weapons = true;            // Free Roam starts with every weapon (user request 2026-11-28)
         public Ammo ammo = Ammo.Limited;
         // Quality-of-life toggles (step 19). Defaults are the original game's.
         public float bounce = 0.25f;           // head-on wall rebound (BACKLOG Q1): 0.25 = the original (driving.js:467) … 0 = soft

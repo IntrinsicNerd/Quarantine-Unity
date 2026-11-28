@@ -47,6 +47,16 @@ namespace Quarantine
             try { if (g != null && g.Has("GAME.ENC")) { var b = System.IO.File.ReadAllBytes(g.PathOf("GAME.ENC")); cash = (short)(b[0] | b[1] << 8); } } // plain u16 words (load_game_enc 0x455FC)
             catch (Exception e) { Debug.LogWarning("Quarantine campaign: GAME.ENC not read, starting cash 10: " + e.Message); }
             Current = new CampaignState { cash = cash };
+            // The hood guns come fitted with the 20 mm shells (row 5, column 0): the dash's bullet count reads 250 in every new-game
+            // shot, the 20 mm's max ammo (Likely: the manual, the shots and the user; the new-game reset 0x326A8 isn't read).
+            int rounds = 250;
+            try
+            {
+                if (g != null && g.Has("GAME.ENC") && g.Has("BSTOCK.ENC"))
+                    rounds = ShopTables.Read(System.IO.File.ReadAllBytes(g.PathOf("GAME.ENC")), System.IO.File.ReadAllBytes(g.PathOf("BSTOCK.ENC"))).Weapon(ShopTables.RoofGunRow, 0).W2;
+            }
+            catch (Exception e) { Debug.LogWarning("Quarantine campaign: shop tables not read, 250 hood-gun rounds: " + e.Message); }
+            Current.weaponItem[ShopTables.RoofGunRow] = 1; Current.weaponAmmo[ShopTables.RoofGunRow] = rounds;
             Current.Save();
             return Current;
         }

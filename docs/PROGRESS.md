@@ -1,5 +1,25 @@
 # Progress
 
+## Original controls and dash from the manual (2026-11-28, user request)
+Sources: the user's play memory, the original manual and DOS reference card (facts paraphrased in `docs/MANUAL_FACTS.md`), the decomp.
+**Done**
+- **Free Roam starts with every weapon:** with shop data, Weapons (now on by default) gives every special weapon in the weapons-shop table (rows 0–4, every item with a price and ammo; Alt cycles them, Ctrl fires) and the hood guns with the strongest shells (Space), all at full ammo, refilled on respawn. Without the shop tables it falls back to step 18's six stand-ins. Saved settings keep their old Weapons value.
+- **Campaign starts with the hood guns:** a new campaign has the 20 mm shells fitted with their max ammo (250 from the table; the new-game shots read 250 above the wheel). Likely: manual + shots + the user; the new-game reset `0x326A8` isn't read.
+- **Space** fires the hood guns in both modes (it was campaign-only). **N** joins Tab for nitro (card says N, decomp Tab: FORMATS open question 30).
+- **Dash** (manual pages 5 and 10 label it): the beige counter is now the hood guns' bullet count (was speed, our design), the red one the battery, the green digits in the top-left weapon screen the special weapon's ammo. Spawn renders are unchanged (same digits at a new game).
+- **Battery** (`Battery.cs`, our design for the rates and the flat effect): off a COLLDAT road cell it drains 1/s, on the road it recharges 1/s, capacity 30 or the bought battery (30/60/90). Flat and off road, the cab can't go faster than 4 m/s. Settings ▸ Gameplay: `battery` (on).
+- **Fares:** the offer screen now asks "ACCEPT? (Y)ES / (N)O" and waits (pad A / B; Esc declines). Yes shows the passenger's accepted line and starts the ride (a special job's clock starts only then); No shows the refused line and the passenger leaves (a declined job stays untaken: our design). **E** ejects an ordinary passenger (fare lost) or cancels a non-drop special job (it fails); drop jobs keep E for the package.
+- **Radar:** cars plus people hailing a cab (yellow); other pedestrians are no longer shown (manual: hover vehicles only; the user: fares too).
+- **Views:** F1 / F2 / F3 look left / ahead / right (plain F keys; not while a shop or passenger screen is open). The dash hides in a side view.
+- **Drive-by screen** (`DriveBy.cs`): a side view shows `LDOOR35.IMG` (mirrored on the right) with the `UZISPR` arm and muzzle flashes; our improvement: a crosshair moved by the mouse or right stick inside the window, and Space fires the Uzi along it (spending the hood guns' rounds: our design). Every cab has the side arm (which shop item it is: Unknown).
+- **Hop (user: "underwhelming"):** two fixes. (1) It now steps per original frame like the code (rising 8, 5, 2 engine units, falling 0, 3, 6, 9, 12…), interpolated for display: the smooth version we had peaked at ~0.67 m, the decoded steps peak at 15 units = 0.94 m. (2) Those steps are raw frames (DECOMP_LOG "Timing"), so they now run at `HovercabTuning.hopFrameRate` = 20, the same unmeasured original frame rate as the other raw-frame counts, instead of Seabrook's 35 Hz tick: airtime 0.15 s → 0.34 s. Plus the landing bump: on touchdown the cockpit eye follows the original's displacement pattern (SKIPIT.EXE `DS:8B90` row 4, read at run time; Seabrook's `landingOffsets`), about a 0.3 m dip and recovery.
+**Verified**
+- `DriveTest.HopBatch` (new) PASS: peak 0.938 m, airtime 0.34 s, lands on the support. `CampaignTest.FaresBatch`, `JobsBatch`, `ShopsBatch`, `FareTest`, `WeaponTest` (pinned to the stand-ins), `MapTest.RadarBatch`, `DriveTest.SettingsBatch` PASS.
+- Test fixes: the jobs batch compares the offer text (`FareSystem.OfferText`), and its kill loop ran to 30 kills while kind 13 needs 40 (`KillQuota`).
+- The Y/N prompt is its own amber bar at the top of the passenger screen (appended to the text it fell off the 4-line box in WCITY).
+**Not verified / needs a human**
+- How all of it feels: the drive-by aim, the landing bump, the battery drain, the Y/N prompt wording.
+
 ## Release build v0.1.0 (2026-11-28, not published)
 - `tools\build.ps1` from `cc38f83`: build OK, 101.6 MB, no game data signatures. Zipped as `Builds\Quarantine-Port-v0.1.0-win64.zip` (37.9 MB, without the `_BurstDebugInformation`/`BackUpThisFolder` do-not-ship folder).
 - **Black-screen fix:** the first build showed only black: URP strips SSAO's resources when the feature is stored inactive (ours is, for Original), then throws a NullReferenceException creating the renderer every frame. `BuildTool.Build` now sets SSAO active in memory during the build only (`PostFx.Apply` sets it from the settings at run time). The fixed exe runs windowed with 0 exceptions in Player.log. The `-batchmode` benchmark missed this because batchmode doesn't render.

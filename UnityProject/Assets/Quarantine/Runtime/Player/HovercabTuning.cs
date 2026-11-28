@@ -49,12 +49,13 @@ namespace Quarantine
         [Tooltip("Fall acceleration when the floor drops away: trunc(160·12/35)=54 per tick on a 1/64-unit word (driving.js:344) " +
                  "= 0.84 units/tick² = 64.6 m/s².")]
         public float gravity = 64.6f;
-        [Tooltip("Z-key hop: initial lift 32<<4 = 512/64 = 8 units/tick (driving.js:37) = 17.5 m/s.")]
-        public float hopSpeed = 17.5f;
-        [Tooltip("Hop lift decay and fall-back acceleration: 192/64 = 3 units/tick² (driving.js:322,331) = 229.7 m/s².")]
-        public float hopAccel = 229.7f;
-        [Tooltip("Hop fall speed cap: 768/64 = 12 units/tick (driving.js:331) = 26.25 m/s.")]
-        public float hopFallMax = 26.25f;
+        // Z-key hop (driving.js startHover / followFloor): the original steps it per frame, not per second (DECOMP_LOG "Timing":
+        // gravity steps are raw frames), so its airtime depends on the original's frame rate; the height doesn't (8 + 5 + 2 = 15
+        // engine units, about 0.94 m). Seabrook runs these at his 35 Hz tick; the port uses the same frame rate as the other raw-frame
+        // counts (TrafficTuning.originalFrameRate, 20 until measured: DECOMP_LOG "user checks").
+        [Tooltip("Frames per second the hop's per-frame steps run at (the original's frame rate: unmeasured, 20 like TrafficTuning).")]
+        public float hopFrameRate = 20f;
+
 
         [Header("Walls")]
         [Tooltip("Head-on impact: velocity = -(v >> 2) (driving.js:467), i.e. bounce back at 25%.")]

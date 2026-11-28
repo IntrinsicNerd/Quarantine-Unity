@@ -59,7 +59,7 @@ namespace Quarantine.Editor
             if (!rig.TryGetComponent(out h)) h = rig.gameObject.AddComponent<HazardSystem>();
             h.rig = rig; h.Init(g);
             if (!rig.TryGetComponent(out ws)) ws = rig.gameObject.AddComponent<WeaponSystem>();
-            ws.rig = rig; ws.Init(g);
+            ws.rig = rig; ws.standIns = true; ws.Init(g); // this batch checks step 18's six stand-ins, not the Free Roam arsenal
             var s = rig.Settings;
             s.weapons = true; s.ammo = Ammo.Unlimited; s.damageMultiplier = 0; s.hazards = Hazards.MinesAndGuns;
             t.Tick(Dt, rig.cam);

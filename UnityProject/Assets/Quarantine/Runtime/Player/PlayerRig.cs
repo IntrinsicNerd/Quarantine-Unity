@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using Quarantine.Formats;
 using UnityEngine.InputSystem;
 
 namespace Quarantine
@@ -53,6 +54,10 @@ namespace Quarantine
             fares.rig = this;
             if (!TryGetComponent<WeaponSystem>(out var weapons)) weapons = gameObject.AddComponent<WeaponSystem>(); // step 18, not in the prefab
             weapons.rig = this;
+            if (!TryGetComponent<Battery>(out var battery)) battery = gameObject.AddComponent<Battery>(); // 2026-11-28, not in the prefab
+            battery.rig = this;
+            if (!TryGetComponent<DriveBy>(out var driveBy)) driveBy = gameObject.AddComponent<DriveBy>(); // 2026-11-28, not in the prefab
+            driveBy.rig = this;
             if (!TryGetComponent<Guidance>(out var guidance)) guidance = gameObject.AddComponent<Guidance>(); // step 23, not in the prefab
             guidance.rig = this;
             if (CampaignState.Active && !TryGetComponent<CampaignDirector>(out _)) gameObject.AddComponent<CampaignDirector>().rig = this; // step 24
@@ -70,7 +75,7 @@ namespace Quarantine
             cab.EnsureProbe();
             // Both paths spawn the Player at the district's Spawn and the root never moves (the cab and camera are children).
             cab.Teleport(transform.position, transform.eulerAngles.y);
-            try { cockpit.Load(QuarantinePaths.Open()); }
+            try { var g = QuarantinePaths.Open(); cockpit.Load(g); landing = SeatPattern(g, 4); }
             catch (Exception e) { Debug.LogWarning("Quarantine: no game data for the cockpit overlay (" + e.Message + "). Set the data folder via Quarantine > Import."); }
             ApplySettings();
         }
@@ -111,6 +116,17 @@ namespace Quarantine
                 }
             }
             LookingBack = !MenuOpen && lookBack.IsPressed();
+            // F1 / F2 / F3: look left / ahead / right (manual and reference card); plain F keys only (Ctrl+F are our debug keys).
+            var kb = Keyboard.current;
+            if (!MenuOpen && Time.timeScale > 0 && kb != null && !kb.ctrlKey.isPressed) // not while a shop or passenger screen has time stopped (F1-F7 are shop tabs)
+            {
+                int was = SideLook;
+                if (kb.f1Key.wasPressedThisFrame) SideLook = -1;
+                else if (kb.f2Key.wasPressedThisFrame) SideLook = 0;
+                else if (kb.f3Key.wasPressedThisFrame) SideLook = 1;
+                if (SideLook != was) Changed?.Invoke();
+            }
+            if (mode != Mode.Cab) SideLook = 0;
             Cursor.lockState = MenuOpen || !Application.isFocused ? CursorLockMode.None : CursorLockMode.Locked;
             Cursor.visible = MenuOpen;
 
@@ -128,7 +144,10 @@ namespace Quarantine
                 input.hop = hopQueued;
             }
             ApplyCabSettings();
+            int hopBefore = cab.hopState;
             if (cab.Advance(Time.deltaTime, input) > 0) hopQueued = false;
+            if (hopBefore > 0 && cab.hopState == 0 && landing != null && landStep == 0) { landStep = 1; landClock = 0; } // touchdown
+            SeatTick(Time.deltaTime);
             if (mode == Mode.Fly && !MenuOpen) Fly(Time.unscaledDeltaTime);
         }
 
@@ -171,6 +190,50 @@ namespace Quarantine
             cab.drift = Settings.handling == Handling.Original;
         }
 
+        // ---------- Seat displacement (the hop's landing bump) ----------
+        /// <summary>SKIPIT.EXE's vertical displacement patterns: 16-word rows at DS:8B90 (file 0x7D600 + 0x8B90), engine units,
+        /// positive = down, 99 ends a row; row 4 plays on a hop's touchdown (Seabrook dos-assets.js / driving.js "landingOffsets",
+        /// Apache-2.0). Read from the player's own EXE at run time; null without it.</summary>
+        public static short[] SeatPattern(GameData g, int row)
+        {
+            try
+            {
+                if (g == null || !g.Has("SKIPIT.EXE")) return null;
+                var b = System.IO.File.ReadAllBytes(g.PathOf("SKIPIT.EXE"));
+                int o = 0x7D600 + 0x8B90 + row * 32;
+                if (b.Length < o + 32) return null;
+                var r = new short[16];
+                for (int i = 0; i < 16; i++) r[i] = (short)(b[o + 2 * i] | b[o + 2 * i + 1] << 8);
+                return r;
+            }
+            catch (Exception e) { Debug.LogWarning("Quarantine: no seat pattern (" + e.Message + ")"); return null; }
+        }
+
+        short[] landing;
+        int landStep;
+        float landClock;
+        /// <summary>One pattern step per 1/18 s. shortcut: the original steps per frame with a frame-rate-scaled delay
+        /// (driving.js: max(1, 12 / ticksPerSecond) ticks); its real frame rate is FORMATS/DECOMP follow-up 11.</summary>
+        public const float SeatStepSeconds = 1f / 18f;
+        /// <summary>The cockpit eye's current drop in metres (positive = down).</summary>
+        public float SeatOffset => landStep > 0 && landing != null ? landing[landStep] / QuarantineWorld.EngineUnitsPerMetre : 0f;
+
+        void SeatTick(float dt)
+        {
+            if (landStep == 0 || landing == null) return;
+            landClock += dt;
+            while (landClock >= SeatStepSeconds && landStep > 0)
+            {
+                landClock -= SeatStepSeconds;
+                landStep++;
+                if (landStep >= landing.Length || landing[landStep] == 99) landStep = 0;
+            }
+        }
+
+        /// <summary>F1 / F2 / F3: -1 looking out of the left window, 0 ahead, 1 right (cockpit view). The dash hides; with a side arm
+        /// the side view is the drive-by screen (<see cref="DriveBy"/>).</summary>
+        public int SideLook { get; set; }
+
         /// <summary>Step 19: B held. The camera turns round (the dash and the rear inset hide meanwhile).</summary>
         public bool LookingBack { get; set; }
         /// <summary>Step 19 rear-view inset camera (null until the setting is first on).</summary>
@@ -205,7 +268,8 @@ namespace Quarantine
             else if (mode == Mode.Cab)
             {
                 chaseYaw = float.NaN;
-                cam.transform.SetPositionAndRotation(cab.transform.position, LookingBack ? cab.transform.rotation * Quaternion.Euler(0, 180, 0) : cab.transform.rotation); // eye = cab origin (driving.js:485-488)
+                cam.transform.SetPositionAndRotation(cab.transform.position - Vector3.up * SeatOffset, // eye = cab origin + seat bump (driving.js:485-488)
+                    cab.transform.rotation * Quaternion.Euler(0, LookingBack ? 180 : SideLook * 90, 0));
             }
             PlaceCabSprite(chase);
             if (mode == Mode.Cab && damage != null && damage.Shake > 0 && Settings.screenShake)
@@ -216,7 +280,7 @@ namespace Quarantine
                 cam.transform.SetPositionAndRotation(cam.transform.position + cam.transform.rotation * new Vector3(nx, ny, 0) * (0.4f * k),
                     cam.transform.rotation * Quaternion.Euler(ny * 6f * k, nx * 6f * k, nr * 6f * k));
             }
-            bool dash = mode == Mode.Cab && !chase && !LookingBack && Settings.hud == HudMode.Original && cockpit.Loaded;
+            bool dash = mode == Mode.Cab && !chase && !LookingBack && SideLook == 0 && Settings.hud == HudMode.Original && cockpit.Loaded;
             cockpit.stretch = Settings.hudStretch;
             cockpit.SetVisible(dash);
             cockpit.UpdateBox(cam.aspect);
@@ -231,7 +295,7 @@ namespace Quarantine
                 cam.projectionMatrix = p;
             }
             else cam.fieldOfView = Camera.HorizontalToVerticalFieldOfView(Mathf.Clamp(Settings.fov, 20f, 150f), 4f / 3f);
-            PlaceRearCamera(mode == Mode.Cab && !chase && !LookingBack && Settings.rearView, dash);
+            PlaceRearCamera(mode == Mode.Cab && !chase && !LookingBack && SideLook == 0 && Settings.rearView, dash);
         }
 
         void PlaceCabSprite(bool show)

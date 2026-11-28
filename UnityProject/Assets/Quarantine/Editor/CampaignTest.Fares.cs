@@ -69,7 +69,7 @@ namespace Quarantine.Editor
             rig.cab.Teleport(ped.pos, rig.cab.yaw);
             rig.cab.ApplyTransform(1);
             fare.Tick(dt);
-            fare.CloseScreen();
+            fare.Accept(); fare.CloseScreen(); // Accept: no-op unless the offer is waiting for Y/N
             return fare.Riding && !ped.active;
         }
 
@@ -111,7 +111,7 @@ namespace Quarantine.Editor
             int price = fare.Price, limit = fare.LimitSeconds;
             rig.cab.Teleport(fare.Destination, rig.cab.yaw); rig.cab.ApplyTransform(1);
             fare.Tick(dt);
-            fare.CloseScreen();
+            fare.Accept(); fare.CloseScreen(); // Accept: no-op unless the offer is waiting for Y/N
             fare.FlushPayout();
             bool onTime = boarded && destOk && fare.LastDelivery == FareSystem.Delivery.OnTime && st.cash == cash0 + price && st.fareCooldown == cool0 - 1 && !fare.Riding;
             ok &= onTime;
@@ -126,7 +126,7 @@ namespace Quarantine.Editor
             int cash1 = st.cash;
             rig.cab.Teleport(fare.Destination, rig.cab.yaw); rig.cab.ApplyTransform(1);
             fare.Tick(dt);
-            fare.CloseScreen();
+            fare.Accept(); fare.CloseScreen(); // Accept: no-op unless the offer is waiting for Y/N
             fare.FlushPayout();
             bool late = b2 && fare.LastDelivery == FareSystem.Delivery.Late && st.cash - cash1 == expect && expect == Math.Max(0, price - 300);
             ok &= late;

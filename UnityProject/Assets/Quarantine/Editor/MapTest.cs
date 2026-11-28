@@ -105,7 +105,7 @@ namespace Quarantine.Editor
                     Radar.Collect(rig, dots);
                     var c = new Vector2(rig.cab.position.x, rig.cab.position.z);
                     bool In(Vector3 p) => (new Vector2(p.x, p.z) - c).sqrMagnitude <= range * range;
-                    int cars = t.cars.Count(x => x.active && In(x.pos)), peds = t.peds.peds.Count(x => x.active && In(x.pos));
+                    int cars = t.cars.Count(x => x.active && In(x.pos)), peds = t.peds.peds.Count(x => x.active && In(x.pos) && (x.state == PedestrianSystem.State.Hail || x.fareMarker)); // fares only
                     rig.cockpit.SetReadouts(0, 100, 0, 0, rig.cab.yaw, false, dots);
                     var px = rig.cockpit.Texture.GetPixels32();
                     int changed = 0, outside = 0;

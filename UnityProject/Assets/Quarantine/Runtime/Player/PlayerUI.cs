@@ -22,7 +22,7 @@ namespace Quarantine
         /// <summary>Step 23 Clean HUD overlay.</summary>
         public CleanHud Hud { get; private set; }
         const string KeyHintsToggle = "key-hints-toggle";
-        const string Hint = "Esc pause · Tab/M map · Ctrl+F1 fly · Ctrl+F2 cab↔fly · Ctrl+F3 debug · Ctrl+F4 lanes · Ctrl+F5 hide hints · H HUD · C/X next/prev track · Ctrl/LMB fire · Alt next weapon · B look back · V cockpit/chase";
+        const string Hint = "Esc pause · M map · Space hood guns · Ctrl/LMB special · Alt next weapon · F1/F2/F3 look left/ahead/right (side: Uzi + mouse aim) · Z hop · E eject · Y/N fare · B look back · V cockpit/chase · H HUD · C/X track · Ctrl+F1 fly · Ctrl+F5 hide hints";
 
         void Start() // not OnEnable: PlayerRig.Awake must have loaded the settings first
         {
@@ -264,6 +264,7 @@ namespace Quarantine
             enhancedBox.Add(Toggle("Rain", e.rain, v => { e.rain = v; Changed(); }));
 
             Section("Gameplay");
+            panel.Add(Toggle("Off-road battery (the red dash counter; off = unlimited)", s.battery, v => { s.battery = v; Changed(); }));
             // Durability = 1 / damage taken (BACKLOG G1: frequent repairs). Stored as GameSettings.damageMultiplier.
             var dmgNames = new System.Collections.Generic.List<string> { "Fragile (½×)", "Normal (1×)", "Tough (2×)", "Very tough (4×)", "Tank (10×)", "Invulnerable" };
             float[] dmgValues = { 2, 1, 0.5f, 0.25f, 0.1f, 0 };

@@ -90,7 +90,11 @@ namespace Quarantine
         /// <param name="radar">Step 16 radar dots (<see cref="Radar.Collect"/>); none = the dash is unchanged.</param>
         /// <param name="fare">Step 17: DROP OFF, the distance and the arrow; with the timer on, the clock shows the time left (MM:SS).</param>
         /// <param name="uziFlash">Step 18: -2 = no uzi (the dash stays byte-identical), -1 = the uzi, 3-5 = with that muzzle flash.</param>
-        public void SetReadouts(float speedMs, float integrity, int money, float clockSeconds, float yawDeg, bool blinkOff, List<Radar.Dot> radar = null, FareDash? fare = null, int uziFlash = -2)
+        /// <param name="hoodAmmo">The hood guns' rounds (beige counter above the wheel; manual "bullet count"); -1 = none fitted (000).</param>
+        /// <param name="specialAmmo">The selected special weapon's ammo (green digits in the top-left weapon screen); -1 = none.</param>
+        /// <param name="battery">Off-road battery power (red counter left of the steering column; manual "battery power").</param>
+        public void SetReadouts(float speedMs, float integrity, int money, float clockSeconds, float yawDeg, bool blinkOff, List<Radar.Dot> radar = null, FareDash? fare = null, int uziFlash = -2,
+            int hoodAmmo = 250, int specialAmmo = -1, int battery = 30)
         {
             if (!ReadoutsLoaded || Texture == null) return;
             int hp = Mathf.CeilToInt(Mathf.Clamp(integrity, 0, 100)); // a scratch left must not read 0 % while the cab still drives
@@ -103,7 +107,8 @@ namespace Quarantine
             if (radar != null) foreach (var d in radar) radarHash = radarHash * 31 + d.px.x * 1000 + d.px.y * 2 + (d.ped ? 1 : 0) + (d.target ? 7 : 0);
             int centiKm = fare.HasValue ? Mathf.Clamp(Mathf.RoundToInt(fare.Value.km * 100), 0, 9999) : 0;
             int left = fare.HasValue ? Mathf.Clamp(fare.Value.secondsLeft, 0, 99 * 60 + 59) : 0;
-            string key = $"{hp} {kmh} {money} {minutes} {heading} {blinkOff} {radar?.Count ?? 0} {radarHash} {fare.HasValue} {centiKm} {fare?.arrow} {fare?.timer} {left} {uziFlash}";
+            hoodAmmo = Mathf.Clamp(hoodAmmo, 0, 999); specialAmmo = Mathf.Clamp(specialAmmo, 0, 999); battery = Mathf.Clamp(battery, 0, 99);
+            string key = $"{hoodAmmo} {specialAmmo} {battery} {hp} {kmh} {money} {minutes} {heading} {blinkOff} {radar?.Count ?? 0} {radarHash} {fare.HasValue} {centiKm} {fare?.arrow} {fare?.timer} {left} {uziFlash}";
             if (key == lastReadouts) return;
             lastReadouts = key;
 
@@ -172,10 +177,13 @@ namespace Quarantine
                 if (uziFlash >= 3 && uziFlash <= 5) PutUzi(uziFlash, UziAt.x + UziFlashAt[uziFlash - 3].x, UziAt.y + UziFlashAt[uziFlash - 3].y);
             }
             Put(Compass + heading, 138, 11);                                               // 128 = N, clockwise; spawn (east) = 136 as in shot 1
-            Digits(Beige, kmh, 3, 178, 144, 8);                                             // our design: speed in km/h (the shots all read 250, meaning unknown)
+            // The manual's labelled dash (pages 5 and 10): the beige counter above the wheel is the hood guns' bullet count (250 = the
+            // 20 mm fitted at a new game), the red one left of the column the off-road battery (30 = the smallest battery), and the
+            // green digits in the top-left weapon screen the special weapon's ammo.
+            Digits(Beige, hoodAmmo, 3, 178, 144, 8);
+            Digits(RedSmall, battery, 2, 126, 142, 8);
+            Digits(GreenSmall, specialAmmo, 3, 104, 11, 4);
             // Constant in all 8 shots, meaning unknown: drawn as seen.
-            Digits(RedSmall, 30, 2, 126, 142, 8);
-            Digits(GreenSmall, 0, 3, 104, 11, 4);
             Digits(Cyan, 0, 3, 272, 28, 4);
             Put(Cyan, 34, 180);                                                            // "TRK 0"
             if (radar != null)
@@ -214,6 +222,7 @@ namespace Quarantine
         readonly List<Radar.Dot> radarDots = new List<Radar.Dot>();
         FareSystem fares;
         WeaponSystem weapons;
+        Battery battery;
         /// <summary>The dots drawn by the last <see cref="RefreshReadouts"/>.</summary>
         public IReadOnlyList<Radar.Dot> RadarDots => radarDots;
 
@@ -232,7 +241,9 @@ namespace Quarantine
                 fd = new FareDash { km = fares.DistanceKm, arrow = fares.Arrow, timer = rig.Settings != null && rig.Settings.fareTimer, secondsLeft = Mathf.CeilToInt(fares.SecondsLeft) };
             if (weapons == null && rig != null) weapons = rig.GetComponent<WeaponSystem>();
             int uzi = weapons != null && weapons.CockpitUzi(out int uziFlash) ? uziFlash : -2;
-            SetReadouts(cab != null ? cab.speed : 0, integrity, DashReadouts.Money, Time.time, cab != null ? cab.yaw : 0, flash, radarDots, fd, uzi);
+            if (battery == null && rig != null) battery = rig.GetComponent<Battery>();
+            SetReadouts(cab != null ? cab.speed : 0, integrity, DashReadouts.Money, Time.time, cab != null ? cab.yaw : 0, flash, radarDots, fd, uzi,
+                weapons != null ? weapons.HoodAmmo : -1, weapons != null ? weapons.SpecialAmmo : -1, battery != null ? Mathf.CeilToInt(battery.Power) : 30);
         }
 
         public static Texture2D BuildTexture(ImgFile img, int windowIndex)

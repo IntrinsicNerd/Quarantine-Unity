@@ -36,6 +36,8 @@ namespace Quarantine
         public float steering;     // -1..1 (+ right)
         public float verticalSpeed; // m/s, + up
         public int hopState;       // 0 none, -1 rising, 1 falling back (driving.js hover)
+        int hopFall;               // driving.js fallSpeed, 1/64 engine units per frame
+        float hopClock, hopPrevY, hopCurY;
         public bool Airborne { get; private set; }
         public float SupportY { get; private set; }
         public int WallHits { get; private set; }
@@ -96,6 +98,8 @@ namespace Quarantine
         }
 
         float nitroTime, nitroSpeed;
+        /// <summary>Forward speed cap from <see cref="Battery"/> (flat off road); infinity = no cap.</summary>
+        [System.NonSerialized] public float powerLimit = float.PositiveInfinity;
         /// <summary>Step 26 nitro: hold at least <paramref name="speedMs"/> for <paramref name="seconds"/> (SKIPIT: speed 700 for 40 frames).</summary>
         public void Nitro(float speedMs, float seconds) { nitroSpeed = speedMs; nitroTime = seconds; }
         public bool NitroActive => nitroTime > 0;
@@ -126,6 +130,7 @@ namespace Quarantine
             else speed -= Mathf.Sign(speed) * Mathf.Min(Mathf.Abs(speed), t.coast * dt);
             speed = Mathf.Max(-t.reverseMax, speed);
             if (nitroTime > 0) { nitroTime -= dt; speed = Mathf.Max(speed, nitroSpeed); } // step 26: Tab nitro holds the boost speed
+            if (speed > powerLimit) speed = Mathf.Max(powerLimit, speed - t.brake * dt); // battery flat off road: brakes down to a crawl
 
             // Steering wheel (driving.js:392-403): ramp toward the input, extra centring when countersteering.
             float target = Mathf.Sign(input.steer) * Mathf.Pow(Mathf.Abs(Mathf.Clamp(input.steer, -1, 1)), t.steerCurve);
@@ -259,20 +264,33 @@ namespace Quarantine
             // shortcut: no floor under the cab (outside the map / a hole) keeps the current height; add a void respawn if needed.
             SupportY = float.IsNaN(floor) ? position.y : floor + t.rideHeight;
 
-            if (hop && hopState == 0) { hopState = -1; verticalSpeed = t.hopSpeed; } // startHover (driving.js:34-38)
-            if (hopState < 0)
+            if (hop && hopState == 0) { hopState = -1; hopFall = 32 << 4; hopClock = 0; hopPrevY = hopCurY = position.y; } // startHover (driving.js:34-38)
+            if (hopState != 0)
             {
-                // Rising (driving.js:305-327). shortcut: no ceiling check while rising; the hop is under 1 m.
-                position.y += verticalSpeed * dt;
-                verticalSpeed -= t.hopAccel * dt;
-                if (verticalSpeed < 0) { verticalSpeed = 0; hopState = 1; }
-            }
-            else if (hopState > 0)
-            {
-                // Falling back at the hop rate (driving.js:329-340).
-                verticalSpeed = Mathf.Max(verticalSpeed - t.hopAccel * dt, -t.hopFallMax);
-                position.y += verticalSpeed * dt;
-                if (position.y <= SupportY) { position.y = SupportY; verticalSpeed = 0; hopState = 0; }
+                // The original's per-frame steps (driving.js:305-340), in 1/64 engine units, at hopFrameRate original frames per second:
+                // rising 8, 5, 2 units (15 ≈ 0.94 m), then falling 0, 3, 6, 9, 12, 12... units until the floor. Shown interpolated
+                // between frames. shortcut: no ceiling check while rising; the hop is under 1 m.
+                float frame = 1f / Mathf.Max(1f, t.hopFrameRate);
+                hopClock += dt;
+                while (hopClock >= frame && hopState != 0)
+                {
+                    hopClock -= frame;
+                    hopPrevY = hopCurY;
+                    if (hopState < 0)
+                    {
+                        hopCurY += (hopFall >> 6) / QuarantineWorld.EngineUnitsPerMetre;
+                        hopFall -= 192;
+                        if (hopFall < 0) { hopFall = 0; hopState = 1; }
+                    }
+                    else
+                    {
+                        hopCurY -= (hopFall >> 6) / QuarantineWorld.EngineUnitsPerMetre;
+                        if (hopFall < 768) hopFall += 192;
+                        if (hopCurY <= SupportY) { hopCurY = SupportY; hopFall = 0; hopState = 0; }
+                    }
+                }
+                position.y = hopState == 0 ? hopCurY : Mathf.Lerp(hopPrevY, hopCurY, hopClock / frame);
+                verticalSpeed = 0;
             }
             else if (position.y > SupportY)
             {

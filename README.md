@@ -30,11 +30,13 @@ If you have the `.nrg` image, the Explorer's **Tools ▸ NRG → cue/bin** conve
 | Q / E | Left / right bumper | Down / up (fly mode) |
 | Left Shift | Left stick click | Fast (fly mode) |
 | Z | A | Hop |
-| Ctrl / left mouse | X | Fire |
-| Alt | B | Next weapon |
-| Space | Right bumper | Roof gun (campaign) |
-| Tab | Left bumper | Nitro (campaign) |
-| E | D-pad left | Drop (bomb and box-drop jobs) |
+| Space | Right bumper | Hood machine guns (the beige bullet count above the wheel); in a side view, the Uzi |
+| Ctrl / left mouse | X | Fire the special weapon (its ammo shows in the top-left weapon screen) |
+| Alt | B | Next special weapon |
+| Tab or N | Left bumper | Nitro (campaign) |
+| E | D-pad left | Eject the passenger (cancels the fare or job); in bomb and box-drop jobs, drop the package |
+| Y / N | A / B | Accept / decline a passenger's offer |
+| F1 / F2 / F3 | – | Look out of the left window / ahead / right. A side view is the drive-by screen: aim with the mouse or right stick, Space fires the Uzi |
 | B (hold) | Right stick click | Look back |
 | V | D-pad up | Cockpit ↔ chase view |
 | M (Tab in Free Roam) | D-pad down | Map: pan with the arrows or the stick, zoom with + / − or the bumpers, close with Esc or B |

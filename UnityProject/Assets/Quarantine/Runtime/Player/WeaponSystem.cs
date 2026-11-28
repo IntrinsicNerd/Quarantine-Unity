@@ -90,7 +90,11 @@ namespace Quarantine
         HazardSystem hazards;
         InputAction fire, next, roofGun, nitro;
         float cool, flash, roofCool;
-        [NonSerialized] public bool roofTrigger; // Space held (step 26 campaign roof gun; batch tests set it)
+        [NonSerialized] public bool roofTrigger; // Space held: the hood guns (step 26 roof gun; batch tests set it)
+        // Free Roam (user request 2026-11-28): every special weapon (rows 0-4) and the best hood-gun shells, full ammo.
+        readonly List<int> roamItems = new List<int>(); // row * 5 + col, Alt order
+        readonly int[] roamAmmo = new int[ShopTables.WeaponRows * ShopTables.WeaponCols];
+        int roamSel, roamHood = -1;
         static ShopTables shop;
         static string[] itemText;
         bool wasOn, wasWrecked;
@@ -105,10 +109,10 @@ namespace Quarantine
             catch (Exception e) { Status = "off: " + e.Message; Debug.LogWarning("Quarantine weapons: " + e.Message); }
             var map = rig != null && rig.controls != null ? rig.controls.FindActionMap("Player", false) : null;
             fire = map?.FindAction("Fire", false); next = map?.FindAction("NextWeapon", false);
-            // Step 26 campaign keys, as the original: Space = roof gun, Tab = nitro (not in the input asset: Free Roam has no use for them).
+            // As the original: Space = the hood guns (roof gun row), Tab or N = nitro (the reference card says N, the decomp Tab).
             // Step 29 pad: the shoulders (UpDown in fly mode only, and these fire only in the cab).
             roofGun = new InputAction("RoofGun", binding: "<Keyboard>/space"); roofGun.AddBinding("<Gamepad>/rightShoulder"); roofGun.Enable();
-            nitro = new InputAction("Nitro", binding: "<Keyboard>/tab"); nitro.AddBinding("<Gamepad>/leftShoulder"); nitro.Enable();
+            nitro = new InputAction("Nitro", binding: "<Keyboard>/tab"); nitro.AddBinding("<Keyboard>/n"); nitro.AddBinding("<Gamepad>/leftShoulder"); nitro.Enable();
         }
 
         void OnDestroy()
@@ -176,10 +180,44 @@ namespace Quarantine
             catch (Exception e) { Debug.LogWarning("Quarantine weapons: campaign items unavailable: " + e.Message); }
             ReleaseAll(true);
             Refill();
-            Status = $"{d.Stem}: {Weapons.Length} weapons";
+            Status = $"{d.Stem}: {Weapons.Length} stand-ins, {roamItems.Count} Free Roam items";
         }
 
-        public void Refill() { for (int i = 0; i < Weapons.Length; i++) Ammo[i] = Weapons[i].MaxAmmo; }
+        public void Refill()
+        {
+            for (int i = 0; i < Weapons.Length; i++) Ammo[i] = Weapons[i].MaxAmmo;
+            roamItems.Clear(); roamHood = -1;
+            if (shop == null) return;
+            for (int row = 0; row < ShopTables.WeaponRows; row++)
+                for (int col = 0; col < ShopTables.WeaponCols; col++)
+                {
+                    int k = row * ShopTables.WeaponCols + col, max = shop.Weapon(row, col).W2;
+                    roamAmmo[k] = max;
+                    if (max <= 0 || shop.Weapon(row, col).W0 <= 0) continue; // no ammo or never sold (empty slot)
+                    if (row == ShopTables.RoofGunRow) roamHood = k;          // the last = the strongest shells
+                    else roamItems.Add(k);
+                }
+            roamSel = Mathf.Clamp(roamSel, 0, Mathf.Max(0, roamItems.Count - 1));
+        }
+
+        /// <summary>Free Roam with Weapons on and the shop tables read: the full original arsenal instead of the six stand-ins.</summary>
+        public bool Roam => !standIns && !Campaign && shop != null && roamItems.Count > 0 && Settings != null && Settings.weapons;
+        /// <summary>Tests: keep step 18's six stand-ins in Free Roam.</summary>
+        [NonSerialized] public bool standIns;
+
+        /// <summary>The hood guns' rounds (the beige dash counter, "right above the steering wheel"); -1 = none fitted.</summary>
+        public int HoodAmmo => Campaign ? (CampaignState.Current.weaponItem[ShopTables.RoofGunRow] > 0 ? CampaignState.Current.weaponAmmo[ShopTables.RoofGunRow] : -1)
+            : Roam && roamHood >= 0 ? roamAmmo[roamHood] : -1;
+
+        /// <summary>The selected special weapon's ammo (the top display); -1 = none.</summary>
+        public int SpecialAmmo
+        {
+            get
+            {
+                if (Campaign) { var st = CampaignState.Current; return st.weaponItem[st.selectedWeapon] > 0 ? st.weaponAmmo[st.selectedWeapon] : -1; }
+                return Roam ? roamAmmo[roamItems[roamSel]] : -1;
+            }
+        }
 
         void Update()
         {
@@ -188,12 +226,13 @@ namespace Quarantine
             {
                 bool live = !rig.MenuOpen && rig.mode == PlayerRig.Mode.Cab && Time.timeScale > 0;
                 trigger = live && fire.IsPressed();
+                roofTrigger = live && (Campaign || Roam || (driveBy != null && driveBy.Active)) && roofGun != null && roofGun.IsPressed();
                 if (Campaign)
                 {
-                    roofTrigger = live && roofGun != null && roofGun.IsPressed();
                     if (live && next != null && next.WasPressedThisFrame()) NextCampaignRow();
                     if (live && nitro != null && nitro.WasPressedThisFrame()) UseNitro();
                 }
+                else if (Roam) { if (live && next != null && next.WasPressedThisFrame()) roamSel = (roamSel + 1) % roamItems.Count; }
                 else if (live && next != null && next.WasPressedThisFrame()) Selected = (Selected + 1) % Weapons.Length;
             }
             Tick(Time.deltaTime);
@@ -212,7 +251,13 @@ namespace Quarantine
             wasWrecked = wrecked;
             cool -= dt; flash -= dt; roofCool -= dt;
             if (on && trigger && !wrecked && cool <= 0 && rig.mode == PlayerRig.Mode.Cab) Fire(s);
-            if (Campaign && roofTrigger && !wrecked && roofCool <= 0 && rig.mode == PlayerRig.Mode.Cab) FireCampaign(ShopTables.RoofGunRow);
+            if (driveBy == null) driveBy = rig.GetComponent<DriveBy>();
+            if (roofTrigger && !wrecked && roofCool <= 0 && rig.mode == PlayerRig.Mode.Cab && driveBy != null && driveBy.Active) FireUzi(driveBy.AimRay);
+            else if (roofTrigger && !wrecked && roofCool <= 0 && rig.mode == PlayerRig.Mode.Cab)
+            {
+                if (Campaign) FireCampaign(ShopTables.RoofGunRow);
+                else if (Roam && roamHood >= 0) FireRoam(roamHood);
+            }
             for (int i = 0; i < shots.Count; i++) if (shots[i].active && !shots[i].enemy) TickShot(shots[i], dt);
             for (int i = 0; i < fxs.Count; i++)
             {
@@ -229,6 +274,7 @@ namespace Quarantine
         void Fire(GameSettings s)
         {
             if (Campaign) { FireCampaign(CampaignState.Current.selectedWeapon); return; }
+            if (Roam) { FireRoam(roamItems[roamSel]); return; }
             var w = Current;
             bool limited = s.ammo == global::Quarantine.Ammo.Limited;
             if (limited && Ammo[Selected] <= 0) return;
@@ -238,17 +284,18 @@ namespace Quarantine
         }
 
         /// <summary>One shot of weapon <paramref name="w"/>, drawn and sounding like stand-in <paramref name="look"/> (an index into Weapons).</summary>
-        void Launch(Weapon w, int look)
+        void Launch(Weapon w, int look, Vector3? from = null, Vector3? along = null)
         {
             ShotsFired++;
-            var cab = rig.cab; var f = cab.Forward;
+            var cab = rig.cab; var f = along ?? cab.Forward;
             var p = Take(weaponAnim[look]);
             p.enemy = false; p.weapon = look; p.damage = w.Damage; p.life = w.Life; p.age = 0; p.speed = w.Speed; p.dir = f;
             p.kind = w.Kind; p.radius = w.Radius; p.splash = w.Splash;
-            if (w.Kind == Kind.Mine) p.pos = cab.position - f * (cab.tuning.bodySize.z / 2 + 1.5f) - Vector3.up * cab.tuning.rideHeight;
+            if (from.HasValue) p.pos = from.Value;
+            else if (w.Kind == Kind.Mine) p.pos = cab.position - f * (cab.tuning.bodySize.z / 2 + 1.5f) - Vector3.up * cab.tuning.rideHeight;
             else p.pos = cab.position + f * (cab.tuning.bodySize.z / 2 + 0.5f) - Vector3.up * 0.3f;
             // Our design: shots fly level, so missiles and plasma lift toward a blimp near the heading (else none could be hit).
-            if ((w.Kind == Kind.Missile || w.Kind == Kind.Plasma) && traffic != null && traffic.BlimpAhead(p.pos, f, out var aim)) p.dir = (aim - p.pos).normalized;
+            if (!along.HasValue && (w.Kind == Kind.Missile || w.Kind == Kind.Plasma) && traffic != null && traffic.BlimpAhead(p.pos, f, out var aim)) p.dir = (aim - p.pos).normalized;
             Place(p);
             if (w.Kind == Kind.HoodGun) Spawn(muzzleFlash, p.pos + f * 1.5f, f, 0.08f);
             if (w.Kind == Kind.Uzi) flash = FlashSeconds;
@@ -311,6 +358,40 @@ namespace Quarantine
             Launch(w, look);
         }
 
+        DriveBy driveBy;
+        /// <summary>The Uzi's muzzle flash is showing (drive-by arm, cockpit uzi).</summary>
+        public bool UziFlashing => flash > 0;
+
+        /// <summary>Drive-by: one Uzi round along <paramref name="aim"/> out of the side window. It spends the hood guns' rounds
+        /// (our design: what the original's Uzi uses isn't decoded); without them (stand-in mode) the stand-in Uzi's ammo.</summary>
+        public void FireUzi(Ray aim)
+        {
+            var w = Weapons[(int)Kind.Uzi];
+            bool limited = Settings == null || Settings.ammo == global::Quarantine.Ammo.Limited;
+            if (Campaign)
+            {
+                var st = CampaignState.Current;
+                if (st.weaponItem[ShopTables.RoofGunRow] <= 0 || st.weaponAmmo[ShopTables.RoofGunRow] <= 0) return;
+                st.weaponAmmo[ShopTables.RoofGunRow]--;
+            }
+            else if (Roam && roamHood >= 0) { if (limited && roamAmmo[roamHood] <= 0) return; if (limited) roamAmmo[roamHood]--; }
+            else { int u = (int)Kind.Uzi; if (limited && Ammo[u] <= 0) return; if (limited) Ammo[u]--; }
+            roofCool = w.Interval;
+            Launch(w, (int)Kind.Uzi, aim.origin + aim.direction * 1.5f, aim.direction.normalized);
+        }
+
+        /// <summary>Free Roam: one shot of item k (row * 5 + col) from its own ammo (Unlimited ammo: never runs out).</summary>
+        void FireRoam(int k)
+        {
+            int row = k / ShopTables.WeaponCols, col = k % ShopTables.WeaponCols;
+            bool limited = Settings == null || Settings.ammo == global::Quarantine.Ammo.Limited;
+            if (limited && roamAmmo[k] <= 0) return;
+            var w = CampaignWeapon(row, col, shop.Weapon(row, col), out int look);
+            if (limited) roamAmmo[k]--;
+            if (row == ShopTables.RoofGunRow) roofCool = w.Interval; else cool = w.Interval;
+            Launch(w, look);
+        }
+
         /// <summary>Alt: the next fitted row 0-4 (0x2D4CC).</summary>
         public void NextCampaignRow()
         {
@@ -342,7 +423,14 @@ namespace Quarantine
                 int roof = ShopTables.RoofGunRow;
                 return name + " " + st.weaponAmmo[r] + (st.weaponItem[roof] > 0 ? "  ·  ROOF " + st.weaponAmmo[roof] : "");
             }
-            return Current.Name + " " + (s != null && s.ammo == global::Quarantine.Ammo.Unlimited ? "∞" : Ammo[Selected].ToString());
+            bool inf = s != null && s.ammo == global::Quarantine.Ammo.Unlimited;
+            if (Roam)
+            {
+                int k = roamItems[roamSel];
+                string name = itemText != null ? itemText[k].Split('\n')[0] : "WEAPON " + k;
+                return name + " " + (inf ? "∞" : roamAmmo[k].ToString()) + (roamHood >= 0 ? "  ·  HOOD " + (inf ? "∞" : roamAmmo[roamHood].ToString()) : "");
+            }
+            return Current.Name + " " + (inf ? "∞" : Ammo[Selected].ToString());
         }
 
         void TickShot(Shot p, float dt)

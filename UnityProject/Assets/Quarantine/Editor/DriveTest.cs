@@ -397,6 +397,31 @@ namespace Quarantine.Editor
 
         // ---------- Settings ----------
         /// <summary>-executeMethod Quarantine.Editor.DriveTest.SettingsBatch: save/reload round trip under a test prefix.</summary>
+        /// <summary>The Z hop at the spawn (KCITY): it peaks 15 engine units (0.9375 m) above the support, as the original's per-frame
+        /// steps 8 + 5 + 2, and lands back on the support within 1 s; the airtime is reported. -executeMethod Quarantine.Editor.DriveTest.HopBatch</summary>
+        public static void HopBatch()
+        {
+            var log = new StringBuilder();
+            bool pass;
+            try
+            {
+                var rig = OpenDistrict("KCITY", out _);
+                var cab = rig.cab;
+                const float dt = 1f / 120f;
+                for (int i = 0; i < 60; i++) { Physics.SyncTransforms(); cab.Advance(dt, new HovercabInput()); } // settle on the floor
+                float support = cab.position.y, peak = support, airtime = 0;
+                for (int i = 0; i < 10 && cab.hopState == 0; i++) cab.Advance(dt, new HovercabInput { hop = true }); // held until a tick takes it (PlayerRig.hopQueued)
+                for (int i = 0; i < 240 && cab.hopState != 0; i++) { Physics.SyncTransforms(); cab.Advance(dt, new HovercabInput()); peak = Mathf.Max(peak, cab.position.y); airtime += dt; }
+                float rise = peak - support, expect = 15f / QuarantineWorld.EngineUnitsPerMetre;
+                bool landed = cab.hopState == 0 && Mathf.Abs(cab.position.y - support) < 0.01f;
+                pass = Mathf.Abs(rise - expect) < 0.01f && landed && airtime < 1f;
+                log.AppendLine($"hop at {cab.tuning.hopFrameRate} original fps: peak {rise:0.000} m (expect {expect:0.000}), airtime {airtime:0.00} s, landed {landed}");
+            }
+            catch (Exception e) { log.AppendLine("EXCEPTION " + e); pass = false; }
+            log.AppendLine(pass ? "HOP TEST PASS" : "HOP TEST FAIL");
+            Finish(log, pass);
+        }
+
         public static void SettingsBatch()
         {
             var log = new StringBuilder();

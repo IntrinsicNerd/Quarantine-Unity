@@ -71,7 +71,7 @@ namespace Quarantine.Editor
             int money0 = DashReadouts.Money;
             rig.cab.Teleport(ped.pos + new Vector3(2, 0, 0), rig.cab.yaw);
             fare.Tick(dt);
-            bool ok = fare.Riding && fare.ScreenOpen && fare.ScreenLine == FareLine.Offer && !ped.active;
+            bool ok = fare.Riding && fare.ScreenOpen && fare.ScreenLine == FareLine.Offer && fare.AwaitingAnswer && !ped.active;
             string s = $"{tag}: hailer {(forced ? "forced" : "spawned")}, boarded {fare.Riding}, screen {fare.ScreenOpen}";
             if (!fare.Riding) { log.AppendLine("FAIL " + s); return false; }
 
@@ -102,7 +102,7 @@ namespace Quarantine.Editor
             bool screenOk = r.xMin >= 0 && r.xMax <= 320 && r.yMin >= 0 && r.yMax <= MapView.ViewH && inFig > 200 && inBox > 50 && outside == 0;
             ok &= screenOk;
             s += $"; screen figure {r.width}x{r.height} at ({r.x},{r.y}) body {fare.Figure.Body} layers [{string.Join(",", fare.Figure.Files)}], changed px figure {inFig} box {inBox} elsewhere {outside}";
-            fare.CloseScreen();
+            fare.Accept(); fare.CloseScreen(); // Accept: no-op unless the offer is waiting for Y/N
 
             // Destination: a road lane, reachable both ways, 8-49 cells away (2-49 on a small island).
             bool road = t.IsRoadCell(fare.Destination, out int dx, out int dy);
@@ -144,7 +144,7 @@ namespace Quarantine.Editor
             int ti = sp.LineIndex[(int)FareLine.Thanks];
             payOk &= fare.ScreenText == decoded[ti].Trim().TrimEnd(',', ' ').Trim('"').Trim();
             if (fare.ScreenOpen) File.WriteAllBytes(Path.Combine(outDir, $"passenger_{tag}_arrive.png"), ms.Frame.EncodeToPNG());
-            fare.CloseScreen();
+            fare.Accept(); fare.CloseScreen(); // Accept: no-op unless the offer is waiting for Y/N
             ok &= payOk;
             s += $"; arrived: paid ${paid} (expected ${expect}), money ${money0} -> ${DashReadouts.Money}, thanks line {ti} matches {payOk}";
             log.AppendLine((ok ? "ok   " : "FAIL ") + s);

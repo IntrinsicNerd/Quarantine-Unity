@@ -5,9 +5,10 @@ namespace Quarantine
 {
     /// <summary>
     /// Step 16 dash radar: the small screen at the top centre of CAB.IMG (index 0x4F, x 181-214, y 6-29). The cab is the dot
-    /// already drawn in the art at (197,18); live cars (red) and pedestrians (yellow, our design) within
+    /// already drawn in the art at (197,18); live cars (red) and people hailing a cab (yellow) within
     /// <see cref="GameSettings.radarRange"/> are 2×2 dots, forward = up, as in the reference shots (image0004-raw.png). A fare's
-    /// destination (step 17) is a white dot, kept on the screen's edge when out of range.
+    /// destination (step 17) is a white dot, kept on the screen's edge when out of range. The manual says the radar shows hover vehicles,
+    /// not buildings or streets; the user remembers fares on it too (2026-11-28), so other pedestrians are left off.
     /// </summary>
     public static class Radar
     {
@@ -42,7 +43,9 @@ namespace Quarantine
                 dots.Add(new Dot { px = new Vector2Int(CentreX + Mathf.RoundToInt(l.x), CentreY - Mathf.RoundToInt(l.z)), target = true, n = n });
             }
             foreach (var car in traffic.cars) if (car.active) Add(car.pos, false);
-            if (traffic.peds != null) foreach (var p in traffic.peds.peds) if (p.active) Add(p.pos, true);
+            if (traffic.peds != null)
+                foreach (var p in traffic.peds.peds)
+                    if (p.active && (p.state == PedestrianSystem.State.Hail || p.fareMarker)) Add(p.pos, true); // fares only
         }
     }
 }

@@ -95,6 +95,7 @@ namespace Quarantine
             if (CampaignState.Active) { PayoutTick(Time.unscaledDeltaTime); DashReadouts.Money = Riding ? RunningFare : CampaignState.Current.cash; }
             if (ScreenOpen) { ScreenInput(); return; }
             if (rig.MenuOpen || (map != null && map.IsOpen)) return;
+            if (Keyboard.current != null && Keyboard.current.eKey.wasPressedThisFrame && rig.mode == PlayerRig.Mode.Cab) Eject();
             Tick(Time.deltaTime);
         }
 
@@ -251,7 +252,7 @@ namespace Quarantine
             var st = CampaignState.Current;
             int district = District;
             traffic.peds.Board(p);
-            ActiveJob = job; jobB = useB;
+            ActiveJob = job; jobB = useB; pendingJob = (jobs, district, rec);
             Speaker = job.Variant(useB);
             Figure = BodaFigure.Random(rng);
             portrait = Figure.Compose(n => data.GetSprite($"BODA{n}.SPR"));
@@ -266,8 +267,7 @@ namespace Quarantine
             Price = rec.Pay;
             st.fareCooldown = 1; // DS:AE38: after an offer, two ordinary fares come before the next job
             Riding = true; LastDelivery = Delivery.None;
-            jobs.Begin(district, job, rec, useB);
-            Guidance.SetTarget(Destination);
+            Guidance.SetTarget(Destination); // the job itself starts once the offer is accepted (Accept)
             OpenScreen(FareLine.Offer);
             return true;
         }
@@ -275,6 +275,61 @@ namespace Quarantine
         /// <summary>Step 27: the job in progress (null for an ordinary fare), and whether its B text is used.</summary>
         public SpecialJob ActiveJob { get; private set; }
         bool jobB;
+        (JobSystem jobs, int district, MissilRecord rec)? pendingJob;
+
+        // ---------- Accept / decline (manual: "you are then offered the chance to accept or decline") ----------
+        /// <summary>The offer screen is up and waiting for Y (accept) or N (decline).</summary>
+        public bool AwaitingAnswer { get; private set; }
+        public const string AnswerPrompt = "ACCEPT?  (Y)ES / (N)O";
+        /// <summary>The last offer's text (the screen moves on to the accepted / refused reply).</summary>
+        public string OfferText { get; private set; } = "";
+
+        /// <summary>Y: the passenger's "accepted" reply, then the ride (and a special job's clock) starts.</summary>
+        public void Accept()
+        {
+            if (!AwaitingAnswer) return;
+            StartRide();
+            CloseScreen();
+            OpenScreen(FareLine.Accepted);
+        }
+
+        /// <summary>N: the "refused" reply; the passenger gets out and the fare is gone (a special job stays untaken; our design).</summary>
+        public void Decline()
+        {
+            if (!AwaitingAnswer) return;
+            AwaitingAnswer = false;
+            CloseScreen();
+            OpenScreen(FareLine.Refused);
+            DropPassenger();
+        }
+
+        /// <summary>E (manual / reference card: eject the passenger, cancel the fare or mission): the fare is lost. A drop job's E
+        /// stays with JobSystem (it throws the package).</summary>
+        public void Eject()
+        {
+            if (!Riding || AwaitingAnswer) return;
+            var js = GetComponent<JobSystem>();
+            if (ActiveJob != null && js != null && js.Active)
+            {
+                if (JobSystem.DropJob(ActiveJob.Kind)) return;
+                js.Cancel("passenger ejected");
+                return;
+            }
+            DropPassenger();
+        }
+
+        void StartRide()
+        {
+            AwaitingAnswer = false;
+            if (pendingJob.HasValue) { var p = pendingJob.Value; p.jobs.Begin(p.district, ActiveJob, p.rec, jobB); pendingJob = null; }
+            Elapsed = 0;
+        }
+
+        void DropPassenger()
+        {
+            Riding = false; ActiveJob = null; pendingJob = null;
+            Guidance.Clear();
+        }
 
         /// <summary>Called by JobSystem when a job is won or lost: pay (the record's pay or 0), the success or failure line.</summary>
         public void EndJob(bool won, int pay)
@@ -348,8 +403,10 @@ namespace Quarantine
         {
             ScreenLine = line;
             ScreenText = ActiveJob != null ? ActiveJob.Line(jobB, line) : Speaker.Lines[(int)line]; // step 27: job text without its code digits
+            if (line == FareLine.Offer) OfferText = ScreenText;
+            AwaitingAnswer = line == FareLine.Offer; // the prompt is drawn on its own bar (OnGUI): the passenger box only fits 4 lines
             map = map != null ? map : GetComponent<MapScreen>();
-            if (map == null || !map.Load()) { ScreenOpen = false; return; }
+            if (map == null || !map.Load()) { ScreenOpen = false; if (AwaitingAnswer) StartRide(); return; } // no screen to answer on: accept
             ScreenOpen = true; screenTimer = ScreenSeconds;
             Time.timeScale = 0f;
             RenderScreen();
@@ -379,11 +436,19 @@ namespace Quarantine
             var kb = Keyboard.current;
             bool esc = kb != null && kb.escapeKey.wasPressedThisFrame;
             if (esc && rig.MenuOpen) { rig.MenuOpen = false; rig.ApplySettings(); } // the rig saw the same Esc: keep the pause menu shut
+            if (AwaitingAnswer) // no timeout: the offer waits for an answer
+            {
+                if ((kb != null && kb.yKey.wasPressedThisFrame) || PadInput.Confirm) Accept();
+                else if ((kb != null && (kb.nKey.wasPressedThisFrame || esc)) || PadInput.Back) Decline();
+                return;
+            }
             bool any = (kb != null && kb.anyKey.wasPressedThisFrame) || (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame) || PadInput.AnyPressed;
             if (any || screenTimer <= 0) CloseScreen();
         }
 
         void OnDestroy() { if (ScreenOpen) Time.timeScale = 1f; }
+
+        GUIStyle promptStyle;
 
         void OnGUI()
         {
@@ -393,6 +458,16 @@ namespace Quarantine
             GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), Texture2D.whiteTexture);
             GUI.color = c;
             GUI.DrawTexture(new Rect((Screen.width - w) / 2, (Screen.height - h) / 2, w, h), map.Frame, ScaleMode.StretchToFill, false);
+            if (AwaitingAnswer)
+            {
+                // Accept or decline (manual), our wording and placement: an amber bar across the top of the screen.
+                promptStyle ??= new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
+                promptStyle.fontSize = Mathf.RoundToInt(Screen.height * 0.04f);
+                promptStyle.normal.textColor = new Color(1f, 0.71f, 0.18f);
+                var bar = new Rect(0, Screen.height * 0.02f, Screen.width, promptStyle.fontSize * 1.8f);
+                GUI.color = new Color(0, 0, 0, 0.8f); GUI.DrawTexture(bar, Texture2D.whiteTexture); GUI.color = c;
+                GUI.Label(bar, AnswerPrompt, promptStyle);
+            }
             // Step 19 accessibility: the same line again in large text along the bottom (Off = only the original's pixel font).
             var size = rig != null && rig.Settings != null ? rig.Settings.subtitles : Subtitles.Off;
             if (size == Subtitles.Off || string.IsNullOrEmpty(ScreenText)) return;

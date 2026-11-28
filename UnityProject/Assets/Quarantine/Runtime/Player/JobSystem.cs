@@ -196,6 +196,9 @@ namespace Quarantine
         /// <summary>Kind 7: the cab stopped in the box (FareSystem). On time pays the record's pay; late pays nothing.</summary>
         public void Delivered(bool late) { if (late) Fail("late", false); else Win("delivered"); }
 
+        /// <summary>E with the job's passenger aboard: the job fails (reference card: "cancel fare/mission").</summary>
+        public void Cancel(string reason) { if (Active) Fail(reason, false); }
+
         // ---------- Results ----------
         void Win(string reason)
         {

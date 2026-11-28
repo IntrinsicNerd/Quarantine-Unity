@@ -80,7 +80,7 @@ namespace Quarantine.Editor
 
             // Offer: the job instead of an ordinary fare, its text without the code digits, the record's pay.
             bool offered = Offer();
-            bool textA = offered && fare.Speaker == job.A && fare.ScreenText == job.Line(false, FareLine.Offer);
+            bool textA = offered && fare.Speaker == job.A && fare.OfferText == job.Line(false, FareLine.Offer);
             ok &= offered && textA && st.fareCooldown == 1;
             sb.Append($"offered {offered} (A text {textA}, cooldown {st.fareCooldown}), pay {rec.Pay}, clock {js.ClockLeft / 60}:{js.ClockLeft % 60:00}, targets {js.Spawned}; ");
             if (!offered) { log.AppendLine("FAIL " + sb); CampaignState.End(); return false; }
@@ -95,12 +95,12 @@ namespace Quarantine.Editor
             {
                 // Let the job clock run out: failed, bit 7, and the next offer uses the B text.
                 js.Tick(js.ClockLeft + 1);
-                fare.CloseScreen();
+                fare.Accept(); fare.CloseScreen(); // Accept: no-op unless the offer is waiting for Y/N
                 bool failed = js.LastResult == JobSystem.Result.Failed && JobRules.UseB(st.jobProgress[district.Index]) && JobRules.Index(st.jobProgress[district.Index]) == index;
                 string failNote = $"clock out → {js.LastResult} ({js.LastReason})";
                 st.fareCooldown = -1;
                 bool again = Offer();
-                bool textB = again && fare.Speaker == job.B && fare.ScreenText == job.Line(true, FareLine.Offer);
+                bool textB = again && fare.Speaker == job.B && fare.OfferText == job.Line(true, FareLine.Offer);
                 ok &= failed && textB;
                 sb.Append($"{failNote}, bit 7 {JobRules.UseB(st.jobProgress[district.Index])}; re-offer B text {textB}; ");
             }
@@ -110,7 +110,7 @@ namespace Quarantine.Editor
             if (JobSystem.TargetJob(job.Kind))
                 foreach (var c in t.cars.Where(c => c.active && c.jobTarget).ToList()) t.ShootCars(c.pos, c.pos, 1f, 9999f, HitMode.All, null);
             else if (JobSystem.KillJob(job.Kind))
-                for (int k = 0; k < 400 && js.Active && js.Kills < JobRules.RingKills; k++)
+                for (int k = 0; k < 400 && js.Active && js.Kills < JobRules.KillQuota(job.Kind); k++) // kind 13 needs 40
                 {
                     js.Tick(1f); // spawns the next thug
                     foreach (var p in t.peds.peds.Where(p => p.active && p.jobTarget).ToList()) t.peds.ShootPeds(p.pos, p.pos, 0.5f, true, HitMode.All);
@@ -128,7 +128,7 @@ namespace Quarantine.Editor
                 fare.Tick(dt);
             }
             js.Tick(dt);
-            fare.CloseScreen();
+            fare.Accept(); fare.CloseScreen(); // Accept: no-op unless the offer is waiting for Y/N
             fare.FlushPayout();
             bool won = js.LastResult == JobSystem.Result.Won && !js.Active && !fare.Riding
                        && st.cash == cash0 + rec.Pay && st.jobProgress[district.Index] == JobRules.Won(progress0) && !JobRules.UseB(st.jobProgress[district.Index]);
