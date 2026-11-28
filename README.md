@@ -41,9 +41,10 @@ If you have the `.nrg` image, the Explorer's **Tools ▸ NRG → cue/bin** conve
 | H | Y | Original dashboard ↔ clean HUD |
 | C / X | D-pad right / – | Next / previous music track |
 | Esc | Start | Pause menu (the d-pad or stick moves through it, A selects) |
-| F1 | – | Free-fly camera on/off (the cab stays put) |
-| F2 | Back | Switch cab ↔ fly (leaving fly drops the cab where the camera is) |
-| F3 / F4 | – | Debug HUD / the traffic lane graph |
+| Ctrl+F1 | – | Free-fly camera on/off (the cab stays put) |
+| Ctrl+F2 | Back | Switch cab ↔ fly (leaving fly drops the cab where the camera is) |
+| Ctrl+F3 / Ctrl+F4 | – | Debug HUD / the traffic lane graph |
+| Ctrl+F5 | – | Show / hide the key hints along the bottom (also Settings ▸ HUD) |
 
 In a shop, the arrows (or the d-pad/stick) move, Enter (or A) buys, Esc (or B) leaves, and F1–F7 jump to a tab. Any key, a
 click or a gamepad button skips a cutscene section or closes a passenger screen; holding one skips the whole cutscene.

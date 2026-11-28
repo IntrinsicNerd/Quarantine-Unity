@@ -21,7 +21,8 @@ namespace Quarantine
         WeaponSystem weapons;
         /// <summary>Step 23 Clean HUD overlay.</summary>
         public CleanHud Hud { get; private set; }
-        const string Hint = "Esc pause · Tab/M map · F1 fly · F2 cab↔fly · F3 debug · F4 lanes · H HUD · C/X next/prev track · Ctrl/LMB fire · Alt next weapon · B look back · V cockpit/chase";
+        const string KeyHintsToggle = "key-hints-toggle";
+        const string Hint = "Esc pause · Tab/M map · Ctrl+F1 fly · Ctrl+F2 cab↔fly · Ctrl+F3 debug · Ctrl+F4 lanes · Ctrl+F5 hide hints · H HUD · C/X next/prev track · Ctrl/LMB fire · Alt next weapon · B look back · V cockpit/chase";
 
         void Start() // not OnEnable: PlayerRig.Awake must have loaded the settings first
         {
@@ -199,6 +200,8 @@ namespace Quarantine
             // Step 23: the Clean HUD (shown when the dash is not) and route guidance.
             Section("HUD");
             panel.Add(Enum("Route guidance (to the fare destination)", s.guidance, v => { s.guidance = v; Changed(); }));
+            var keyHints = Toggle("Show key hints (Ctrl+F5)", s.keyHints, v => { s.keyHints = v; Changed(); }); keyHints.name = KeyHintsToggle;
+            panel.Add(keyHints);
             panel.Add(Slider("Clean HUD scale", s.hudScale, 0.5f, 2f, v => { s.hudScale = v; Changed(); }));
             panel.Add(Slider("Clean HUD opacity", s.hudOpacity, 0.2f, 1f, v => { s.hudOpacity = v; Changed(); }));
             var hs = s.hudShow;
@@ -336,7 +339,7 @@ namespace Quarantine
             panel.Add(Slider("Traffic density (cars per road cell)", s.trafficDensity, 0, 0.5f, v => { s.trafficDensity = v; Changed(); }));
             panel.Add(Slider("Traffic radius (m, 0 = whole district)", s.trafficRadius, 0, 3000, v => { s.trafficRadius = v; Changed(); }));
             panel.Add(SliderI("Traffic max cars", s.trafficMaxCars, 0, 500, v => { s.trafficMaxCars = v; Changed(); }));
-            panel.Add(Toggle("Show lane graph (F4)", traffic != null && traffic.showLanes, v => { if (traffic != null) traffic.showLanes = v; }));
+            panel.Add(Toggle("Show lane graph (Ctrl+F4)", traffic != null && traffic.showLanes, v => { if (traffic != null) traffic.showLanes = v; }));
             panel.Add(Toggle("Pedestrians", s.pedestrians, v => { s.pedestrians = v; Changed(); }));
             panel.Add(Slider("Pedestrian density (per walkway node)", s.pedDensity, 0, 0.3f, v => { s.pedDensity = v; Changed(); }));
             panel.Add(Slider("Pedestrian radius (m, 0 = whole district)", s.pedRadius, 0, 1000, v => { s.pedRadius = v; Changed(); }));
@@ -462,12 +465,20 @@ namespace Quarantine
         {
             fpsFrames++; fpsTimer += Time.unscaledDeltaTime;
             if (fpsTimer >= 0.25f) { fps = fpsFrames / fpsTimer; fpsFrames = 0; fpsTimer = 0; }
-            if (rig.DebugHud && !rig.MenuOpen && traffic != null && UnityEngine.InputSystem.Keyboard.current?.f4Key.wasPressedThisFrame == true) traffic.showLanes = !traffic.showLanes;
+            var kb = UnityEngine.InputSystem.Keyboard.current;
+            bool ctrl = kb != null && kb.ctrlKey.isPressed; // Ctrl+F keys: plain F1-F7 belong to the shops (original keys)
+            if (ctrl && rig.DebugHud && !rig.MenuOpen && traffic != null && kb.f4Key.wasPressedThisFrame) traffic.showLanes = !traffic.showLanes;
+            if (ctrl && !rig.MenuOpen && kb.f5Key.wasPressedThisFrame)
+            {
+                rig.Settings.keyHints = !rig.Settings.keyHints; rig.Settings.Save();
+                menu.Q<Toggle>(KeyHintsToggle)?.SetValueWithoutNotify(rig.Settings.keyHints);
+            }
             if (rig.DebugHud) debug.text = DebugText();
             Hud.Update(Time.time);
             // Step 18: the selected weapon and its ammo, beside the key hints, while Weapons is on.
             if (weapons == null) weapons = rig.GetComponent<WeaponSystem>();
-            string h = weapons != null && (rig.Settings.weapons || weapons.Campaign) ? $"{weapons.HudLabel(rig.Settings)}   ·   {Hint}" : Hint;
+            string keys = rig.Settings.keyHints ? Hint : "";
+            string h = weapons != null && (rig.Settings.weapons || weapons.Campaign) ? (keys.Length > 0 ? $"{weapons.HudLabel(rig.Settings)}   ·   {keys}" : weapons.HudLabel(rig.Settings)) : keys;
             if (hint.text != h) hint.text = h;
         }
 
@@ -496,7 +507,7 @@ namespace Quarantine
                 sb.Append($"fly speed {rig.FlySpeed:0.#} m/s (scroll to change, Shift ×{rig.cab.tuning.flyFastMultiplier:0})");
             if (traffic != null)
             {
-                sb.Append($"\ntraffic {(rig.Settings.traffic ? "on" : "off")}: {traffic.LiveCars}/{traffic.TargetCars} cars, avg {traffic.AverageSpeed:0.0} m/s, stuck respawns {traffic.StuckRespawns}, queued {traffic.Queued}, lanes {(traffic.showLanes ? "shown" : "hidden")} (F4)   {traffic.Status}");
+                sb.Append($"\ntraffic {(rig.Settings.traffic ? "on" : "off")}: {traffic.LiveCars}/{traffic.TargetCars} cars, avg {traffic.AverageSpeed:0.0} m/s, stuck respawns {traffic.StuckRespawns}, queued {traffic.Queued}, lanes {(traffic.showLanes ? "shown" : "hidden")} (Ctrl+F4)   {traffic.Status}");
                 sb.Append($"\nAI cars {rig.Settings.carAi} / peds {rig.Settings.pedAi}, aggression {rig.Settings.aggressionSource}: heat {traffic.Heat.Value:0}/{AggressionHeat.Max:0} (quiet {traffic.Heat.Quiet:0} s), hostile share {traffic.EffectiveShare:P0}, self-defence hits {traffic.Heat.SelfDefence}");
             }
             if (traffic != null && traffic.peds != null)

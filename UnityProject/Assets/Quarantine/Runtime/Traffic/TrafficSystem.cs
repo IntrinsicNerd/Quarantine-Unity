@@ -22,7 +22,7 @@ namespace Quarantine
     {
         public TrafficTuning tuning;
         public PlayerRig rig;
-        [Tooltip("Draw lanes (arrows) and nodes (crosses). F4 with the debug HUD open.")] public bool showLanes;
+        [Tooltip("Draw lanes (arrows) and nodes (crosses). Ctrl+F4 with the debug HUD open.")] public bool showLanes;
         [Tooltip("Pedestrians; added and initialised by Init when missing. Ticked from Tick, before the cars.")] public PedestrianSystem peds;
 
         // ---------- Stats (debug HUD, tests) ----------
