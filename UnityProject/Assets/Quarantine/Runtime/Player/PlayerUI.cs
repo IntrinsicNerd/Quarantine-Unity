@@ -176,11 +176,13 @@ namespace Quarantine
             panel.Add(Toggle("Fog", s.fog, v => { s.fog = v; Changed(); }));
             panel.Add(Slider("Fog distance (m)", s.fogDistance, 50, 5000, v => { s.fogDistance = v; Changed(); }));
             panel.Add(Toggle("Mipmaps", s.mipmaps, v => { s.mipmaps = v; Changed(); }));
-            panel.Add(Toggle("Roof fill (step 20, under review)", s.roofFill, v => { s.roofFill = v; Changed(); }));
-            panel.Add(Toggle("Distance darkening (Original mode, step 20, under review)", s.depthShade, v => { s.depthShade = v; Changed(); }));
-            panel.Add(Slider("Darkening reach (m, 108 = original)", s.depthShadeReach, 50, 3000, v => { s.depthShadeReach = v; Changed(); }));
-            panel.Add(Toggle("Sky panorama (step 20, under review)", s.skyPanorama, v => { s.skyPanorama = v; Changed(); }));
-            panel.Add(Toggle("Animated walls (step 20, under review)", s.animatedWalls, v => { s.animatedWalls = v; Changed(); }));
+            panel.Add(Toggle("Roof fill", s.roofFill, v => { s.roofFill = v; Changed(); }));
+            panel.Add(Toggle("Distance darkening (Original mode)", s.depthShade, v => { s.depthShade = v; Changed(); }));
+            var reach = Slider(ReachLabel(s.depthShadeReach), s.depthShadeReach, GameSettings.DosShadeReach, GameSettings.UnlimitedShadeReach, _ => { });
+            reach.RegisterValueChangedCallback(e => { s.depthShadeReach = e.newValue; reach.label = ReachLabel(e.newValue); Changed(); });
+            panel.Add(reach);
+            panel.Add(Toggle("Sky panorama", s.skyPanorama, v => { s.skyPanorama = v; Changed(); }));
+            panel.Add(Toggle("Animated walls", s.animatedWalls, v => { s.animatedWalls = v; Changed(); }));
             panel.Add(Slider("Render scale", s.renderScale, 0.25f, 2f, v => { s.renderScale = v; Changed(); }));
             panel.Add(Enum("Display filter", s.display, v => { s.display = v; Changed(); }));
 
@@ -332,6 +334,8 @@ namespace Quarantine
             b.Finished += r => bench.text = "Benchmark: " + r.Summary + "\n→ " + r.outPath;
             return b;
         }
+
+        static string ReachLabel(float v) => v >= GameSettings.UnlimitedShadeReach ? "Darkening reach: unlimited" : v <= GameSettings.DosShadeReach + 0.5f ? "Darkening reach: original (108 m)" : $"Darkening reach: {v:0} m";
 
         static Toggle Toggle(string label, bool value, System.Action<bool> set)
         {

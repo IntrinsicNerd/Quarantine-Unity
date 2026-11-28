@@ -24,7 +24,8 @@ namespace Quarantine.Editor
         {
             ["roofs"] = (s => s.roofFill = false, s => s.roofFill = true),
             ["depthshade"] = (s => s.depthShade = false, s => s.depthShade = true),
-            ["sky"] = (s => s.skyPanorama = false, s => s.skyPanorama = true),
+            ["reach_unlimited_vs_off"] = (s => s.depthShade = false, s => s.depthShadeReach = GameSettings.UnlimitedShadeReach), // must be 0% changed
+            ["sky"] =(s => s.skyPanorama = false, s => s.skyPanorama = true),
             ["all"] = (s => { s.roofFill = false; s.depthShade = false; s.skyPanorama = false; }, s => { }),
             // Frame 0 vs 16 phase steps later (1.4 s of the DOS clock); motion itself needs play mode.
             ["anim"] = (s => Object.FindAnyObjectByType<WallAnimator>()?.SetAnimate(false), s => Object.FindAnyObjectByType<WallAnimator>()?.Advance(16)),

@@ -1,13 +1,13 @@
 # Quarantine Port — Run State
-STATUS: NEEDS_USER         <!-- RUNNING | NEEDS_USER | DONE -->
-Current step: 20
+STATUS: RUNNING            <!-- RUNNING | NEEDS_USER | DONE -->
+Current step: 25
 Updated: 2026-11-27
 
 ## Next action
-Step 20 built and tested; waiting for the user to approve the Original-look pairs (see Open question). On approval: set defaults per answer, drop "under review" labels, step 20 DONE, commit "Step 20: fidelity gaps". Then Phase C step 25.
+Plan step 25 (Prompts/25_campaign_fares.md): read it with docs/ROADMAP.md, put its board here. Unity: C:/Unity/6000.6.10f1/Editor/Unity.exe.
 
 ## Open question
-Approve each step 20 Original-look change (roof fill, distance darkening + reach 108 m vs longer, sky panorama, animated walls, hiding missing images)? And can you check the open map questions in the running original (cells in docs/FORMATS.md Open questions 0, 0b, 1)? (Non-blocking: S10-T06 upscaling skipped pending the client.)
+(none blocking) S10-T06 texture upscaling skipped pending the client. Optional: check step 20 open map questions in the running original (FORMATS.md Open questions 0, 0b, 1).
 ## User input
 
 ## Human checks pending (user plays these; the runner does not wait on them)
@@ -43,7 +43,7 @@ Approve each step 20 Original-look change (roof fill, distance darkening + reach
 | 17 | 17_free_roam_fares.md | DONE | play-mode checks pending (see Human checks) |
 | 18 | 18_OPTIONAL_weapons_sandbox.md | DONE | user opted in 2026-11-27: after 17; includes hostile car guns |
 | 19 | 19_qol_toggles.md | DONE | |
-| 20 | 20_fidelity_gaps.md | IN_PROGRESS | user approves Original-look pairs per item |
+| 20 | 20_fidelity_gaps.md | DONE | user approved the looks; map questions open with locations; PCITY islands need off-road driving |
 | 21 | 21_music_jukebox.md | DONE | after 15; parallel with 16 |
 | 22 | 22_ai_profiles.md | DONE | Smart overtaking not built (noted in TRAFFIC.md) |
 | 23 | 23_clean_hud_and_guidance.md | DONE | WCITY ribbon fix: GuidanceTest PASS in all 5 districts | after 16, 17, 19 |
@@ -56,12 +56,6 @@ Approve each step 20 Original-look change (roof fill, distance darkening + reach
 ## Board (current step)
 | ID | Task | Owns | Deps | Owner | Status | Acceptance |
 |----|------|------|------|-------|--------|------------|
-| S20-T01 | Roof fill: DistrictMesh.BuildRoofs (Seabrook roofPatches/enclosedRoofCells), Roofs children + live toggle | Formats/DistrictMesh.cs, RoofTests, DistrictBuilder, DistrictRoot, GameSettings, PlayerUI | - | main | DONE (review) | RoofTests; before/after renders approved |
-| S20-T02 | Distance darkening: 16 palette remaps + DATA%d.DAT shade colour as Original depth cue (setting) | District shader, GameSettings | - | main | DONE (review) | before/after pairs approved |
-| S20-T03 | Sky panorama: *SKY.IMG upper 320x100 scrolling with heading; SCITY flat | sky renderer | - | main | DONE (review) | before/after pairs approved |
-| S20-T04 | Animated wall textures: ANIM%d.DAT on the shared phase clock | DistrictBuilder, shader | - | main | DONE (review) | frames cycle; pairs approved |
-| S20-T05 | Open map questions (KOBJECTS, wall images 12/13, SCITY ID 19, SCITY COLLDAT) settled against the running original | docs/FORMATS.md | - | main | PARTLY: locations listed, missing images hidden; original check pending (user) | each answered or open with evidence |
-| S20-T06 | Traffic gaps: PCITY islands, lane height along ramps from SupportZ | Traffic | - | main | DONE (ramps); PCITY islands open (off-road) | soaks pass; ramp cars follow floors |
 
 ## Lanes / active workers
 (decomp branch merged into main by the user, ed0700f; its sessions are idle)
@@ -133,3 +127,4 @@ Approve each step 20 Original-look change (roof fill, distance darkening + reach
 
 - 2026-11-27 main (laptop): pulled 70 commits (fixed empty origin/HEAD). Step 20 planned. S20-T01 roof fill in Formats: RoofTests PASS (0/23,496 lane nodes under a roof, 0 outside cells roofed; enclosed empty cells unroofed: JCITY 9, WCITY 88, SCITY 8 = no neighbour roof edge, as Seabrook). Unity licence lapsed on this machine: user to re-activate
 - 2026-11-27 main (laptop): S20-T01..T06 built. Distance darkening (DATA%d.DAT + EXE bands, reach slider 108 m = DOS), sky panorama (SKY.IMG upper half, gameplay palette, SCITY flat), animated walls (ANIM on the DOS phase clock), missing CITY sprites + wall images 12/13 hidden, lane heights from SupportZ (CITY floor mismatches 28 -> 14). 636 xUnit; drive, traffic, peds, guidance, fares, Boot + KCITY play tests PASS. NEEDS_USER: approve the look pairs; check the open map questions in the original
+- 2026-11-27 main (laptop): **Step 20 DONE**. User approved all looks; reach slider original (108 m) -> unlimited (verified = darkening off). Missing images confirmed to be in the original data (identical in CD install, CD image, DOS rip)

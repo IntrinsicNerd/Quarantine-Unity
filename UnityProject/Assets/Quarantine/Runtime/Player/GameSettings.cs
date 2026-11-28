@@ -79,16 +79,18 @@ namespace Quarantine
         public bool fog;
         public float fogDistance = 400f;
         public bool mipmaps = true;
-        [Tooltip("Step 20, under review: roofs on enclosed buildings (Seabrook's infill). The original never shows roofs (its camera stays below them).")]
+        [Tooltip("Step 20: roofs on enclosed buildings (Seabrook's infill). The original never shows roofs (its camera stays below them).")]
         public bool roofFill = true;
-        [Tooltip("Step 20, under review: Original mode darkens with distance toward the district's DATA%d.DAT colour, like the DOS 16 palette remaps.")]
+        [Tooltip("Step 20: Original mode darkens with distance toward the district's DATA%d.DAT colour, like the DOS 16 palette remaps.")]
         public bool depthShade = true;
-        [Tooltip("Metres at which distance darkening is complete. 108 = the DOS renderer (band 63 at 4·depth/110, 16 units per metre).")]
+        [Tooltip("Metres at which distance darkening is complete. 108 = the DOS renderer (band 63 at 4·depth/110, 16 units per metre); UnlimitedShadeReach or more = no darkening (unlimited view).")]
         public float depthShadeReach = DosShadeReach;
         public const float DosShadeReach = 63f * 110f / 64f;
-        [Tooltip("Step 20, under review: the district's *SKY.IMG panorama behind the city (SCITY: flat colour). Off = the plain dark sky.")]
+        /// <summary>The reach slider's top: unlimited, i.e. no distance darkening at all.</summary>
+        public const float UnlimitedShadeReach = 5000f;
+        [Tooltip("Step 20: the district's *SKY.IMG panorama behind the city (SCITY: flat colour). Off = the plain dark sky.")]
         public bool skyPanorama = true;
-        [Tooltip("Step 20, under review: wall textures cycle through their ANIM%d.DAT frames on the original's clock. Off = first frame.")]
+        [Tooltip("Step 20: wall textures cycle through their ANIM%d.DAT frames on the original's clock. Off = first frame.")]
         public bool animatedWalls = true;
         public float renderScale = 1f;
         public LightingPreset lighting = LightingPreset.Original;   // the Visual Mode
@@ -227,7 +229,7 @@ namespace Quarantine
                 {
                     Shader.SetGlobalColor("_QuarantineShadeColor", dr.shadeColor);
                     Shader.SetGlobalFloatArray("_QuarantineShadeBands", dr.shadeBands);
-                    Shader.SetGlobalFloat("_QuarantineShadeScale", 63f / Mathf.Max(10f, depthShadeReach));
+                    Shader.SetGlobalFloat("_QuarantineShadeScale", depthShadeReach >= UnlimitedShadeReach ? 0f : 63f / Mathf.Max(10f, depthShadeReach)); // 0 = band 0 = no blend
                     shadeOn = depthShade;
                 }
             }

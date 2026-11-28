@@ -1,11 +1,11 @@
 # Progress
 
-## Step 20: fidelity gaps — IN REVIEW (2026-11-27): built and tested, waiting for the user's approval of the Original-look pairs
-Each item has a live toggle in **Settings ▸ Graphics** (marked "under review"); all default **on**. Pairs: `Quarantine.Editor.FidelityTest.ShotsBatch -outDir <dir>` (street / high / oblique per district; images contain game art, keep them out of the repo).
+## Step 20: fidelity gaps — DONE (2026-11-27)
+**The user approved all Original-look changes** (2026-11-27). Each item has a live toggle in **Settings ▸ Graphics**; all default **on**. Pairs: `Quarantine.Editor.FidelityTest.ShotsBatch -outDir <dir>` (street / high / oblique per district; images contain game art, keep them out of the repo).
 
 **Done**
 - **Roof fill** (T01): Seabrook's `roofPatches` + `enclosedRoofCells` (MIT) ported into `DistrictMesh.BuildRoofs()`, separate from `BuildCell` so lanes, walkways and `SupportZ` never see roofs. Built into per-chunk `Roofs` children (no collider) so the toggle is live. Street views are pixel-identical (the original's camera is below roofs); high and oblique views lose the sky showing through building tops.
-- **Distance darkening** (T02): Formats `DistrictRender` reads the DATA%d.DAT shade colour and SKIPIT.EXE's 16 remap weights (DS:8C5A) and 64 depth bands (DS:8C7A) (offsets from Seabrook, values checked: weights 0–15, bands 0→15). Shader keyword `QUARANTINE_DEPTHSHADE` (district and vehicle shaders, Original mode only): band = min(4·depth/110, 63), blend toward the shade colour by weight/16. **Darkening reach** slider: 108 m = the DOS renderer (where its 7×7-cell view ends); larger keeps more of the unlimited draw distance.
+- **Distance darkening** (T02): Formats `DistrictRender` reads the DATA%d.DAT shade colour and SKIPIT.EXE's 16 remap weights (DS:8C5A) and 64 depth bands (DS:8C7A) (offsets from Seabrook, values checked: weights 0–15, bands 0→15). Shader keyword `QUARANTINE_DEPTHSHADE` (district and vehicle shaders, Original mode only): band = min(4·depth/110, 63), blend toward the shade colour by weight/16. **Darkening reach** slider from **original (108 m, default)**, where the DOS renderer's 7×7-cell view ends, up to **unlimited** (no darkening; verified pixel-identical to darkening off).
 - **Sky panorama** (T03): the upper 320×100 of `*SKY.IMG` through the gameplay palette (as SKIPIT), on a camera-following sphere drawn first (`Quarantine/SkyPanorama`, `SkyPanorama.cs`, works in the rear-view inset). Wraps once around 360° (Seabrook); vertical placement from the DOS projection (horizon mid-screen, top row at slope 100/256). SCITY (panorama flag 0) gets the palette entry nearest its shade colour.
 - **Animated walls** (T04): materials with TEXTURE flag 4 take ANIM%d.DAT rows in bank/image order; wall vertices carry the slot (uv1.w), `WallAnimator` runs the DOS phase clock (0x3609C: a phase step every 3 ticks at 35 Hz; a sequence advances when `phase & mask == 0`). Slots per district: CITY 8, KCITY 8, PCITY 3, JCITY 10, WCITY 7, SCITY 1.
 - **Missing images** (T05, partly): placements and wall textures the bank doesn't have (14 CITY placement records used by hundreds of cells; 7 wall refs to images 12/13) are no longer drawn, as Seabrook does: the magenta squares all over Old Kemo are gone. The debug-tiles import still shows magenta; unresolved walls keep their colliders.
@@ -17,9 +17,10 @@ Each item has a live toggle in **Settings ▸ Graphics** (marked "under review")
 - Traffic floor mismatches (1-minute soak, before → after): CITY 28 → 14, KCITY 3 → 3, PCITY 0 → 0, JCITY 5 → 5, WCITY 5 → 2.
 - Before/after pairs rendered for every item in all six districts and looked at.
 
-**Needs the user**
-- Approve (or reject) each Original-look change: roof fill, distance darkening (and its reach: 108 m original, or longer), sky panorama, animated walls, hiding the missing images.
-- Check in the running original (`tools/run_original.bat`), at the cells listed in FORMATS.md Open questions 0, 0b, 1: what is drawn where the CITY placements and wall images 12/13 are missing, what SCITY's block-ID-19 cells look like, and whether the Underground has traffic or pedestrians. Also the sky: how far it scrolls per turn and how high the skyline sits.
+**Why images are missing:** not a ripping problem. `OBJECTS.SPR`, `WALL2.SPR`, `JWALL6.SPR`, `CITY.BLK` and `SCITY.BLK` are byte-identical (SHA-1) in the CD install, the extracted CD and the DOS release, and every byte of each parses. The original's own data points past the end of complete files: CITY.BLK placement records use OBJECTS.SPR images 23–48 when it holds 23 (0–22), three wall materials ask for images 12/13 of 12-image banks, and SCITY.MAP uses block ID 19 with no BLK slot. Most likely authoring leftovers (art removed or renumbered after the maps were built). What the DOS engine shows there is still to be seen in the running game.
+
+**Optional user check**
+- In the running original (`tools/run_original.bat`), at the cells listed in FORMATS.md Open questions 0, 0b, 1: what is drawn where the CITY placements and wall images 12/13 are missing, what SCITY's block-ID-19 cells look like, and whether the Underground has traffic or pedestrians. Also the sky: how far it scrolls per turn and how high the skyline sits.
 
 **Open / not done**
 - **PCITY small islands:** still no cars on lane islands under 40 nodes. The step 11 decode says PCITY's off-road kinds (4X4SPR1, OFF2) drive the parkland (COLLDAT 14) that joins them; porting off-road driving is a feature of its own.
