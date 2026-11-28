@@ -7,6 +7,7 @@ namespace Quarantine
     {
         public float throttle, steer;
         public bool hop;
+        public bool direct; // step 30: an analog wheel sets the steering straight, skipping the key ramp
     }
 
     /// <summary>
@@ -128,7 +129,8 @@ namespace Quarantine
 
             // Steering wheel (driving.js:392-403): ramp toward the input, extra centring when countersteering.
             float target = Mathf.Sign(input.steer) * Mathf.Pow(Mathf.Abs(Mathf.Clamp(input.steer, -1, 1)), t.steerCurve);
-            if (Mathf.Abs(target) > 0.01f)
+            if (input.direct) steering = target;
+            else if (Mathf.Abs(target) > 0.01f)
             {
                 if (steering * target < 0) steering = Mathf.MoveTowards(steering, 0, t.centreRate * dt);
                 steering = Mathf.MoveTowards(steering, target, t.steerRate * dt);

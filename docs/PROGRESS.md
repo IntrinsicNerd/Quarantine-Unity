@@ -1,5 +1,21 @@
 # Progress
 
+## Steering wheel support (2026-11-28, user request after step 29)
+**Done**
+- `WheelInput.cs`: any axis of any connected device (not the keyboard or mouse) can be calibrated as steering, accelerator and
+  brake. Each stores the control path and its rest and full values, so inverted, 0..1, -1..1 and combined-pedal axes all work.
+- Settings ▸ Wheel: *Set up wheel* snapshots everything at rest, then per step waits for a return to rest and takes the axis
+  that moves furthest and holds for 1 s. Skip per step, Clear, and a live steer/throttle readout.
+- Driving: the wheel wins unless a key or pad is pushed further. *Direct steering* (default on) sets the cab's steering straight
+  from the wheel, skipping the original's 2.04/s key ramp (`HovercabInput.direct`).
+- Wheels in Xbox mode keep working through the existing pad bindings.
+
+**Verified**
+- `WheelTest.RunBatch`: mapping, the set-up steps on made-up samples, and a virtual Input System joystick (found, read, unplugged).
+
+**Unverified (needs a real wheel)**
+- How real wheels expose their axes (HID names, pedal ranges), and the driving feel. No force feedback.
+
 ## Step 29 (Phase D): release polish — gamepad, accessibility, README (2026-11-28)
 Plan: `Prompts/29_release_polish.md`.
 

@@ -151,6 +151,9 @@ namespace Quarantine
         public List<MusicFolder> musicFolders = new List<MusicFolder>(); // custom music: any number of folders (albums), each scanned with its subfolders
         // Map and radar (step 16)
         public float radarRange = 150f;        // m, dash radar radius
+        // Steering wheel (step 30, our design): calibrated axes (Settings ▸ Wheel); direct = the cab follows the wheel with no ramp
+        public WheelAxis wheelSteer = new WheelAxis(), wheelThrottle = new WheelAxis(), wheelBrake = new WheelAxis();
+        public bool wheelDirect = true;
         public bool colourBlindRadar;          // step 29: cars blue instead of red on both radars (red/yellow is the hard pair for red-green colour blindness)
         // Free Roam fares (step 17): no story, nothing fails
         public bool fares = true;              // off = hailers do not wave and nobody gets in

@@ -119,6 +119,12 @@ namespace Quarantine
             {
                 input.throttle = throttle.ReadValue<float>();
                 input.steer = steer.ReadValue<float>();
+                if (WheelInput.TryRead(Settings, out var ws, out var wt))
+                {
+                    // the wheel wins unless a key or the pad is pushed further (step 30)
+                    if (Mathf.Abs(ws) >= Mathf.Abs(input.steer)) { input.steer = ws; input.direct = Settings.wheelDirect; }
+                    if (Mathf.Abs(wt) > Mathf.Abs(input.throttle)) input.throttle = wt;
+                }
                 input.hop = hopQueued;
             }
             ApplyCabSettings();
