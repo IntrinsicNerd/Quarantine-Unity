@@ -1,10 +1,10 @@
 # Quarantine Port — Run State
 STATUS: RUNNING            <!-- RUNNING | NEEDS_USER | DONE -->
-Current step: 28
+Current step: -
 Updated: 2026-11-27
 
 ## Next action
-Step 28 in progress: work the board top to bottom. Unity: laptop C:/Unity/6000.6.10f1/Editor/Unity.exe; desktop C:/Program Files/Unity/Hub/Editor/6000.6.10f1/Editor/Unity.exe.
+Wait for the user: Phase A and C steps are all done (28 finished). Remaining: Phase D release polish (ROADMAP), the human checks above, and the open questions in FORMATS.md / DECOMP_LOG.md.
 
 ## Open question
 (none blocking) S10-T06 texture upscaling skipped pending the client. Optional: check step 20 open map questions in the running original (FORMATS.md Open questions 0, 0b, 1).
@@ -18,6 +18,7 @@ Step 28 in progress: work the board top to bottom. Unity: laptop C:/Unity/6000.6
 - **Step 19 QoL:** Handling Original: steer hard and brake into turns, slide feels right and not too strong (F3 shows drift angle); wall bounce head-on at Original vs Soft; rear-view inset in both HUD modes, your window size and stretched dash, covers nothing needed; hold B to look back (keyboard and pad); V chase camera follows through turns/drift and the cab sprite looks right from all angles; fare subtitles on Large are readable (never rendered in a batch: IMGUI); hint line ends with "B look back / V cockpit/chase".
 - **Step 23 clean HUD + guidance:** H to Clean HUD, drive: corners update, radar rotates with the cab; Settings > HUD scale/opacity/per-element toggles; integrity < 25 % warning blinks (steady with Dash flashes off); guidance Both: pick up a fare, follow ribbon + arrow, leave the route on purpose and it re-plans; Tab map shows the route; rear-view inset on: arrow sits under it in both HUD modes. Known: F3 debug overlay overlaps the integrity corner; arrow looks only 12 m ahead (turns late at speed); first route from an open street cell can start at a lane off to the side; first plan can hitch ~100 ms.
 - **Step 22 AI profiles:** Settings > Gameplay: all four profiles in Car AI and Pedestrian AI, Aggression source, quiet/decay rows; switch live while driving. Reactive: kill peds and ram cars, HEAT bar and F3 line rise; stop for the quiet time and heat falls, hostiles calm. Ram/shoot a car that is chasing you: heat must not rise. Smart: one car boxes you in while another rams; peds scatter sideways, gather at a wreck, wave when you slow at a kerb. Gentle: tailgate 2 s and the car pulls aside; peds never step out in front. Original/Smart hostiles no longer pop sideways at walls/junctions or drive on the walkway (a small change to Original's feel).
+- **Step 28 story:** Title > New campaign: intro (4 stills, INTRO animation, text over its last frame) draws, then KCITY loads; Esc/Enter/click skips a section, holding a key skips all. Pause > Save / Load in a campaign (not in Free Roam): slot summaries, Save here, Load. Crash to 0 % in a campaign: blast, then GAME OVER; both buttons work and Esc does not restart the world behind it. Title > Continue campaign picks the newest save. Finish WCITY: END.FLI, stills, ending text over ENDSS4, 4 credit pages, then the title. Settings > Gameplay "Campaign: accept alternate passwords": alternate spellings (and the numeric international codes) only open with it on. Compare FLI/scroll pace with the original if you can.
 - Older: step 13-15 play-mode feel partly checked; wall guns not yet seen.
 
 ## Steps
@@ -51,17 +52,17 @@ Step 28 in progress: work the board top to bottom. Unity: laptop C:/Unity/6000.6
 | 25 | 25_campaign_fares.md | DONE | special jobs hook for step 27 (cooldown < 0); board within 4 m of a fare |
 | 26 | 26_shops_and_bays.md | DONE | enemy projectiles unified in HazardSystem; most items fly like step 18 stand-ins |
 | 27 | 27_special_jobs.md | DONE | kinds 10-13 ship (FORMATS Q27); targets stand still; 10/12/13 kill-job stand-ins; hoverboy stand-in |
-| 28 | 28_story_saves_and_cutscenes.md | IN_PROGRESS | |
+| 28 | 28_story_saves_and_cutscenes.md | DONE | game-over screen is our design (original path not decoded); .GAM import skipped |
 
 ## Board (current step)
 | ID | Task | Owns | Deps | Owner | Status | Acceptance |
 |----|------|------|------|-------|--------|------------|
 | S28-T00 | Contract: Cutscene.PlayIntro/PlayEnding(done) stub | Runtime/Cutscene.cs | - | main (desktop) | DONE | compiles |
-| S28-T01 | Saves: CampaignState (+ integrity) JSON slots in persistentDataPath, autosave on district entry, pause-menu Save/Load (Campaign); .GAM import skipped (no occupied original save to verify) | CampaignSaves.cs, CampaignDirector, PlayerUI, QuarantineBoot | T00 | subagent:story | IN PROGRESS | save/load round trip identical |
-| S28-T02 | Cutscenes: Formats FLI chunk decoder (checked vs ffmpeg), cutscene player: intro (INTRO.FLI + opening text), ending (END.FLI, ENDSS2-4, ending text, CRED1-4) | Formats/FliDecoder.cs (+tests), Runtime/Cutscene.cs, Editor/CutsceneTest.cs | T00 | subagent:cutscene | IN PROGRESS | first/last frames decode; LOOK intro frame, text scroll, credit |
-| S28-T03 | Game over: Campaign cab wreck -> game over screen, load last save / title; job clock out stays a job failure (0x2FBDC is a HUD ticker message, not game over) | GameOver in CampaignDirector | T01 | subagent:story | IN PROGRESS | wreck -> game over -> load restores |
-| S28-T04 | Passwords: optional setting accepting BACKLOG B3 spellings; original exact match default | Campaign exit, GameSettings | - | subagent:story | IN PROGRESS | variants accepted only with the setting |
-| S28-T05 | CampaignTest.StoryBatch + LOOK | Editor/CampaignTest.Story.cs | T01-T04 | subagent:story | IN PROGRESS | batch PASS |
+| S28-T01 | Saves: CampaignState (+ integrity) JSON slots in persistentDataPath, autosave on district entry, pause-menu Save/Load (Campaign); .GAM import skipped (no occupied original save to verify) | CampaignSaves.cs, CampaignDirector, PlayerUI, QuarantineBoot | T00 | subagent:story | DONE | save/load round trip identical |
+| S28-T02 | Cutscenes: Formats FLI chunk decoder (checked vs ffmpeg), cutscene player: intro (INTRO.FLI + opening text), ending (END.FLI, ENDSS2-4, ending text, CRED1-4) | Formats/FliDecoder.cs (+tests), Runtime/Cutscene.cs, Editor/CutsceneTest.cs | T00 | subagent:cutscene | DONE | first/last frames decode; LOOK intro frame, text scroll, credit |
+| S28-T03 | Game over: Campaign cab wreck -> game over screen, load last save / title; job clock out stays a job failure (0x2FBDC is a HUD ticker message, not game over) | GameOver in CampaignDirector | T01 | subagent:story | DONE | wreck -> game over -> load restores |
+| S28-T04 | Passwords: optional setting accepting BACKLOG B3 spellings; original exact match default | Campaign exit, GameSettings | - | subagent:story | DONE | variants accepted only with the setting |
+| S28-T05 | CampaignTest.StoryBatch + LOOK | Editor/CampaignTest.Story.cs | T01-T04 | subagent:story | DONE | batch PASS |
 
 ## Lanes / active workers
 (decomp branch merged into main by the user, ed0700f; its sessions are idle)
@@ -141,3 +142,4 @@ Step 28 in progress: work the board top to bottom. Unity: laptop C:/Unity/6000.6
 - 2026-11-27 main (laptop): **Step 27 DONE**. Formats Jobs.cs (MISSIL, A/B jobs by position, JobRules; 3 tests), JobSystem (kinds 1,3,5-13), FareSystem job offers/A-B/pay/progress, last job = password + fares stop. JobsBatch PASS (all 11 shipped kinds); data finding: kinds 10-13 ship, B blocks mislabelled, FARE1 5/7-line blocks (FORMATS Q27). 651 xUnit; all regression batches PASS
 - 2026-11-27 main (laptop): pushed step 27. Step 28 planned. Finding: 0x2FBDC(3) = HUD ticker message (DS:137AA, strings DS:7164), not a game over; job clock out ends the job only
 - 2026-11-27 main (desktop): pulled steps 20, 25-27 and the step 28 plan. Step 28 split into two lanes: cutscene (T02) and story (T01, T03-T05), with the Cutscene stub as the contract
+- 2026-11-27 main (desktop): **Step 28 DONE** (16800ac cutscenes, db86298 saves/game over/passwords). Main re-ran: 657 xUnit, StoryBatch 7/7, CutsceneTest, FoundationBatch PASS, cockpit byte-identical; ending text frame looked at. Behaviour change: the numeric international exit codes now also need the alternate-passwords setting (default off)
