@@ -821,7 +821,7 @@ Prompt: `Prompts/DECOMP_FOLLOWUP.md`. Confidence per line.
   - **The cab hits a car's back:** the car loses min(cab velocity / 64, 5) hit points. A stopped car spins out (sub-state 8); a car going the same way is pushed (+2 speed) and the cab drops to 1/16 speed. **No cab damage.**
   - **Head-on:** both stop. The car loses that same amount and goes to sub-state 19; the cab gets a camera jolt (`0x32068`). **No cab damage.**
   - **A car rear-ends the cab:** the cab is shoved forward by the car's speed × 8. **No damage.**
-  - **Side hit:** the only car contact that hurts. It costs **(the car's mass word `+0x86` / 10) × (the car's speed `+0x6C` / 4)** points, with a shake when the car's speed is above 8.
+  - **Side hit:** the only car contact that hurts. It costs **(the car's mass / 10) × (the car's speed / 4)** points, with a shake when the car's speed is above 8. (Corrected 2026-11-28: the mass is the word at `+0x68` (linear `0x8FC88`), which `init_enemy_vehicle_from_enemy_enc` (`0x1759C`) copies from word 2 of the vehicle type's ENEMY.ENC record (`DS:36AA + 10·type`, values 7–100). The speed is the word at `+0x4C` (linear `0x8FC6C`). `EnemyTables.Mass` reads the mass.)
 - **Other damage** through `0x31F88`:
   - push blocks (class 0, `0x4DCC4`): 12 points while the block moves, else a bounce;
   - mines and hazards (classes 5/6/8/10);
@@ -999,6 +999,15 @@ Prompt: `Prompts/DECOMP_FOLLOWUP.md`. Addresses here are linear (DS:xxxx = 0x800
   - the gravity steps (+1 per frame), the volley and trail tables (one entry per frame), the animation tables and the 22-cal's 1 ammo per 8 frames;
   - the save-restored PIT clock `DS:137CE` is separate: it counts 18 ticks to a second.
 - **So `TrafficTuning.originalFrameRate` matters exactly for the raw-frame list above.** The value itself can only be measured (see "user checks").
+
+### Sound and crack tables (read while porting, Verified)
+- **The sound index** (`play_indexed_sound_effect` `0x4A865`) indexes the 44-entry VOC name table at `DS:BF36` (`load_voc_effect_bank` `0x4A63A`):
+  - 0 44MAG, 1–3 AARGH1–3, 9 GATEOPEN, 10 SPINNER, 13 STAMP, 15 HORN, 16 IMPACT;
+  - 36/37 EXPLO1/2, 39 OFFGRID, 43 ENG7.
+  - So the game-over picture plays STAMP.VOC, and each screen crack plays 44MAG.VOC.
+- **Cracks:** `0x3EE34` draws DAMAGE.SPR at x = word `DS:A004 + 4i`, y = word `DS:A006 + 4i`. That gives (30,100) (50,80) (90,84) (120,90) (140,100) (170,107) (190,120) (210,137) (230,111) (260,90).
+  - The sprite frame comes from `DS:F990`, set at run time (Unknown; the port uses frame 0).
+  - It draws only when the view mode `DS:13924` is 2 (Likely: the cockpit).
 
 ### User checks (follow-up 1–11, in the running original)
 1. **Frame rate:**

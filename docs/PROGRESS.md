@@ -1,5 +1,35 @@
 # Progress
 
+## Decomp follow-up ports: game over, crash damage, ped hits, kind 13, sky — DONE (2026-11-28)
+Ported the Verified items from `Prompts/DECOMP_FOLLOWUP.md` (decoded in DECOMP_LOG "follow-up 1–5" to "8–11"), one commit each.
+
+**Done**
+- **Kind 13 (ZOO)** wins at **40** kills (`JobRules.KillQuota`). Kinds 10 and 13 have a 5:00 job clock.
+- **Sky** (`SkyPanorama.shader`): screen-space like DOS. The 320-pixel image spans one 320-pixel DOS screen (eye 256 from it) and repeats every 90° of turn. DOS scrolls in 4-pixel steps; we scroll smoothly.
+- **Crash damage** (`CabDamage`, Settings ▸ Gameplay ▸ "Crash damage", default Original):
+  - Walls: a head-on hit (within 45° of the normal) costs velocity >> 7 points of 400 (68 m/s = 1%); a glancing hit costs nothing.
+  - Cars: only side hits cost points, (mass / 10) × (car speed value / 4), with the mass from ENEMY.ENC (`EnemyTables.Mass`). The side test is our stand-in (headings more than 45° apart).
+  - "Ours" keeps step 13's curve.
+- **Pedestrian hits** (`PedHits.cs`, Settings ▸ Gameplay ▸ "Pedestrian hit rule", default Original): every contact kills (no shove) and halves the cab's speed. Peds gib from 22.6 m/s and fall below that. "Ours" keeps step 14's rule.
+- **Game over** (`GameOverSequence.cs`):
+  - the EXE's "GAME OVER" string at DOS (96, 88);
+  - 10 DAMAGE.SPR cracks, one per 1/12 s, with 44MAG.VOC (cockpit view only), then 20 more steps;
+  - FOLDERF5.IMG for 120 retraces, then FOLDERF6.IMG with STAMP.VOC until any key;
+  - then our menu (load the last save, or the title), standing in for the original's options menu.
+
+**Verified**
+- Formats tests: 657 pass.
+- `CrashTest`: PASS, with new checks for the original rule (head-on 68 m/s = 1.00%, 15 m/s = 0, 60° glancing = 0).
+- `PedHitTest`: PASS, with new checks for the original rule (2/5/15 m/s all kill and fall, no shoves; 30 m/s gibs).
+- `CampaignTest.StoryBatch`: PASS (the sequence reaches FOLDERF6 after 10 cracks).
+- `FidelityTest` sky shot in WCITY renders the panorama.
+
+**Unverified (our stand-ins)**
+- The crack sprite frame (0), its anchor (top-left) and the text's ink colour (white).
+- The sky's scroll direction.
+- The car side-hit test.
+- Whether a parked cab kills a ped who walks into it (we still need 0.5 m/s).
+
 ## Step 28 (story part, S28-T01/T03/T04/T05): saves, game over, passwords — DONE (2026-11-27)
 **Done**
 - **Saves** (`CampaignSaves.cs`, our design): JSON of `CampaignState` plus the cab's integrity (`CampaignState.integrity`), one file per slot in `Application.persistentDataPath/Saves` (`save_auto.json`, `save_1…3.json`; written to a temp file, then replaced). The autosave is written on every district entry (not in the SCITY tunnel). Pause ▸ **Save / Load** (Campaign only; replaces "Change district" there): each slot's summary with Save here / Load. Title ▸ Continue campaign loads the newest slot (the old PlayerPrefs copy is the fallback). A load puts its integrity back on the cab. Batch mode (the test harnesses) writes to `%TEMP%/QuarantineTestSaves` instead, so tests never touch the player's saves.
