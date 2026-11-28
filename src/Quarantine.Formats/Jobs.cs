@@ -94,6 +94,8 @@ namespace Quarantine.Formats
         public const int BoxDone = 2;
         /// <summary>RING O TREES (kind 6): won after 30 kills; the spawner drops up to 60, one every 5/12–9/12 s.</summary>
         public const int RingKills = 30, RingMaxDrops = 60;
+        /// <summary>Kills to win a kill job: 40 for kind 13 (ZOO, 0x211DC), 30 for kinds 6, 10 and 12 (DECOMP_LOG "follow-up 6–7").</summary>
+        public static int KillQuota(int kind) => kind == 13 ? 40 : RingKills;
         public const float RingDropMin = 5f / 12f, RingDropMax = 9f / 12f;
         /// <summary>Bomb run (kind 5): the bomb going off in the cab does 100 damage (cab scale 400).</summary>
         public const int BombInCabDamage = 100;
@@ -101,8 +103,9 @@ namespace Quarantine.Formats
         /// alignment from index 1).</summary>
         public const int LumpCount = 15, LumpOriginX = 0x4700, LumpOriginY = 0x2B00;
 
-        /// <summary>The job clock (minutes:seconds, ticked once per second): kind 3 30:00, kinds 8 and 9 5:00, the others 50:00.</summary>
-        public static int ClockSeconds(int kind) => kind == 3 ? 30 * 60 : kind == 8 || kind == 9 ? 5 * 60 : 50 * 60;
+        /// <summary>The job clock (minutes:seconds, ticked once per second): kind 3 30:00; kinds 8, 9, 10 and 13 5:00 (10 and 13:
+        /// 0x20F98, 0x211DC); the others 50:00.</summary>
+        public static int ClockSeconds(int kind) => kind == 3 ? 30 * 60 : kind == 8 || kind == 9 || kind == 10 || kind == 13 ? 5 * 60 : 50 * 60;
 
         /// <summary>Extra seconds on the fare limit: kind 3 + count × 30, kind 8 + 30, kinds 6, 10, 12, 13 + 60.</summary>
         public static int ExtraLimitSeconds(int kind, MissilRecord r) =>

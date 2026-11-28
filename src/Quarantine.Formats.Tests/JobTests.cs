@@ -31,6 +31,9 @@ public class JobTests
         Assert.Equal(50 * 60, JobRules.ClockSeconds(1));
         Assert.Equal(30 * 60, JobRules.ClockSeconds(3));
         Assert.Equal(5 * 60, JobRules.ClockSeconds(8));
+        Assert.Equal(5 * 60, JobRules.ClockSeconds(13));
+        Assert.Equal(40, JobRules.KillQuota(13));
+        Assert.Equal(30, JobRules.KillQuota(10));
         Assert.Equal(15, JobRules.LumpPositions().Count());
         Assert.Equal((0x4700 + 4 * 512, 0x2B00 + 2 * 512), JobRules.LumpPositions().Last());
     }
