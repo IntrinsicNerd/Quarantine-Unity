@@ -1,9 +1,11 @@
 # Quarantine (1994): KEMO City in Unity
 
 A Unity remake of the city of KEMO from *Quarantine* (Imagexcel / GameTek, 1994), rebuilt from the original game files.
-It runs at modern resolutions with unlimited draw distance, and the streets have ambient traffic and pedestrians.
-This release is a **free-drive mode**: drive the hovercab or fly around any of the six districts. Fares, missions, shops
-and combat aren't in this version.
+It runs at modern resolutions with unlimited draw distance, and the streets have traffic and pedestrians. There are two modes:
+- **Campaign:** the original story. The intro, fares and money, the special jobs, the shops and bays, district passwords,
+  saves, the game-over sequence and the ending. Rules decoded from the original are the defaults; Settings ▸ Gameplay
+  lists the ones you can switch to our own versions.
+- **Free Roam:** drive the hovercab or fly around any of the six districts, with optional fares, weapons and hostile traffic.
 
 > **No game assets are included.** This repository and its builds contain only our code. You need your own copy of
 > Quarantine (the CD version, or the DOS version). The game reads its maps, textures, sprites and sounds from your copy
@@ -20,30 +22,48 @@ of the CD that includes the audio tracks (an `.iso` has none). You can also pick
 If you have the `.nrg` image, the Explorer's **Tools ▸ NRG → cue/bin** converts it.
 
 ## Controls
-| Key | Action |
-|---|---|
-| Arrows / WASD | Drive (in fly mode: move) |
-| Mouse | Look (fly mode) |
-| Z | Hop |
-| F1 | Free-fly camera on/off (the cab stays put) |
-| F2 | Switch cab ↔ fly (leaving fly drops the cab where the camera is) |
-| F3 | Debug HUD (FPS, cell, block, traffic/peds, audio) |
-| F4 | Show the traffic lane graph |
-| H | Original dashboard ↔ clean view |
-| C | Next music track |
-| Esc | Settings |
+| Keyboard / mouse | Gamepad | Action |
+|---|---|---|
+| W / S or ↑ / ↓ | Right / left trigger | Throttle / brake (fly mode: W A S D move) |
+| A / D or ← / → | Left stick | Steer |
+| Mouse | Right stick | Look (fly mode) |
+| Q / E | Left / right bumper | Down / up (fly mode) |
+| Left Shift | Left stick click | Fast (fly mode) |
+| Z | A | Hop |
+| Ctrl / left mouse | X | Fire |
+| Alt | B | Next weapon |
+| Space | Right bumper | Roof gun (campaign) |
+| Tab | Left bumper | Nitro (campaign) |
+| E | D-pad left | Drop (bomb and box-drop jobs) |
+| B (hold) | Right stick click | Look back |
+| V | D-pad up | Cockpit ↔ chase view |
+| M (Tab in Free Roam) | D-pad down | Map: pan with the arrows or the stick, zoom with + / − or the bumpers, close with Esc or B |
+| H | Y | Original dashboard ↔ clean HUD |
+| C / X | D-pad right / – | Next / previous music track |
+| Esc | Start | Pause menu (the d-pad or stick moves through it, A selects) |
+| F1 | – | Free-fly camera on/off (the cab stays put) |
+| F2 | Back | Switch cab ↔ fly (leaving fly drops the cab where the camera is) |
+| F3 / F4 | – | Debug HUD / the traffic lane graph |
 
-## Settings (Esc)
+In a shop, the arrows (or the d-pad/stick) move, Enter (or A) buys, Esc (or B) leaves, and F1–F7 jump to a tab. Any key, a
+click or a gamepad button skips a cutscene section or closes a passenger screen; holding one skips the whole cutscene.
+
+## Settings (Esc ▸ Settings)
 - **Display:** resolution, window mode, VSync, frame cap.
-- **Camera:** FOV, draw distance, HUD style, stretched dashboard.
-- **Graphics:** fog, mipmaps, render scale, lighting.
-- **World:** district (reloads), traffic density/radius/max, pedestrian density/radius/max, lane graph.
-- **Audio:** master/effects/music volume, music source (Off / CD / own folder), CD image path, music folder.
+- **Camera:** FOV, draw distance, dashboard style and stretch, radar range, the colour-blind radar.
+- **HUD:** clean-HUD scale, opacity and elements, route guidance.
+- **Graphics / Enhanced:** Original (pixel-faithful) or Enhanced lighting, fog, mipmaps, render scale, retro display filters.
+- **Gameplay:** cab durability, crash and pedestrian rules (Original = decoded from the game), car and pedestrian AI profiles,
+  hazards, fares, weapons, handling, the rear-view mirror, subtitles.
+- **Accessibility:** screen shake and the dash's low-integrity flashes can be turned off (Gameplay); the colour-blind radar
+  draws cars blue instead of red (Camera); subtitles for fare speech come in sizes up to Large (Gameplay); the clean HUD scales (HUD).
+- **World:** traffic and pedestrian density, radius and maximum.
+- **Audio:** volumes, CD music, your own music folders, and the jukebox order (Shuffle / In order / Repeat one).
 
-Settings are saved per user (Unity PlayerPrefs).
+Settings are saved per user (Unity PlayerPrefs). Campaign saves are JSON files in `%USERPROFILE%\AppData\LocalLow\Quarantine Port\Quarantine\Saves`.
 
 ## Building from source
-Setup is in [docs/SETUP.md](docs/SETUP.md): Unity 6000.0.45f1, the .NET SDK, and `QUARANTINE_DOS_DIR` pointing at your copy of the game.
+Setup is in [docs/SETUP.md](docs/SETUP.md): Unity 6000.6.10f1, the .NET SDK, and `QUARANTINE_DOS_DIR` pointing at your copy of the game.
 - Windows x64 build: close the Unity editor, then run `powershell -ExecutionPolicy Bypass -File tools\build.ps1`. The script builds into
   `Builds\Win64\`, then scans the output for original game file types and data headers, and fails if it finds any.
 - The build contains only `Assets/Quarantine/Scenes/Boot.unity`. The build fails if any scene in it depends on `Assets/_Imported/`
