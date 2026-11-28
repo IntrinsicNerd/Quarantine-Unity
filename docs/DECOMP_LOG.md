@@ -321,7 +321,7 @@ Builds on Seabrook's notes on pickup and fare selection (SB README:173-182). Add
 8. **Payout.** The fare counts into the cash 5 per frame (1 per frame below 5). The passenger actor is then retired. A late special job marks its alternate record (`0x45B58`); otherwise the special index advances (`0x45B18`) and `DS:38E2` (fares done, Likely) increments.
 
 **Special jobs** (`update_special_job_state` `0x4601C`; job records from FARE%d.ENC and `MISSIL%d.IMG` via `load_missil_job_record` `0x454E8`):
-- A minutes:seconds job clock (`DS:38F4`/`38FA`, 59 s per minute). When it runs out, the game-over path `0x2FBDC(3)` runs.
+- A minutes:seconds job clock (`DS:38F4`/`38FA`, 59 s per minute). When it runs out, the job is cancelled (mission state `DS:390A` and the kill count = 0) and ticker message 3 is shown (`0x2FBDC(3)`): the job fails, play goes on (corrected 2026-11-28; it is not a game over).
 - The target is a cell box (`DS:3902..38FA` × `38FE..38F4`). Results: 1 = failed (the cab takes 100 damage via `0x31F88`), 2 = done (`0x466C4`), 4 = time up.
 - The job kinds 0–12 in the map screen switch set the mission state `DS:390A`, e.g. kind 2 adds 30 s per item, kind 7 adds 30 s.
 - `DS:38DC` starts at 60 (`initialize_district_for_play`) and is re-read from the job file. Ambient fares only spawn while it is non-zero (`marker_init_m60_m63`). Its meaning is **Unknown** (a quota or a day clock, Likely).
@@ -463,7 +463,7 @@ There is no script language. A mission is a **special fare**: a dialogue line in
 | 9 | DUMP A LUMP | Spawner `0x4F524` (state 9, count 15, clock 5:00) | Unknown |
 | 2, 4, 10–13 | none in the shipped files: 2 and 4 have no setup; 11 is a box drop (state 2, win if dropped inside the box); 10 and 13 use fixed-position droppers (`0x2106C`/`0x212B0`); 12 is a pedestrian crowd (`0x20AC8`); 10, 12 and 13 add +60 s | | |
 
-- **Job clock:** `DS:38FA` minutes and `DS:38F4` seconds, ticked once per real second (`DS:33F4` = BIOS ticks × 5 / 91). When it reaches 0:00 the game-over path runs (`0x2FBDC(3)`).
+- **Job clock:** `DS:38FA` minutes and `DS:38F4` seconds, ticked once per real second (`DS:33F4` = BIOS ticks × 5 / 91). When it reaches 0:00 the job is cancelled and ticker message 3 shows (`0x2FBDC(3)`, corrected 2026-11-28: not a game over).
 - **Box results** (`DS:31B8`): 1 = blew up in the cab, 2 = done, 3/4 = wrong place or time up.
 - **HUD:** `DS:37C0` = 2 and a message number `DS:7156` (6–15) show the job's on-screen text (`0x2FBBC`).
 
@@ -788,6 +788,77 @@ Confidence: Verified unless marked. `CampaignTests` checks the tables against SK
 - Matching the table that way gives one exit-gate cell per district: CITY (25, 12), KCITY (121, 6), PCITY (18, 9), JCITY (26, 56), and in WCITY (12, 36) and (65, 37).
 - It also gives a handful of repair and weapons bay cells.
 - The 1-based reading would match hundreds of ordinary walls.
+
+## 2026-11-28: follow-up 1–5 (game over, collision damage, ped hits, drift, volley patterns)
+Prompt: `Prompts/DECOMP_FOLLOWUP.md`. Confidence per line.
+
+### 1. Cab destroyed / game over (Verified)
+- **Damage routine** `0x31F88(points)`:
+  - While the armour points (`DS:259A`) last, they absorb the hit first. The integrity loss is then `points >> shift`, with the shift taken from the per-armour-type table at `DS:8C34`.
+  - **Integrity** (`DS:3920`) runs **0–400** and clamps at 0. The dash colours it by the thresholds 120 and 240 (`0x2EF18`).
+  - Every hit also adds to the capped shake/flash counter `DS:EC22` (`0x2EEF0`).
+- **The cab's life cycle** `DS:393A` (in the per-frame cab update, `0x31392`): 0 waiting to start → 1 start sequence (`0x31604`) → 2 playing (the actor scanner only runs in 2) → 3 destroyed → 4.
+  - Integrity ≤ 0 sets state 3 (`0x31537`).
+  - **In state 3**, `DS:392A` = 2 makes `game_main` draw the **"GAME OVER"** text at (96, 88) each frame (`0x3D340`, string pointer `DS:9E34`). `0x3EE34` adds a **screen crack** every 1/12 s (sound 0, `DAMAGE.SPR` at the positions in `DS:A002`; drawn in the cockpit view), up to 10. It then counts 20 more steps (`DS:89FA4`), so about 2.5 s in all.
+  - **State 4** runs 3 frames, then sets `DS:3956` = 2, which ends the play loop.
+- **`game_main` after the loop:**
+  - it stops the engine and fades out;
+  - shows `FOLDERF5.IMG`, fades in, waits 120 retraces (about 1.7 s);
+  - shows `FOLDERF6.IMG` with sound 13;
+  - waits for **any key**, then fades out.
+- **Then** it goes back to the top: `DS:3918` = 1 (KCITY), `0x326A8` (the new-game reset) and `0x3297C` (clears the weapon rows), then `run_options_menu(0)`. **There is no continue.** The player starts a new game or loads a save from the options menu.
+- **`0x2FBDC(n)` is only the HUD ticker.** It queues message *n* (text table `DS:7164`, 19 characters, scrolled by `0x2FC04`) if no message is showing. Its callers are `fare_waiting_hail_update` and `update_special_job_state`. So the "job clock out → `0x2FBDC(3)`" in "mission scripting" is a ticker message, **not a game over**: at 0:00 `update_special_job_state` sets the mission state `DS:390A` and the kill count `DS:390C` to 0 (the job is dropped) and shows message 3. (Both earlier lines corrected.)
+- **`0x133B0`** (`DS:3938`, set by the driving keys) shows a full-screen picture and waits for any key: the **pause** screen (Likely), not a game over.
+
+### 2. Cab collision damage (Verified)
+- **The cab's speed unit:** velocity = speed word >> 8; 8 velocity units = 1 m/s; top speed 544 = 68 m/s (`HovercabTuning`).
+- **Walls** (`resolve_player_wall_contact` `0x260C8`):
+  - A **glancing** contact (the travel direction within ±45° of the wall face) costs nothing; the heading is nudged 5° along the wall.
+  - A **head-on** contact above velocity 48 (6 m/s) costs **velocity >> 7 points** (of 400). That is 0 points below 16 m/s, 1 at 16–32 m/s, 2 at 32–48, 3 at 48–64, and 4 (1 %) at 64–68 m/s.
+  - The cab then bounces back at −¼ speed, with sound 16.
+  - So wall hits are almost harmless in the original.
+- **Cars** (`vehicle_hits_cab` `0x14A6C`, chosen by the relation `0x15070`):
+  - **The cab hits a car's back:** the car loses min(cab velocity / 64, 5) hit points. A stopped car spins out (sub-state 8); a car going the same way is pushed (+2 speed) and the cab drops to 1/16 speed. **No cab damage.**
+  - **Head-on:** both stop. The car loses that same amount and goes to sub-state 19; the cab gets a camera jolt (`0x32068`). **No cab damage.**
+  - **A car rear-ends the cab:** the cab is shoved forward by the car's speed × 8. **No damage.**
+  - **Side hit:** the only car contact that hurts. It costs **(the car's mass word `+0x86` / 10) × (the car's speed `+0x6C` / 4)** points, with a shake when the car's speed is above 8.
+- **Other damage** through `0x31F88`:
+  - push blocks (class 0, `0x4DCC4`): 12 points while the block moves, else a bounce;
+  - mines and hazards (classes 5/6/8/10);
+  - `0x32114`: 1 point at a time while on COLLDAT class 14/15 (Likely: water or a hazard floor) once a shield counter runs out, with sound 39.
+
+### 3. The pedestrian hit rule (Verified)
+- **The dispatch:** `dispatch_player_actor_contact` (`0x26C48`) switches on the actor's collision class. Class 4 (pedestrians) goes to `0x1DCD4`.
+- **Every contact kills** (the pedestrian's type becomes 2, death). The cab always loses half its speed. **There is no shove-only case.**
+- **Below velocity 181 (22.6 m/s):** half the time a knock-down (death sub-state 3, sliding at velocity / 8 + 32), half the time thrown into the air (sub-state 7, upward speed from `F796`, sliding at velocity / 8 + 16–23), with three camera bumps.
+- **At 181 and above:** death sub-state 2 with no momentum (Likely the gib).
+- **Standing figures (type 4), fares (10), pop-up turrets (3)** and actors with `+0x7C` set always get the sliding death (sub-state 2 at velocity / 8 along the cab's heading).
+- **Others:** wrecks and bodies (types 1/2) are ignored, and the hoverboy (11) goes to its own routine (`0x142C8`).
+- A kill also lowers the job kill counter `DS:390C` when the actor counted for a job.
+
+### 4. Hover drift (Verified)
+- **The rules** are Seabrook's port (`update_player_driving` `0x1AD98`, the `driving.js` yaw slip). The slip rate grows by steering × 3 × alignment / `DS:8CC8` (75) per tick while the skid flag `DS:342C` is set. The damping is `DS:8CCC` (320) per second, and the cap is `DS:8CD0` (20) × 64. **All three constants Verified in the bytes.**
+- **The trigger:** `DS:342C` is set to 1 only by the **joystick** reader (`0x2FFA8` and `0x30194`, which read the gameport `IN 0x201`), whenever the stick's throttle axis is pushed past its dead zone (axis < 40 of the calibrated range).
+- **Clearing it:** keyboard throttle never sets it. It is cleared when neither throttle nor brake is held (`0x1AEAE`), on a head-on wall hit, on entering a bay, and by push blocks.
+- **So the original slides only when driven with an analog joystick throttle.** On the keyboard it never drifts, which is why Seabrook's keyboard port never sets `skidMode`.
+
+### 5. Enemy patterns and sub-states (Verified unless marked)
+- **Volley** (`attack_mode4_volley` `0x22894`): it steps the table `DS:5B60` once per frame: 99, 99, 0, 99, 99, 99, 0, 99, then 999 to end, so **2 bullets, on frames 2 and 6**.
+  - Each comes from a muzzle chosen by (step & 1) + 2 × the car's sprite state (`DS:5B74`/`5B78`, 16-byte entries: ±20° at 20 units; 25 and 10 for the other states). The bullet flies along the car's heading (+180° for a rear volley).
+  - Then the rest `F880` = 10 s.
+- **Bomb trail** (`attack_mode5_bomb_trail` `0x229CC`): the table `DS:5C34` (4-byte stride) is 0, 99, 99, 99, 99, 2, 99, 99, 99, 99, 0, then 999. Every non-99 entry spawns a bullet **40 units behind** the car, so **3 bullets, on frames 0, 5 and 10**.
+  - The bullets head backward (Likely: the heading expression reads a relation word).
+  - Then the rest `F7A8[rand % 24]` = 1–2.9 s.
+- **Attack mode 1:** still never assigned (as before).
+- **Damage words 5/7/8:** all assigned (spin shot, grenade, bomber bomb; earlier entries).
+- **Vehicle sub-states:**
+  - 8: spun out, stopped (no handler of its own);
+  - 9: a 5-way sub-mode table (`DS:48788`) filled at run time (Unknown);
+  - 13: falls with +3 gravity per frame, then crashes into a wreck (`0x48694`) on the floor (`0x1ABC4`; e.g. a shot-down flyer);
+  - 17: steers to a target heading, then rejoins sub-state 2 once back inside the cell (`0x19AC8`, Likely: back onto its lane after a knock);
+  - 19: hit by the cab; waits until its knock-back speed is 0, then U-turns half the time and drives off at full speed (`0x1A1C0`);
+  - 22: flyer;
+  - 23: falls with growing speed and is retired below the floor (`0x1AC80`, Likely: off a ledge).
 
 ## How to close the unknowns
 | Unknown | Method | Who | Cost |
