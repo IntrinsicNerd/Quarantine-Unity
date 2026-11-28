@@ -10,7 +10,7 @@ namespace Quarantine
         public int EdgeFrom(int e) => edgeFrom[e];
         public int EdgeTo(int e) => edgeTo[e];
 
-        /// <summary>The lane edge nearest p (sampled at 5 points) in a big island, and the arc distance on it. With a non-zero
+        /// <summary>The lane edge nearest p (sampled every 2 m or less) in a big island, and the arc distance on it. With a non-zero
         /// <paramref name="fwd"/> only edges running within 75° of it count (lanes are one-way), unless none is within 12 m.</summary>
         int NearestEdge(Vector3 p, Vector3 fwd, out float s)
         {
@@ -21,9 +21,23 @@ namespace Quarantine
             for (int e = 0; e < edgeFrom.Length; e++)
             {
                 if (!edgeEligible[e] || edgeTurn[e] == TurnKind.UTurn) continue;
+                // Every <= 2 m (quarter-edge samples put long-edge ends metres off), but only on edges whose 5-sample nearest
+                // point, less the most a point between samples can be closer (a quarter-chord span: len / 8, + 1 m for curves),
+                // could still beat the best so far.
+                float coarse = float.MaxValue;
                 for (int k = 0; k <= 4; k++)
                 {
-                    float sk = edgeLen[e] * k / 4;
+                    var q = Eval(e, edgeLen[e] * k / 4, out _);
+                    float dx = q.x - p.x, dz = q.z - p.z, dy = q.y - p.y;
+                    coarse = Mathf.Min(coarse, dx * dx + dz * dz + dy * dy * 4);
+                }
+                float reach = Mathf.Max(0, Mathf.Sqrt(coarse) - edgeLen[e] / 8 - 1f);
+                // A heading-matched edge counts up to 12 m away (the fallback below), so keep refining until one is found.
+                if (reach * reach > (dir ? Mathf.Max(Mathf.Min(bd, 144f), bdAny) : bdAny)) continue;
+                int n = Mathf.Max(4, Mathf.CeilToInt(edgeLen[e] / 2f));
+                for (int k = 0; k <= n; k++)
+                {
+                    float sk = edgeLen[e] * k / n;
                     var q = Eval(e, sk, out var tan);
                     float dx = q.x - p.x, dz = q.z - p.z, dy = q.y - p.y, d = dx * dx + dz * dz + dy * dy * 4; // other decks count as far
                     if (d < bdAny) { bdAny = d; bestAny = e; bsAny = sk; }

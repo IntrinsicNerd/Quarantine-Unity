@@ -42,7 +42,7 @@ namespace Quarantine
 
         readonly List<float> cum = new List<float>();
         int seg;
-        float lastPlan = -999;
+        float lastPlan = -999, join;
         GameObject arrow, ribbon;
         Mesh ribbonMesh;
         TrafficSystem traffic;
@@ -90,19 +90,27 @@ namespace Quarantine
             var c = CabFloor;
             if (Valid)
             {
-                int best = seg; float bd = float.MaxValue, bt = 0;
+                var fwd = rig.cab.Forward; fwd.y = 0;
+                int best = seg; float bd = float.MaxValue, bs = float.MaxValue, bt = 0;
                 for (int i = Mathf.Max(0, seg - 10), end = Mathf.Min(Points.Count - 2, seg + 80); i <= end; i++)
                 {
                     Vector3 a = Points[i], b = Points[i + 1], ab = b - a; ab.y = 0;
                     var ac = c - a; ac.y = 0;
                     float t = ab.sqrMagnitude > 1e-6f ? Mathf.Clamp01(Vector3.Dot(ac, ab) / ab.sqrMagnitude) : 0;
                     var q = a + (b - a) * t;
-                    float dx = q.x - c.x, dz = q.z - c.z, d = dx * dx + dz * dz;
-                    if (Mathf.Abs(q.y - c.y) < 4f && d < bd) { bd = d; best = i; bt = t; }
+                    float dx = q.x - c.x, dz = q.z - c.z, d = Mathf.Sqrt(dx * dx + dz * dz);
+                    // Where the route comes back past the cab on the other lane (round a block), the leg the cab faces along wins:
+                    // legs running against it score 8 m further away, and later legs 1 m per 50 m past the last spot.
+                    float score = d + (Vector3.Dot(ab, fwd) < -0.5f * ab.magnitude * fwd.magnitude ? 8f : 0f) + Mathf.Max(0, cum[i] - cum[seg]) / 50f;
+                    if (Mathf.Abs(q.y - c.y) < 4f && score < bs) { bs = score; bd = d; best = i; bt = t; }
                 }
-                if (bd <= OffRoute * OffRoute) { seg = best; Progress = cum[seg] + (cum[seg + 1] - cum[seg]) * bt; return; }
+                // A fresh route can start further than OffRoute from the cab (no lane near it): allow that gap (up to 20 m more)
+                // until the cab closes it, or it re-plans every 0.5 s.
+                join = bd <= OffRoute ? 0 : Mathf.Min(join, bd);
+                if (bd <= OffRoute + Mathf.Min(join, 20f)) { seg = best; Progress = cum[seg] + (cum[seg + 1] - cum[seg]) * bt; return; }
             }
-            if (now - lastPlan < 0.5f && Valid) return; // off route: re-plan at most twice a second
+            // Off route: re-plan at most twice a second, or every 2 s while the last plan could not start near the cab.
+            if (Valid && now - lastPlan < (join > OffRoute ? 2f : 0.5f)) return;
             Plan(now);
         }
 
@@ -115,6 +123,7 @@ namespace Quarantine
             Plans++;
             for (int i = 0; i < Points.Count; i++)
                 cum.Add(i == 0 ? 0 : cum[i - 1] + Vector3.Distance(Points[i - 1], Points[i]));
+            var gap = Points[0] - CabFloor; gap.y = 0; join = gap.magnitude;
         }
 
         /// <summary>The road surface height under p (<see cref="TrafficSystem.SurfaceY"/>).</summary>
@@ -133,15 +142,21 @@ namespace Quarantine
             return Vector3.Lerp(Points[i - 1], Points[i], span > 1e-5f ? (d - cum[i - 1]) / span : 0);
         }
 
-        /// <summary>Horizontal world direction the arrow shows: along the route, from the cab's spot to <see cref="ArrowLookAhead"/> m on.</summary>
+        /// <summary>Horizontal world direction the arrow shows: along the route, from the cab's spot to <see cref="ArrowLookAhead"/> m on.
+        /// When the cab is more than a road half-width (4 m) off the route it turns toward that point, fully at 10 m off.</summary>
         public Vector3 RouteDirection
         {
             get
             {
+                var c = CabFloor;
                 var a = PointAt(Progress); var b = PointAt(Progress + ArrowLookAhead);
-                if (Length - Progress < 1f) { a = CabFloor; b = Target; } // at the end: straight at the target
+                if (Length - Progress < 1f) { a = c; b = Target; } // at the end: straight at the target
                 var d = b - a; d.y = 0;
-                return d.sqrMagnitude > 1e-6f ? d.normalized : rig.cab.Forward;
+                if (d.sqrMagnitude < 1e-6f) return rig.cab.Forward;
+                var off = a - c; off.y = 0;
+                var toward = b - c; toward.y = 0;
+                float w = Mathf.Clamp01((off.magnitude - 4f) / 6f);
+                return w > 0 && toward.sqrMagnitude > 1e-6f ? Vector3.Slerp(d.normalized, toward.normalized, w).normalized : d.normalized;
             }
         }
 

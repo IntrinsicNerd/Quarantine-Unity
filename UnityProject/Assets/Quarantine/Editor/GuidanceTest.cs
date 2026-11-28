@@ -124,6 +124,7 @@ namespace Quarantine.Editor
             rig.Settings.guidance = GuidanceStyle.Both;
             var r = new Random(stem.GetHashCode());
             int noFloor = 0, props = 0, blockedEdges = 0, unavoidable = 0, replanSkipped = 0, steps = 0; var seen = new HashSet<(int, int, int)>();
+            int walkReplans = 0, progressBack = 0, sideReplans = 0, sideArrowBad = 0, sideOtherLevel = 0;
             int routes = 0, fails = 0, notChained = 0, offRoad = 0, endMiss = 0, under = 0, high = 0, walls = 0, arrowBad = 0, arrowTurned = 0, samples = 0, replanOk = 0, ribbonPts = 0;
             float worstArrow = 0, worstUnder = 0, worstHigh = 0, total = 0;
             double planMs = 0;
@@ -146,6 +147,7 @@ namespace Quarantine.Editor
                 if (last.magnitude > 2f) endMiss++;
 
                 // Walk the cab along the route every 25 m, facing along it.
+                int plansBefore = gd.Plans; float lastProgress = -1;
                 for (float d = 0; d < gd.Length - 2; d += 25)
                 {
                     var at = gd.PointAt(d); var dir = gd.PointAt(d + 2) - at;
@@ -153,6 +155,8 @@ namespace Quarantine.Editor
                     rig.PlaceCamera();
                     gd.Refresh(1000 + d);
                     samples++;
+                    if (gd.Progress < lastProgress - 2f) progressBack++;
+                    lastProgress = gd.Progress;
                     gd.RibbonCentre(centre);
                     var rvs = gd.RibbonVertices;
                     for (int i = 0; i < rvs.Count; i++)
@@ -187,7 +191,45 @@ namespace Quarantine.Editor
                     if (Vector3.Angle(want, straight) > 30f) arrowTurned++;
                 }
 
+                if (gd.Plans != plansBefore) { walkReplans++; log.AppendLine($"    re-planned while on the route: plans {plansBefore}->{gd.Plans}"); }
+
+                // The same walk 5 m to the side of the lane (the cab drives the road, not the lane line): no re-plan, and the arrow
+                // stays within 20° of the route (it only leans toward the route from 4 m off). Re-plan from the start first: the
+                // walk above left the cab at the far end.
+                {
+                    var s0 = gd.PointAt(0); var s1 = gd.PointAt(2) - s0;
+                    rig.cab.Teleport(s0 + Vector3.up * 0.5f, Yaw(s1));
+                    gd.Plan(2999);
+                }
+                float lastSide = 0;
+                for (float d = 0; d < gd.Length - 2; d += 25)
+                {
+                    var at = gd.PointAt(d); var dir = gd.PointAt(d + 2) - at; dir.y = 0;
+                    if (dir.sqrMagnitude < 1e-4f) continue;
+                    var side = at + Vector3.Cross(Vector3.up, dir.normalized) * 5f;
+                    float routeFloor = gd.SurfaceY(at), sideFloor = gd.SurfaceY(side, routeFloor);
+                    if (Mathf.Abs(sideFloor - routeFloor) > 1.5f) { sideOtherLevel++; continue; } // off a deck edge: re-planning there is right
+                    side.y = sideFloor;
+                    rig.cab.Teleport(side + Vector3.up * (0.5f + rig.cab.tuning.rideHeight), Yaw(dir));
+                    rig.PlaceCamera();
+                    int plansHere = gd.Plans;
+                    gd.Refresh(3000 + d);
+                    // A re-plan only counts after a step of <= 50 m: skipped spots (other level) can jump the cab past the tracker's reach.
+                    if (gd.Plans != plansHere && d - lastSide <= 50f) { sideReplans++; log.AppendLine($"    re-planned 5 m beside the route at {side} (route {at}, {d:0} m along)"); }
+                    lastSide = d;
+                    if (gd.Arrow == null || !gd.Arrow.activeSelf || gd.Length - gd.Progress < 1f) continue;
+                    var want = gd.PointAt(gd.Progress + Guidance.ArrowLookAhead) - gd.PointAt(gd.Progress); want.y = 0;
+                    if (want.sqrMagnitude > 1e-4f && Vector3.Angle(gd.ArrowWorldDirection(), want) > 20f) sideArrowBad++;
+                }
+
                 // Off the route: a lane spot 2-6 cells from its middle and over 15 m from every route point re-plans from there.
+                // Plan from the route start first (the side walk may have re-planned from a spot it jumped to).
+                {
+                    var s0 = gd.PointAt(0); var s1 = gd.PointAt(2) - s0;
+                    rig.cab.Teleport(s0 + Vector3.up * 0.5f, Yaw(s1));
+                    gd.Plan(4999);
+                    gd.Refresh(4999.1f);
+                }
                 int plans = gd.Plans;
                 var mid = gd.PointAt(gd.Length / 2);
                 bool tried = false;
@@ -205,11 +247,13 @@ namespace Quarantine.Editor
                 if (!tried) { replanSkipped++; log.AppendLine($"    re-plan check skipped: no lane spot 2-6 cells from the route middle and 15 m off it"); }
             }
             int floorBad = under + high + walls;
-            bool ok = routes >= 10 && fails == 0 && notChained == 0 && offRoad == 0 && endMiss == 0 && floorBad == 0 && arrowBad == 0 && replanOk + replanSkipped == routes;
+            bool ok = routes >= 10 && fails == 0 && notChained == 0 && offRoad == 0 && endMiss == 0 && floorBad == 0 && arrowBad == 0 && replanOk + replanSkipped == routes
+                      && walkReplans == 0 && progressBack == 0 && sideReplans == 0 && sideArrowBad == 0;
             log.AppendLine($"{(ok ? "ok   " : "FAIL ")}{stem}: {routes}/10 routes ({fails} failed), avg {total / Math.Max(1, routes):0} m, plan avg {planMs / Math.Max(1, routes):0.0} ms; " +
                            $"edge chain breaks {notChained}, points off road {offRoad}, end > 2 m from target {endMiss}, edges that still touch a collider {blockedEdges}; " +
                            $"{samples} cab spots, {ribbonPts} distinct ribbon vertices ({noFloor} with no floor below): under floor {under} (worst {worstUnder:0.00} m), > 0.5 m above {high} (worst {worstHigh:0.00} m), through a wall {walls} (plus {unavoidable} on lane edges that pass a wall with no way around), through a placement box (pole/sign, not a wall) {props}, draped over a floor step {steps}; " +
-                           $"arrow off the route > 1° {arrowBad} (worst {worstArrow:0.00}°), arrow ≠ straight line to target by > 30° in {arrowTurned}; re-planned from a lane spot off the route {replanOk}/{routes - replanSkipped}");
+                           $"arrow off the route > 1° {arrowBad} (worst {worstArrow:0.00}°), arrow ≠ straight line to target by > 30° in {arrowTurned}; re-planned from a lane spot off the route {replanOk}/{routes - replanSkipped}; " +
+                           $"re-plans while on the route {walkReplans}, progress went back {progressBack}, re-plans 5 m beside it {sideReplans} ({sideOtherLevel} spots skipped: another level), arrow > 20° off there {sideArrowBad}");
             Object.DestroyImmediate(gd);
             return ok;
         }
