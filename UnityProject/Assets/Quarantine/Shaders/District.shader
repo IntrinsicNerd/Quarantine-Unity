@@ -33,6 +33,8 @@ Shader "Quarantine/District"
             float _FxOn;
         CBUFFER_END
         float _QuarantineMipBias; // GameSettings: mipmaps off = -16 (always level 0; the arrays keep their baked mips)
+        float _QuarantineAlphaToMask; // GameSettings "Smooth sprite and cut-out edges": 1 = MSAA coverage from a smoothed alpha
+        SamplerState q_linear_clamp_sampler, q_linear_repeat_sampler;
 
         // World position with the billboard push along the camera's horizontal right (Explorer: uRight).
         // Step 20 animated walls: a wall vertex with tex.w = slot + 1 takes its layer from the district's WallAnimator (ANIM%d.DAT).
@@ -63,6 +65,7 @@ Shader "Quarantine/District"
             Tags { "LightMode" = "UniversalForward" }
             Cull [_Cull]
             ZWrite On
+            AlphaToMask [_QuarantineAlphaToMask]
 
             HLSLPROGRAM
             #pragma vertex vert
@@ -136,7 +139,20 @@ Shader "Quarantine/District"
                 // Layers are stored bottom-up (Unity rows), with a padded frame in the top-left of its layer.
                 float2 uv = float2(i.uv.x * i.scale.x, 1 - i.uv.y * i.scale.y);
                 half4 c = SAMPLE_TEXTURE2D_ARRAY_BIAS(_MainArr, sampler_MainArr, uv, i.tex.x, _QuarantineMipBias);
+                half cover = 1;
+                if (_QuarantineAlphaToMask > 0.5) // uniform branch: derivatives stay valid
+                {
+                    // Smooth edges: coverage ramps from 0 at the texel edge (where filtered alpha = 0.5) to 1 one screen pixel
+                    // inside, so only opaque texels draw and their colours stay point-sampled.
+                #if _BILLBOARD
+                    half a = SAMPLE_TEXTURE2D_ARRAY_BIAS(_MainArr, q_linear_clamp_sampler, uv, i.tex.x, _QuarantineMipBias).a;
+                #else
+                    half a = SAMPLE_TEXTURE2D_ARRAY_BIAS(_MainArr, q_linear_repeat_sampler, uv, i.tex.x, _QuarantineMipBias).a;
+                #endif
+                    cover = saturate((a - 0.5) / max(fwidth(a), 1e-4));
+                }
                 if (i.tex.z > 0.5) clip(c.a - 0.5); // palette index 0 is see-through
+                else cover = 1;
                 half shade = i.tex.y;
             #ifndef UNITY_COLORSPACE_GAMMA
                 shade = SRGBToLinear(shade); // the Explorer multiplies in sRGB
@@ -175,7 +191,7 @@ Shader "Quarantine/District"
             #if QUARANTINE_FOG
                 rgb = lerp(rgb, _QuarantineFogColor.rgb, saturate((i.viewDepth - _QuarantineFogParams.x) / max(1e-3, _QuarantineFogParams.y - _QuarantineFogParams.x)));
             #endif
-                return half4(rgb, 1);
+                return half4(rgb, cover); // alpha only drives AlphaToMask; the pass doesn't blend
             }
             ENDHLSL
         }

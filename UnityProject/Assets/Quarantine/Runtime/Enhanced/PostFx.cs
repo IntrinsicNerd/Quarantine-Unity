@@ -38,7 +38,17 @@ namespace Quarantine
             if (cam != null)
             {
                 var data = cam.GetUniversalAdditionalCameraData();
-                data.renderPostProcessing = on;
+                // Post AA runs in URP's post stack, so it needs camera post on; in Original the volume stays off (neutral grading).
+                data.renderPostProcessing = on || s.postAA != PostAA.Off;
+                data.antialiasing = s.postAA switch
+                {
+                    PostAA.FXAA => AntialiasingMode.FastApproximateAntialiasing,
+                    PostAA.SMAALow or PostAA.SMAAMedium or PostAA.SMAAHigh => AntialiasingMode.SubpixelMorphologicalAntiAliasing,
+                    PostAA.TAA => AntialiasingMode.TemporalAntiAliasing,
+                    _ => AntialiasingMode.None,
+                };
+                data.antialiasingQuality = s.postAA == PostAA.SMAALow ? AntialiasingQuality.Low : s.postAA == PostAA.SMAAMedium ? AntialiasingQuality.Medium : AntialiasingQuality.High;
+                if (s.postAA == PostAA.TAA) data.taaSettings.quality = TemporalAAQuality.VeryHigh;
                 cam.allowHDR = on; // the Player prefab camera is LDR; bloom needs > 1 values
             }
 

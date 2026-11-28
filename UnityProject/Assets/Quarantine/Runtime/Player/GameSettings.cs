@@ -12,6 +12,10 @@ namespace Quarantine
     public enum Tonemap { Neutral, ACES }
     public enum ColorGrade { OriginalIsh, NeonNoir, Smog }
     public enum DisplayFilter { None, CRT, VGA }
+    /// <summary>Hardware multisampling (samples per pixel): smooths polygon edges.</summary>
+    public enum Msaa { Off = 1, MSAA2x = 2, MSAA4x = 4, MSAA8x = 8 }
+    /// <summary>Post-process anti-aliasing on the camera (URP). TAA can't combine with MSAA (URP turns MSAA off for it).</summary>
+    public enum PostAA { Off, FXAA, SMAALow, SMAAMedium, SMAAHigh, TAA }
     public enum TimeOfDay { Day, Dusk, Night }
     /// <summary>Step 12. Free Roam: every district open, no missions. A later Campaign adds its own rules; gameplay features read this.</summary>
     public enum GameMode { FreeRoam, Campaign }
@@ -62,6 +66,7 @@ namespace Quarantine
     {
         public const string DefaultPrefix = "Quarantine.";
         public const string MipBiasProperty = "_QuarantineMipBias";
+        public const string AlphaToMaskProperty = "_QuarantineAlphaToMask";
         public const string EnhancedKeyword = "QUARANTINE_ENHANCED";
         public const string DepthShadeKeyword = "QUARANTINE_DEPTHSHADE";
 
@@ -95,7 +100,11 @@ namespace Quarantine
         public bool skyPanorama = true;
         [Tooltip("Step 20: wall textures cycle through their ANIM%d.DAT frames on the original's clock. Off = first frame.")]
         public bool animatedWalls = true;
-        public float renderScale = 1f;
+        public float renderScale = 1f;          // > 1 = supersampling (URP's ceiling is 2: 4 samples per pixel)
+        // Anti-aliasing (2026-11-28 user request: as much as possible). MSAA 4x is what every build had before.
+        public Msaa msaa = Msaa.MSAA4x;
+        public PostAA postAA = PostAA.Off;
+        public bool smoothSprites = false;      // alpha-to-coverage on cut-out sprites and walls (needs MSAA)
         public LightingPreset lighting = LightingPreset.Original;   // the Visual Mode
         public EnhancedSettings enhanced = new EnhancedSettings();
         public DisplayFilter display = DisplayFilter.None;          // retro filter, works in either Visual Mode
@@ -200,12 +209,21 @@ namespace Quarantine
                 catch (Exception e) { Debug.LogWarning("Quarantine: settings reset, could not read them: " + e.Message); }
             }
             s.prefix = prefix;
+            // Debug: -settingsJson '{"msaa":8}' overrides fields for this run only (screenshots of a setting); never saved.
+            var args = Environment.GetCommandLineArgs();
+            int oi = Array.IndexOf(args, "-settingsJson");
+            if (oi >= 0 && oi + 1 < args.Length)
+            {
+                try { JsonUtility.FromJsonOverwrite(args[oi + 1], s); s.prefix = ""; Debug.Log("Quarantine: settings overridden for this run: " + args[oi + 1]); }
+                catch (Exception e) { Debug.LogWarning("Quarantine: -settingsJson ignored: " + e.Message); }
+            }
             if (s.aiVersion < 1) { if (s.aggression == Aggression.Original) s.carAi = AiProfile.Original; s.aiVersion = 1; }
             return s;
         }
 
         public void Save()
         {
+            if (prefix.Length == 0) return; // -settingsJson run: keep the player's saved settings as they were
             PlayerPrefs.SetString(prefix + "Settings", JsonUtility.ToJson(this));
             PlayerPrefs.Save();
         }
@@ -262,7 +280,12 @@ namespace Quarantine
                     Application.quitting += () => { QualitySettings.renderPipeline = original; runtimeUrp = null; };
                 }
                 runtimeUrp.renderScale = Mathf.Clamp(renderScale, 0.25f, 2f);
+                runtimeUrp.msaaSampleCount = (int)msaa;
             }
+            if (cam != null) cam.allowMSAA = msaa != Msaa.Off;
+            // District.shader / Vehicle.shader: coverage from a smoothed alpha instead of a hard clip. Only with MSAA (and not TAA,
+            // which turns MSAA off); without it the hard clip stays.
+            Shader.SetGlobalFloat(AlphaToMaskProperty, smoothSprites && msaa != Msaa.Off && postAA != PostAA.TAA ? 1f : 0f);
             Applied?.Invoke(this, cam);
         }
     }

@@ -224,7 +224,10 @@ namespace Quarantine
             panel.Add(reach);
             panel.Add(Toggle("Sky panorama", s.skyPanorama, v => { s.skyPanorama = v; Changed(); }));
             panel.Add(Toggle("Animated walls", s.animatedWalls, v => { s.animatedWalls = v; Changed(); }));
-            panel.Add(Slider("Render scale", s.renderScale, 0.25f, 2f, v => { s.renderScale = v; Changed(); }));
+            panel.Add(Slider("Render scale (above 1 = supersampling)", s.renderScale, 0.25f, 2f, v => { s.renderScale = v; Changed(); }));
+            panel.Add(Enum("Anti-aliasing: MSAA", s.msaa, v => { s.msaa = v; Changed(); }));
+            panel.Add(Enum("Anti-aliasing: post (TAA turns MSAA off)", s.postAA, v => { s.postAA = v; Changed(); }));
+            panel.Add(Toggle("Smooth sprite and cut-out edges (needs MSAA)", s.smoothSprites, v => { s.smoothSprites = v; Changed(); }));
             panel.Add(Enum("Display filter", s.display, v => { s.display = v; Changed(); }));
 
             // Step 10b: Visual Mode + every EnhancedSettings toggle, greyed out in Original (where they are all ignored).

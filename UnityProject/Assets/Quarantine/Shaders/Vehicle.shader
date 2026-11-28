@@ -20,6 +20,7 @@ Shader "Quarantine/Vehicle"
             Tags { "LightMode" = "UniversalForward" }
             Cull Off
             ZWrite On
+            AlphaToMask [_QuarantineAlphaToMask]
 
             HLSLPROGRAM
             #pragma vertex vert
@@ -38,6 +39,8 @@ Shader "Quarantine/Vehicle"
 
             TEXTURE2D_ARRAY(_MainArr);
             SAMPLER(sampler_MainArr);
+            float _QuarantineAlphaToMask; // see District.shader: smooth cut-out edges under MSAA
+            SamplerState q_linear_clamp_sampler;
             CBUFFER_START(UnityPerMaterial)
                 float4 _MainArr_ST;
                 float _Layer;
@@ -79,6 +82,12 @@ Shader "Quarantine/Vehicle"
             {
                 half4 c = SAMPLE_TEXTURE2D_ARRAY(_MainArr, sampler_MainArr, i.uv, _Layer);
                 clip(c.a - 0.5);
+                half cover = 1;
+                if (_QuarantineAlphaToMask > 0.5)
+                {
+                    half a = SAMPLE_TEXTURE2D_ARRAY(_MainArr, q_linear_clamp_sampler, i.uv, _Layer).a;
+                    cover = saturate((a - 0.5) / max(fwidth(a), 1e-4));
+                }
                 half3 rgb = c.rgb;
             #if QUARANTINE_ENHANCED
                 // Painted sprites: half-Lambert towards the camera, a little self-light so cars don't vanish at night.
@@ -91,7 +100,7 @@ Shader "Quarantine/Vehicle"
             #if QUARANTINE_FOG
                 rgb = lerp(rgb, _QuarantineFogColor.rgb, saturate((i.viewDepth - _QuarantineFogParams.x) / max(1e-3, _QuarantineFogParams.y - _QuarantineFogParams.x)));
             #endif
-                return half4(rgb, 1);
+                return half4(rgb, cover); // alpha only drives AlphaToMask; the pass doesn't blend
             }
             ENDHLSL
         }
