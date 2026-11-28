@@ -2,6 +2,7 @@
 
 ## Release build v0.1.0 (2026-11-28, not published)
 - `tools\build.ps1` from `cc38f83`: build OK, 101.6 MB, no game data signatures. Zipped as `Builds\Quarantine-Port-v0.1.0-win64.zip` (37.9 MB, without the `_BurstDebugInformation`/`BackUpThisFolder` do-not-ship folder).
+- **Black-screen fix:** the first build showed only black: URP strips SSAO's resources when the feature is stored inactive (ours is, for Original), then throws a NullReferenceException creating the renderer every frame. `BuildTool.Build` now sets SSAO active in memory during the build only (`PostFx.Apply` sets it from the settings at run time). The fixed exe runs windowed with 0 exceptions in Player.log. The `-batchmode` benchmark missed this because batchmode doesn't render.
 - **Verified:** 657 xUnit pass; the built exe loads KCITY from the game data and runs `-batchmode -benchmark 5` (500 cars, 1000 peds, avg 2.48 ms at 3840×2160 internal) and quits cleanly.
 - **Not checked:** the first-run folder picker on a machine with no saved path; the Unity play-mode batches weren't re-run after the step 29 merge.
 - Release notes drafted in `docs/RELEASE_NOTES.md`. Not tagged or published, and the repo has no LICENSE file yet.

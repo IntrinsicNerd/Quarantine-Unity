@@ -6,6 +6,8 @@ using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 
 namespace Quarantine.Editor
 {
@@ -63,13 +65,26 @@ namespace Quarantine.Editor
             if (!File.Exists(BootScene)) CreateBootScene();
             PlayerSettings.productName = "Quarantine"; // window title and PlayerPrefs key
             PlayerSettings.companyName = "Quarantine Port";
-            var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+            // URP strips SSAO's shaders and resources when the feature is stored inactive (ours is, for Original), but still
+            // creates it at startup: a NullReferenceException every frame and a black screen. Build with it active (in memory
+            // only); PostFx.Apply sets it from the settings on every apply, Original included.
+            if (!(GraphicsSettings.defaultRenderPipeline is UniversalRenderPipelineAsset urp))
+                throw new BuildFailedException("Quarantine build: the default render pipeline is not URP");
+            var ssao = urp.rendererDataList.ToArray().Where(d => d != null).SelectMany(d => d.rendererFeatures)
+                .OfType<ScreenSpaceAmbientOcclusion>().Where(f => !f.isActive).ToList();
+            ssao.ForEach(f => f.SetActive(true));
+            BuildReport report;
+            try
             {
-                scenes = new[] { BootScene },
-                locationPathName = exe,
-                target = BuildTarget.StandaloneWindows64,
-                options = BuildOptions.None,
-            });
+                report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+                {
+                    scenes = new[] { BootScene },
+                    locationPathName = exe,
+                    target = BuildTarget.StandaloneWindows64,
+                    options = BuildOptions.None,
+                });
+            }
+            finally { ssao.ForEach(f => f.SetActive(false)); }
             Debug.Log($"Quarantine build: {report.summary.result}, {report.summary.totalSize / 1048576f:0.0} MB, {report.summary.totalErrors} errors → {exe}");
             return report;
         }
