@@ -35,6 +35,16 @@ Shader "Quarantine/District"
         float _QuarantineMipBias; // GameSettings: mipmaps off = -16 (always level 0; the arrays keep their baked mips)
 
         // World position with the billboard push along the camera's horizontal right (Explorer: uRight).
+        // Step 20 animated walls: a wall vertex with tex.w = slot + 1 takes its layer from the district's WallAnimator (ANIM%d.DAT).
+        float _QuarantineAnimLayers[32];
+        float4 QuarantineAnimTex(float4 tex)
+        {
+        #if !_BILLBOARD
+            if (tex.w > 0.5) tex.x = _QuarantineAnimLayers[min(31, (int)tex.w - 1)];
+        #endif
+            return tex;
+        }
+
         float3 QuarantineWorldPos(float3 positionOS, float side)
         {
             float3 ws = TransformObjectToWorld(positionOS);
@@ -60,6 +70,7 @@ Shader "Quarantine/District"
             #pragma require 2darray
             #pragma shader_feature_local _BILLBOARD
             #pragma multi_compile _ QUARANTINE_FOG
+            #pragma multi_compile _ QUARANTINE_DEPTHSHADE
             #pragma multi_compile _ QUARANTINE_ENHANCED
             // Lighting keywords: only read by the QUARANTINE_ENHANCED code below.
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
@@ -74,6 +85,10 @@ Shader "Quarantine/District"
             // Set by QuarantineRenderSettings: rgb, and (start, end) view distance in metres.
             float4 _QuarantineFogColor;
             float4 _QuarantineFogParams;
+            // Step 20 DOS depth shading (GameSettings.depthShade, Original only): the district's DATA%d.DAT colour and the blend per depth band.
+            float4 _QuarantineShadeColor;
+            float _QuarantineShadeBands[64];
+            float _QuarantineShadeScale;    // bands per metre: 64/110 = DOS (band 63 at 108 m), smaller reaches further
 
             struct Attributes
             {
@@ -108,7 +123,7 @@ Shader "Quarantine/District"
                 o.positionCS = TransformWorldToHClip(ws);
                 o.viewDepth = -TransformWorldToView(ws).z;
                 o.uv = i.uv;
-                o.tex = i.tex;
+                o.tex = QuarantineAnimTex(i.tex);
             #if QUARANTINE_ENHANCED
                 o.positionWS = ws;
                 o.normalWS = TransformObjectToWorldNormal(i.normalOS);
@@ -151,6 +166,11 @@ Shader "Quarantine/District"
                 rgb = QuarantineLit(rgb, i.positionWS, N, i.positionCS, smooth, sprite);
                 rgb += c.rgb * (fx.b * _QMaterial.x);
                 rgb = QuarantineEnhancedFog(rgb, i.positionWS, i.viewDepth);
+            #endif
+            #if defined(QUARANTINE_DEPTHSHADE) && !defined(QUARANTINE_ENHANCED)
+                // band = min(4 * depth / 110, 63) with depth in engine units (16 per metre): SKIPIT 0x34094 remaps via Seabrook cab-view.js.
+                // shortcut: a continuous blend; DOS then snaps to the nearest palette entry (needs indexed textures to match exactly).
+                rgb = lerp(rgb, _QuarantineShadeColor.rgb, _QuarantineShadeBands[min(63, (int)(i.viewDepth * _QuarantineShadeScale))]);
             #endif
             #if QUARANTINE_FOG
                 rgb = lerp(rgb, _QuarantineFogColor.rgb, saturate((i.viewDepth - _QuarantineFogParams.x) / max(1e-3, _QuarantineFogParams.y - _QuarantineFogParams.x)));
@@ -202,7 +222,7 @@ Shader "Quarantine/District"
             #endif
                 o.positionCS = ApplyShadowClamping(TransformWorldToHClip(ApplyShadowBias(ws, N, L)));
                 o.uv = float2(i.uv.x * sc.x, 1 - i.uv.y * sc.y);
-                o.tex = i.tex;
+                o.tex = QuarantineAnimTex(i.tex);
                 return o;
             }
 
@@ -239,7 +259,7 @@ Shader "Quarantine/District"
             #else
                 o.uv = float2(i.uv.x, 1 - i.uv.y);
             #endif
-                o.tex = i.tex;
+                o.tex = QuarantineAnimTex(i.tex);
                 return o;
             }
             half4 frag(Varyings i) : SV_Target
@@ -277,7 +297,7 @@ Shader "Quarantine/District"
                 o.uv = float2(i.uv.x, 1 - i.uv.y);
                 o.normalWS = TransformObjectToWorldNormal(i.normalOS);
             #endif
-                o.tex = i.tex;
+                o.tex = QuarantineAnimTex(i.tex);
                 return o;
             }
             half4 frag(Varyings i) : SV_Target

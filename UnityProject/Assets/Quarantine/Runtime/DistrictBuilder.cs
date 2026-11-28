@@ -28,8 +28,10 @@ namespace Quarantine
             public bool mipmaps, uncombinedDebugTiles, placementColliders;
             [Tooltip("Step 20: roofs on enclosed buildings (DistrictMesh.BuildRoofs). Built into separate 'Roofs' children so GameSettings.roofFill toggles them live.")]
             public bool roofFill;
+            [Tooltip("Step 20: tag ANIM%d.DAT walls so WallAnimator can cycle them (GameSettings.animatedWalls pauses them live).")]
+            public bool animatedWalls;
             public int chunkSize;
-            public static Options Default => new Options { mipmaps = true, placementColliders = true, chunkSize = 8, roofFill = true };
+            public static Options Default => new Options { mipmaps = true, placementColliders = true, chunkSize = 8, roofFill = true, animatedWalls = true };
         }
 
         public sealed class Result
@@ -37,6 +39,9 @@ namespace Quarantine
             public GameObject Root;
             public Texture2DArray Surfaces, Billboards;
             public Material SurfaceMat, BillboardMat;
+            /// <summary>Step 20 sky (null without a sky shader; SkyTexture null for a flat sky).</summary>
+            public Texture2D SkyTexture;
+            public Material SkyMaterial;
             /// <summary>Per group, in build order: its name and the meshes it uses (surfaces, billboards, collider).</summary>
             public readonly List<(string Name, List<Mesh> Meshes)> Groups = new List<(string, List<Mesh>)>();
             public Vector3 SpawnPosition;
@@ -45,7 +50,7 @@ namespace Quarantine
         }
 
         /// <summary>Builds one district. Yields every 16 chunks so a loading screen can draw; the editor drains it with MoveNext.</summary>
-        public static IEnumerator Build(GameData g, DistrictInfo d, Options s, Shader shader, Result result, Action<string, float> progress = null)
+        public static IEnumerator Build(GameData g, DistrictInfo d, Options s, Shader shader, Result result, Action<string, float> progress = null, Shader skyShader = null)
         {
             if (shader == null) throw new ArgumentNullException(nameof(shader), $"shader {ShaderName} missing");
             var sw = Stopwatch.StartNew();
@@ -75,6 +80,21 @@ namespace Quarantine
             c.billboardMat.SetFloat("_Billboard", 1);
             c.billboardMat.EnableKeyword("_BILLBOARD");
             result.Surfaces = surf; result.Billboards = bb; result.SurfaceMat = c.surfaceMat; result.BillboardMat = c.billboardMat;
+            // Step 20 animated walls: TEXTURE%d.DAT animated materials take ANIM%d.DAT rows in bank/image order (Seabrook district-mesh.js
+            // "0x2BFDB numbers flagged materials in bank/image order"). Slots past the file's rows or the shader's 32 stay static.
+            var anim = g.Has($"ANIM{d.Index}.DAT") ? AnimDat.Load(g.PathOf($"ANIM{d.Index}.DAT")) : null;
+            var animMasks = new List<int>(); var animStart = new List<int> { 0 }; var animLayers = new List<int>();
+            for (int bank = 0, ordinal = 0; bank < TextureFlagsDat.Banks && anim != null; bank++)
+                for (int image = 0; image < TextureFlagsDat.Images; image++)
+                {
+                    if (!c.flags.IsAnimated(bank, image)) continue;
+                    int row = ordinal++;
+                    if (row >= anim.Sequences.Count || animMasks.Count >= WallAnimator.MaxSlots || anim.Sequences[row].Frames.Count == 0) continue;
+                    c.animSlots[(bank, image)] = animMasks.Count;
+                    animMasks.Add(anim.Sequences[row].Mask);
+                    foreach (var (fb, fi) in anim.Sequences[row].Frames) animLayers.Add(c.surfaceLayers.TryGetValue((fb, fi), out int l) ? l : c.surfaceMagenta);
+                    animStart.Add(animLayers.Count);
+                }
             double tTex = sw.Elapsed.TotalSeconds;
 
             var root = new GameObject("District_" + d.Stem);
@@ -85,6 +105,40 @@ namespace Quarantine
             dr.mapWords = mesh.Map.Words.Select(w => (int)w).ToArray();
             var blk = g.GetBlk(d);
             dr.slotCounts = blk.Slots.SelectMany(sl => new[] { sl.Floors.Length, sl.Walls.Length, sl.Materials.Length, sl.Placements.Length }).ToArray();
+            byte[] shadeRgb6 = new byte[3];
+            try
+            {
+                var rp = DistrictRender.Load(g, d);
+                shadeRgb6 = rp.ShadeRgb6;
+                dr.shadeColor = new Color(rp.ShadeRgb6[0] / 63f, rp.ShadeRgb6[1] / 63f, rp.ShadeRgb6[2] / 63f);
+                dr.shadeBands = rp.BandBlend;
+                dr.panorama = rp.Panorama;
+            }
+            catch (Exception e) { Debug.LogWarning($"Quarantine: no depth shading / sky flag for {d.Stem}: {e.Message}"); }
+            if (skyShader != null)
+            {
+                var pal = g.GetPalette(d).ToRgba32(index0Transparent: false);
+                var sky = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                sky.name = "Sky Panorama";
+                UnityEngine.Object.DestroyImmediate(sky.GetComponent<Collider>()); // immediate: a 1 m collider round the camera would stop the cab
+                sky.transform.SetParent(root.transform, false);
+                var mr = sky.GetComponent<MeshRenderer>();
+                mr.shadowCastingMode = ShadowCastingMode.Off; mr.receiveShadows = false;
+                mr.lightProbeUsage = LightProbeUsage.Off; mr.reflectionProbeUsage = ReflectionProbeUsage.Off;
+                var mat = new Material(skyShader) { name = d.Stem + "_Sky" };
+                if (dr.panorama && g.Has(d.SkyImg))
+                {
+                    result.SkyTexture = SkyPanorama.BuildTexture(g.GetImg(d.SkyImg), pal);
+                    result.SkyTexture.name = d.Stem + "_Sky";
+                    mat.SetTexture("_MainTex", result.SkyTexture);
+                    mat.SetFloat("_UseTex", 1);
+                }
+                else { mat.SetFloat("_UseTex", 0); mat.SetColor("_Flat", SkyPanorama.FlatColour(pal, shadeRgb6)); }
+                mr.sharedMaterial = mat;
+                result.SkyMaterial = mat;
+                sky.AddComponent<SkyPanorama>();
+                dr.sky = sky;
+            }
 
             int cs = s.uncombinedDebugTiles ? 1 : s.chunkSize;
             var groups = faces.GroupBy(f => (f.CellX / cs, f.CellY / cs)).OrderBy(x => x.Key.Item2).ThenBy(x => x.Key.Item1).ToList();
@@ -109,6 +163,8 @@ namespace Quarantine
                 }
             }
             dr.roofs = c.roofObjects.ToArray();
+            var animator = root.AddComponent<WallAnimator>();
+            animator.masks = animMasks.ToArray(); animator.frameStart = animStart.ToArray(); animator.frameLayers = animLayers.ToArray();
             double tMesh = sw.Elapsed.TotalSeconds;
 
             // Spawn: the new-game spawn in KCITY, else an open street cell near the district centre (RoadSpawnPose).
@@ -151,6 +207,7 @@ namespace Quarantine
             public int triangles, colliderTriangles;
             public readonly int[] contactCounts = new int[10];
             public readonly List<GameObject> roofObjects = new List<GameObject>();
+            public readonly Dictionary<(int, int), int> animSlots = new Dictionary<(int, int), int>();
         }
 
         // ---------- Textures ----------
@@ -273,18 +330,24 @@ namespace Quarantine
                 : (f.Resolved && c.surfaceLayers.TryGetValue((f.Bank, f.Image), out int wl) ? wl : c.surfaceMagenta);
             // Same per-face shade as the Explorer (WorldRenderer AddPolygon).
             float shade = f.Kind == FaceKind.Floor ? (f.Ceiling ? 0.7f : 1f) : 0.65f + 0.35f * Mathf.Abs(f.Normal.X);
-            b.refs.Add(Ref(c, f, b.tris.Count / 3, layer, back));
-            int baseV = b.v.Count;
-            var normal = QuarantineWorld.Direction(f.Normal);
-            for (int i = 0; i < f.Vertices.Length; i++)
-            {
-                b.v.Add(QuarantineWorld.Position(f.Vertices[i]));
-                b.n.Add(normal);
-                b.uv0.Add(new Vector2(f.Uvs[i].X, f.Uvs[i].Y));
-                b.uv1.Add(new Vector4(layer, shade, f.Transparent ? 1 : 0, 0));
-            }
+            int animSlot = f.Kind == FaceKind.Wall && f.Animated && c.s.animatedWalls && c.animSlots.TryGetValue((f.Bank, f.Image), out int slot) ? slot : -1;
             var fan = DistrictLayout.UnityFan(f.Vertices.Length);
-            foreach (int k in fan) b.tris.Add(baseV + k);
+            // Step 20: a wall image the bank doesn't have (images 12/13 of 12-entry banks) isn't drawn, as Seabrook does; the debug-tiles
+            // import keeps the magenta marker. Its collider stays (the wall is still solid).
+            if (f.Resolved || f.Kind != FaceKind.Wall || c.s.uncombinedDebugTiles)
+            {
+                b.refs.Add(Ref(c, f, b.tris.Count / 3, layer, back));
+                int baseV = b.v.Count;
+                var normal = QuarantineWorld.Direction(f.Normal);
+                for (int i = 0; i < f.Vertices.Length; i++)
+                {
+                    b.v.Add(QuarantineWorld.Position(f.Vertices[i]));
+                    b.n.Add(normal);
+                    b.uv0.Add(new Vector2(f.Uvs[i].X, f.Uvs[i].Y));
+                    b.uv1.Add(new Vector4(layer, shade, f.Transparent ? 1 : 0, animSlot + 1)); // w: animated wall slot + 1 (District.shader QuarantineAnimTex)
+                }
+                foreach (int k in fan) b.tris.Add(baseV + k);
+            }
 
             if (col == null || back || NonSolid(c, f) || f.Roof) return; // PhysX mesh contacts are two-sided; one copy is enough
             int cb = col.v.Count;
@@ -339,6 +402,9 @@ namespace Quarantine
             {
                 if (f.Kind == FaceKind.Placement)
                 {
+                    // Step 20: a sprite the bank doesn't have (the 14 CITY placements past OBJECTS.SPR) isn't drawn, as Seabrook does;
+                    // the debug-tiles import keeps the magenta marker. Whether KOBJECTS.SPR is the real bank is still open (FORMATS.md).
+                    if (!f.Resolved && !c.s.uncombinedDebugTiles) continue;
                     AddBillboard(c, bill, f);
                     int cls = ContactClass(c, f);
                     // Blocking: 4–6 slide, 7 stop, 8 stop & bounce. Trigger: 9 tree (slows). Not collided: 0 none, 1–3 jumps.

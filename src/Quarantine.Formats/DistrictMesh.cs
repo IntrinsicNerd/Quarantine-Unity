@@ -162,11 +162,17 @@ namespace Quarantine.Formats
         {
             int cx = (int)Math.Floor(x / DistrictLayout.CellSize), cy = (int)Math.Floor(y / DistrictLayout.CellSize);
             if (cx < 0 || cy < 0 || cx >= Map.Width || cy >= Map.Height) return 0;
+            int key = cx + cy * Map.Width;
+            if (!upFloors.TryGetValue(key, out var floors))
+                upFloors[key] = floors = BuildCell(cx, cy).FindAll(f => f.Kind == FaceKind.Floor && !f.Ceiling).ToArray();
             float best = float.NaN;
-            foreach (var f in BuildCell(cx, cy))
-                if (f.Kind == FaceKind.Floor && !f.Ceiling && Inside(f.Vertices, x, y) && !(f.Vertices[0].Z <= best)) best = f.Vertices[0].Z;
+            foreach (var f in floors)
+                if (Inside(f.Vertices, x, y) && !(f.Vertices[0].Z <= best)) best = f.Vertices[0].Z;
             return float.IsNaN(best) ? 0 : best;
         }
+
+        /// <summary>Upward floors per cell for <see cref="SupportZ"/> (callers sample thousands of points; BuildCell allocates).</summary>
+        readonly Dictionary<int, MeshFace[]> upFloors = new Dictionary<int, MeshFace[]>();
 
         static bool Inside(Vector3[] v, float x, float y)
         {

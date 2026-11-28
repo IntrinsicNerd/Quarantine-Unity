@@ -26,6 +26,7 @@ Shader "Quarantine/Vehicle"
             #pragma fragment frag
             #pragma require 2darray
             #pragma multi_compile _ QUARANTINE_FOG
+            #pragma multi_compile _ QUARANTINE_DEPTHSHADE
             #pragma multi_compile _ QUARANTINE_ENHANCED
             // Lighting keywords: only read by the QUARANTINE_ENHANCED code (step 10b; sprites take no shadows, just light).
             #pragma multi_compile _ _ADDITIONAL_LIGHTS
@@ -45,6 +46,9 @@ Shader "Quarantine/Vehicle"
             CBUFFER_END
             float4 _QuarantineFogColor;
             float4 _QuarantineFogParams;
+            float4 _QuarantineShadeColor;   // step 20 depth shading, as District.shader
+            float _QuarantineShadeBands[64];
+            float _QuarantineShadeScale;    // bands per metre: 64/110 = DOS (band 63 at 108 m), smaller reaches further
 
             struct Attributes { float3 positionOS : POSITION; float2 uv : TEXCOORD0; };
             struct Varyings
@@ -80,6 +84,9 @@ Shader "Quarantine/Vehicle"
                 // Painted sprites: half-Lambert towards the camera, a little self-light so cars don't vanish at night.
                 rgb = QuarantineLit(rgb, i.positionWS, QuarantineSpriteNormal(i.positionWS), i.positionCS, 0, true) + rgb * 0.08;
                 rgb = QuarantineEnhancedFog(rgb, i.positionWS, i.viewDepth);
+            #endif
+            #if defined(QUARANTINE_DEPTHSHADE) && !defined(QUARANTINE_ENHANCED)
+                rgb = lerp(rgb, _QuarantineShadeColor.rgb, _QuarantineShadeBands[min(63, (int)(i.viewDepth * _QuarantineShadeScale))]);
             #endif
             #if QUARANTINE_FOG
                 rgb = lerp(rgb, _QuarantineFogColor.rgb, saturate((i.viewDepth - _QuarantineFogParams.x) / max(1e-3, _QuarantineFogParams.y - _QuarantineFogParams.x)));

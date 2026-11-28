@@ -18,6 +18,8 @@ namespace Quarantine.Editor
         public bool placementColliders = true;
         [Tooltip("Step 20: roofs on enclosed buildings (built into 'Roofs' children; the Roof fill setting hides them live).")]
         public bool roofFill = true;
+        [Tooltip("Step 20: animated wall textures (ANIM%d.DAT).")]
+        public bool animatedWalls = true;
 
         public static ImportSettings Load()
         {

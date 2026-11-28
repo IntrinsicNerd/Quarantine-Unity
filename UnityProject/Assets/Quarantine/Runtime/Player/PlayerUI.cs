@@ -177,6 +177,10 @@ namespace Quarantine
             panel.Add(Slider("Fog distance (m)", s.fogDistance, 50, 5000, v => { s.fogDistance = v; Changed(); }));
             panel.Add(Toggle("Mipmaps", s.mipmaps, v => { s.mipmaps = v; Changed(); }));
             panel.Add(Toggle("Roof fill (step 20, under review)", s.roofFill, v => { s.roofFill = v; Changed(); }));
+            panel.Add(Toggle("Distance darkening (Original mode, step 20, under review)", s.depthShade, v => { s.depthShade = v; Changed(); }));
+            panel.Add(Slider("Darkening reach (m, 108 = original)", s.depthShadeReach, 50, 3000, v => { s.depthShadeReach = v; Changed(); }));
+            panel.Add(Toggle("Sky panorama (step 20, under review)", s.skyPanorama, v => { s.skyPanorama = v; Changed(); }));
+            panel.Add(Toggle("Animated walls (step 20, under review)", s.animatedWalls, v => { s.animatedWalls = v; Changed(); }));
             panel.Add(Slider("Render scale", s.renderScale, 0.25f, 2f, v => { s.renderScale = v; Changed(); }));
             panel.Add(Enum("Display filter", s.display, v => { s.display = v; Changed(); }));
 

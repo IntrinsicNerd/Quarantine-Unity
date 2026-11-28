@@ -28,6 +28,7 @@ namespace Quarantine.Editor
             var boot = new GameObject("Boot").AddComponent<QuarantineBoot>();
             boot.districtShader = Shader.Find(DistrictBuilder.ShaderName) ?? throw new InvalidOperationException("shader " + DistrictBuilder.ShaderName + " not found");
             boot.playerPrefab = PlayerSetup.LoadOrBuild();
+            boot.skyShader = Shader.Find("Quarantine/SkyPanorama") ?? throw new InvalidOperationException("shader Quarantine/SkyPanorama not found");
             boot.loadingCamera = cam;
             if (!EditorSceneManager.SaveScene(scene, BootScene)) throw new IOException("could not save " + BootScene);
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(BootScene, true) };

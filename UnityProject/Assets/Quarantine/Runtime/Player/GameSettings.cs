@@ -61,6 +61,7 @@ namespace Quarantine
         public const string DefaultPrefix = "Quarantine.";
         public const string MipBiasProperty = "_QuarantineMipBias";
         public const string EnhancedKeyword = "QUARANTINE_ENHANCED";
+        public const string DepthShadeKeyword = "QUARANTINE_DEPTHSHADE";
 
         public GameMode gameMode = GameMode.FreeRoam;
         // Display
@@ -80,6 +81,15 @@ namespace Quarantine
         public bool mipmaps = true;
         [Tooltip("Step 20, under review: roofs on enclosed buildings (Seabrook's infill). The original never shows roofs (its camera stays below them).")]
         public bool roofFill = true;
+        [Tooltip("Step 20, under review: Original mode darkens with distance toward the district's DATA%d.DAT colour, like the DOS 16 palette remaps.")]
+        public bool depthShade = true;
+        [Tooltip("Metres at which distance darkening is complete. 108 = the DOS renderer (band 63 at 4·depth/110, 16 units per metre).")]
+        public float depthShadeReach = DosShadeReach;
+        public const float DosShadeReach = 63f * 110f / 64f;
+        [Tooltip("Step 20, under review: the district's *SKY.IMG panorama behind the city (SCITY: flat colour). Off = the plain dark sky.")]
+        public bool skyPanorama = true;
+        [Tooltip("Step 20, under review: wall textures cycle through their ANIM%d.DAT frames on the original's clock. Off = first frame.")]
+        public bool animatedWalls = true;
         public float renderScale = 1f;
         public LightingPreset lighting = LightingPreset.Original;   // the Visual Mode
         public EnhancedSettings enhanced = new EnhancedSettings();
@@ -206,8 +216,22 @@ namespace Quarantine
                 rs.fogStart = rs.fogEnd * 0.25f;
                 rs.Apply();
             }
+            bool shadeOn = false;
             foreach (var dr in UnityEngine.Object.FindObjectsByType<DistrictRoot>())
+            {
                 foreach (var roof in dr.roofs) if (roof != null && roof.activeSelf != roofFill) roof.SetActive(roofFill);
+                if (dr.sky != null && dr.sky.activeSelf != skyPanorama) dr.sky.SetActive(skyPanorama);
+                var wa = dr.GetComponent<WallAnimator>();
+                if (wa != null && wa.animate != animatedWalls) wa.SetAnimate(animatedWalls);
+                if (dr.shadeBands != null && dr.shadeBands.Length == 64)
+                {
+                    Shader.SetGlobalColor("_QuarantineShadeColor", dr.shadeColor);
+                    Shader.SetGlobalFloatArray("_QuarantineShadeBands", dr.shadeBands);
+                    Shader.SetGlobalFloat("_QuarantineShadeScale", 63f / Mathf.Max(10f, depthShadeReach));
+                    shadeOn = depthShade;
+                }
+            }
+            if (shadeOn && lighting == LightingPreset.Original) Shader.EnableKeyword(DepthShadeKeyword); else Shader.DisableKeyword(DepthShadeKeyword);
             // The arrays carry baked mips; "off" pins sampling to level 0 with a large negative bias (District.shader).
             Shader.SetGlobalFloat(MipBiasProperty, mipmaps ? 0f : -16f);
             if (lighting == LightingPreset.Enhanced) Shader.EnableKeyword(EnhancedKeyword); else Shader.DisableKeyword(EnhancedKeyword);

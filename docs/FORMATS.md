@@ -259,8 +259,13 @@ Sounds: `HOODGUN.VOC` (hood gun, uzi, missile launch: our pick), `FLAMTHRO.VOC` 
    - CITYOBJ.SPR has 14 entries (19 in the DOS release), so it doesn't explain them.
    - `KOBJECTS.SPR` has exactly 49 entries. Maybe a coincidence, maybe the real bank.
    - Settle visually in step 04 by comparing with the running game.
+   - **Step 20 (2026-11-27):** far more common than the count suggests. Slots 0 and 1 (images 48 and 43) are used by **328 and 414 CITY cells**, so the missing sprites were magenta squares all over Old Kemo. KOBJECTS frames 23/26/43/48 are a crate, a narrow box, a framed sign or grate, and a flat 36×7 light glow: plausible street furniture, not proof. Seabrook's renderer skips images a bank doesn't have; **we now do the same** (the debug-tiles import still shows magenta). Where to look in the original: slot 0 cells (11,4), (23,4), (23,5) near local (352,480); slot 1 cells (1,5), (2,5), (3,5) near local (96,64). `OpenQuestionTests` prints the full list.
 0b. **Wall images 12/13 in 12-entry banks** (7 refs). TEXTURE%d.DAT uses 14 columns per bank, so the engine may allow 14 images per bank. What does the game draw there?
+   - **Step 20:** not drawn any more (as Seabrook; the wall keeps its collider). Where to look: CITY slot 73 cells (44,7), (33,31), (38,33) (variant 1) and (42,10), (37,31), (35,33) (variant 2); JCITY slot 52 cells (71,33), (75,35), (14,36). JCITY slot 32's bad material is in variant 1, which no cell uses.
 1. **SCITY block ID 19** is used by 4 cells, but SCITY has only BLK slots 0–10, and the EXE table doesn't remap it. Probably empty cells; check visually in step 04.
+   - **Step 20:** the cells are (22,22), (21,24), (20,30) and (21,30). Still to check in the original. SCITY also has no COLLDAT page, so no traffic or pedestrians there: also still to confirm against the original (does the Underground have any?).
+1b. **Sky panorama scroll rate.** We wrap the 320-pixel panorama once around 360° of heading (as Seabrook) and place it vertically by the DOS projection (horizon mid-screen, top row at slope 100/256). The DOS copy loop at 0x394FD isn't decoded, so the rate and the heading offset are unverified.
+1c. **Depth shading** blends continuously toward the DATA%d.DAT colour; DOS snaps each blended colour to the nearest palette entry (0x34094). The band table and weights are read from SKIPIT.EXE and verified (DistrictRender).
 2. **MAP bits 10–15** take many values (up to 63) in five districts, not just mines 1–3. What are they? Possibly spawn points for pedestrians, traffic or fares. This matters for steps 08–09.
 3. MAP bit 7 is never set on disk. Confirm it's runtime-only.
 4. The undocumented ¾ of the BLK material-pair bytes, and other unknown record bytes (RESEARCH §21.3).

@@ -18,6 +18,7 @@ namespace Quarantine
         public const string DistrictPrefKey = FreeRoam.LastDistrictKey;
 
         public Shader districtShader;
+        public Shader skyShader;
         public GameObject playerPrefab;
         [Tooltip("Clears the screen behind the setup/loading UI; switched off once the Player (which has its own camera) spawns.")]
         public Camera loadingCamera;
@@ -77,7 +78,7 @@ namespace Quarantine
             var d = Array.Find(g.GetDistricts(), x => x.Stem == stem) ?? Textures.Districts[DistrictLayout.NewGameSpawn.District];
             Stem = d.Stem;
             result = new DistrictBuilder.Result();
-            var build = DistrictBuilder.Build(g, d, DistrictBuilder.Options.Default, districtShader, result, (t, p) => { status = t; progress = p; });
+            var build = DistrictBuilder.Build(g, d, DistrictBuilder.Options.Default, districtShader, result, (t, p) => { status = t; progress = p; }, skyShader);
             while (true)
             {
                 try { if (!build.MoveNext()) break; }
@@ -168,6 +169,8 @@ namespace Quarantine
             if (result == null) return;
             foreach (var (_, meshes) in result.Groups) foreach (var m in meshes) Destroy(m);
             Destroy(result.Surfaces); Destroy(result.Billboards); Destroy(result.SurfaceMat); Destroy(result.BillboardMat);
+            if (result.SkyTexture != null) Destroy(result.SkyTexture);
+            if (result.SkyMaterial != null) Destroy(result.SkyMaterial);
         }
 
         // ---------- Screens (IMGUI: two simple screens, no assets) ----------

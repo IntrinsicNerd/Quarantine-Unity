@@ -137,6 +137,7 @@ namespace Quarantine
         int[] edgeFrom, edgeTo, edgeCell;
         TurnKind[] edgeTurn;
         float[] edgeLen;
+        float[] edgeZ; // step 20: 9 floor-height samples per edge (Unity y), null while building
         bool[] edgeJunction;
         int[][] conflicts;
         int[] occupancy;
@@ -204,7 +205,7 @@ namespace Quarantine
             map = TrafficMap.Classify(mapFile, page, overrides);
             var mesh = DistrictMesh.Load(g, d);
             graph = LaneGraph.Build(map, tuning.leftHand, (x, y) => GroundZ(mesh, x, y));
-            BuildTables();
+            BuildTables(mesh);
             LoadOriginalTables(g, d, mapFile);
             if (peds == null) peds = GetComponent<PedestrianSystem>();
             if (peds == null) peds = gameObject.AddComponent<PedestrianSystem>();
@@ -233,7 +234,7 @@ namespace Quarantine
             return z != 0 ? z : DistrictLayout.FloorZ(0);
         }
 
-        void BuildTables()
+        void BuildTables(DistrictMesh mesh)
         {
             int n = graph.Nodes.Count, m = graph.Edges.Count;
             nodePos = new Vector3[n]; nodeDir = new Vector3[n];
@@ -258,6 +259,17 @@ namespace Quarantine
                 edgeJunction[e] = (mask & 1) + (mask >> 1 & 1) + (mask >> 2 & 1) + (mask >> 3 & 1) >= 3;
                 edgeHead[e] = -1;
             }
+            // Step 20: floor height along each edge (9 samples), so cars follow stepped ramps inside a cell instead of a straight line.
+            edgeZ = null;
+            var zs = new float[m * 9];
+            for (int e = 0; e < m; e++)
+                for (int k = 0; k <= 8; k++)
+                {
+                    var p = Eval(e, edgeLen[e] * k / 8, out _);
+                    var en = DistrictLayout.UnityToEngine(new NVec3(p.x, p.y, p.z) * QuarantineWorld.EngineUnitsPerMetre);
+                    zs[e * 9 + k] = -GroundZ(mesh, en.X, en.Y) / QuarantineWorld.EngineUnitsPerMetre; // Unity y = -engine Z / 16
+                }
+            edgeZ = zs;
             // Conflicts: junction edges of the same cell whose curves pass within 3 m (followers from the same node excluded).
             conflicts = new int[m][];
             var byCell = new Dictionary<int, List<int>>();
@@ -383,7 +395,8 @@ namespace Quarantine
             tangent = 3 * u * u * (p1 - p0) + 6 * u * t * (p2 - p1) + 3 * t * t * (p3 - p2);
             tangent.y = 0;
             tangent = tangent.sqrMagnitude > 1e-6f ? tangent.normalized : d0;
-            pos.y = Mathf.Lerp(p0.y, p3.y, t);
+            if (edgeZ == null) pos.y = Mathf.Lerp(p0.y, p3.y, t);
+            else { float f = t * 8; int k = Mathf.Min(7, (int)f); pos.y = Mathf.Lerp(edgeZ[e * 9 + k], edgeZ[e * 9 + k + 1], f - k); }
             return pos;
         }
 

@@ -80,7 +80,7 @@ namespace Quarantine.Editor
         // ---------- Import ----------
         public static DistrictBuilder.Options Options(ImportSettings s) => new DistrictBuilder.Options
         {
-            mipmaps = s.mipmaps, uncombinedDebugTiles = s.uncombinedDebugTiles, placementColliders = s.placementColliders, chunkSize = s.chunkSize, roofFill = s.roofFill,
+            mipmaps = s.mipmaps, uncombinedDebugTiles = s.uncombinedDebugTiles, placementColliders = s.placementColliders, chunkSize = s.chunkSize, roofFill = s.roofFill, animatedWalls = s.animatedWalls,
         };
 
         public static string Import(GameData g, string stem, ImportSettings s)
@@ -115,7 +115,8 @@ namespace Quarantine.Editor
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             var shader = Shader.Find(DistrictBuilder.ShaderName) ?? throw new InvalidOperationException($"shader {DistrictBuilder.ShaderName} not found");
             var r = new DistrictBuilder.Result();
-            var build = DistrictBuilder.Build(g, d, Options(s), shader, r, (t, p) => Progress(t, p0 + pw * 0.9f * p));
+            var build = DistrictBuilder.Build(g, d, Options(s), shader, r, (t, p) => Progress(t, p0 + pw * 0.9f * p),
+                Shader.Find("Quarantine/SkyPanorama") ?? throw new InvalidOperationException("shader Quarantine/SkyPanorama not found"));
             while (build.MoveNext()) { }
             double tBuild = sw.Elapsed.TotalSeconds;
 
@@ -124,6 +125,8 @@ namespace Quarantine.Editor
             AssetDatabase.CreateAsset(r.Billboards, $"{dir}/{d.Stem}_Billboards.asset");
             AssetDatabase.CreateAsset(r.SurfaceMat, $"{dir}/{d.Stem}_Surfaces.mat");
             AssetDatabase.CreateAsset(r.BillboardMat, $"{dir}/{d.Stem}_Billboards.mat");
+            if (r.SkyTexture != null) AssetDatabase.CreateAsset(r.SkyTexture, $"{dir}/{d.Stem}_Sky.asset");
+            if (r.SkyMaterial != null) AssetDatabase.CreateAsset(r.SkyMaterial, $"{dir}/{d.Stem}_Sky.mat");
             // Combined mode: meshes are assets (one file per chunk). Debug tiles: meshes are embedded in the scene.
             if (!s.uncombinedDebugTiles)
                 foreach (var (name, meshes) in r.Groups)
