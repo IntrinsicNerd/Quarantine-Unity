@@ -89,6 +89,58 @@ namespace Quarantine.Formats
 
         /// <summary>30 + rand10 s, plus time factor × (cells·11/10) / 100 s. From decomp, unverified.</summary>
         public int LimitSeconds(int district, int cells, int rand10) => 30 + rand10 + TimeFactor[district] * (cells * 11 / 10) / 100;
+
+        // ---------- Campaign (step 25; docs/DECOMP_LOG.md "fares", Verified unless noted) ----------
+        public const int Wharf = 4;
+        /// <summary>The Campaign limit: <see cref="LimitSeconds"/>, except in WCITY while the fare gate DS:38DC is under 20, where it
+        /// is the elapsed time + 600 s.</summary>
+        public int CampaignLimitSeconds(int district, int cells, int rand10, int fareGate, int elapsed) =>
+            district == Wharf && fareGate < 20 ? elapsed + 600 : LimitSeconds(district, cells, rand10);
+
+        /// <summary>fare_timer_tick_late_penalty 0x53108: once the limit has passed, the fare drops by 10 each second, down to 0.</summary>
+        public static int LateFare(int fare, int elapsedSeconds, int limitSeconds) =>
+            elapsedSeconds <= limitSeconds ? fare : Math.Max(0, fare - 10 * (elapsedSeconds - limitSeconds));
+
+        /// <summary>The payout counts into the cash 5 per frame, 1 per frame below 5: the amount for this frame.</summary>
+        public static int PayStep(int remaining) => remaining >= 5 ? 5 : Math.Max(0, Math.Min(1, remaining));
+    }
+
+    /// <summary>
+    /// pick_fare_destination_marker_cell 0x52FEC: walks the MAP from a cursor that persists between calls, stops at a cell whose
+    /// marker is 60–63 when rand &lt; 20 (of 256, about 8 %), and keeps going until that cell is 8–49 cells from the cab (straight
+    /// line) and not the cab's own cell. Verified (DECOMP_LOG "fares"); the rand range is 0–255 (Likely).
+    /// </summary>
+    public sealed class FareDestinationScan
+    {
+        public const int MinCells = 8, MaxCells = 49, StopBelow = 20;
+        /// <summary>The persistent MAP cursor (cell index, row-major).</summary>
+        public int Cursor;
+
+        public static bool IsFareMarker(int marker) => marker >= 60 && marker <= 63;
+
+        /// <summary>Straight-line distance in cells between cell offsets, in 8..49 and not zero.</summary>
+        public static bool Accept(int dx, int dy)
+        {
+            if (dx == 0 && dy == 0) return false;
+            double d = Math.Sqrt(dx * dx + dy * dy);
+            return d >= MinCells && d <= MaxCells;
+        }
+
+        /// <summary>The next destination for a cab in cell (cabX, cabY). <paramref name="rand256"/> returns 0..255. False when no
+        /// fare cell in range turns up within <paramref name="maxPasses"/> walks of the map (the original would loop forever).</summary>
+        public bool Pick(MapFile map, int cabX, int cabY, Func<int> rand256, out int x, out int y, int maxPasses = 64)
+        {
+            int n = map.Width * map.Height;
+            for (long budget = (long)n * maxPasses; budget > 0; budget--)
+            {
+                Cursor = (Cursor + 1) % n;
+                int cx = Cursor % map.Width, cy = Cursor / map.Width;
+                if (!IsFareMarker(map[cx, cy].Marker) || rand256() >= StopBelow) continue;
+                if (Accept(cx - cabX, cy - cabY)) { x = cx; y = cy; return true; }
+            }
+            x = y = -1;
+            return false;
+        }
     }
 
     /// <summary>The passenger figure: 7 BODA layers, all drawn at the same top-left with the same frame (= body type). Verified from
