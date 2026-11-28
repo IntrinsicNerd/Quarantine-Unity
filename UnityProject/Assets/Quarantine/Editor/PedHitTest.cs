@@ -163,6 +163,7 @@ namespace Quarantine.Editor
             dt = 1f / t.tuning.tickRate;
             var s = rig.Settings;
             s.pedDensity = 0.15f; // plenty of peds to run down
+            s.pedHitRule = Rules.Ours; // the checks below are step 14's rule; the decoded one is checked after them
             log.AppendLine($"KCITY: {p.Status}");
             Tick(Ticks(10));
             log.AppendLine($"after 10 s: live {p.LivePeds}/{p.TargetPeds}");
@@ -179,6 +180,25 @@ namespace Quarantine.Editor
             s.gore = Gore.Reduced;
             { var line = new StringBuilder(); bool r = Speed(40, 3, line); log.AppendLine("  " + line + (r ? "  PASS" : "  FAIL")); ok &= r; }
             s.gore = Gore.Full;
+
+            // ---------- The decoded rule: every contact kills (no shove), gibs only from 22.6 m/s ----------
+            s.pedHitRule = Rules.Original;
+            {
+                int s1 = p.Shoved, kills = 0, falls = 0;
+                foreach (float v in new[] { 2f, 5f, 15f })
+                {
+                    var ped = Through(v, out bool hit);
+                    var c = hit ? CorpseOf(ped) : null;
+                    if (hit && !ped.active) kills++;
+                    if (c != null && c.kind == PedestrianSystem.Kind.Fall) falls++;
+                }
+                var fast = Through(30, out bool fastHit);
+                var fc = fastHit ? CorpseOf(fast) : null;
+                bool origOk = kills == 3 && falls == 3 && p.Shoved == s1 && fc != null && fc.kind != PedestrianSystem.Kind.Fall;
+                log.AppendLine($"  original rule: 2/5/15 m/s kills {kills}/3 (falls {falls}), shoves +{p.Shoved - s1}, 30 m/s {fc?.kind.ToString() ?? "no corpse"} → {(origOk ? "PASS" : "FAIL")}");
+                ok &= origOk;
+            }
+            s.pedHitRule = Rules.Ours;
 
             // ---------- Hits off: the cab passes through ----------
             s.pedHits = false;

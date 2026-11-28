@@ -117,6 +117,8 @@ namespace Quarantine
         public bool screenShake = true, flashes = true;
         // Pedestrian hits (step 14). Off = the cab passes through peds, as before.
         public bool pedHits = true;
+        [Tooltip("Pedestrian hits: Original = the decoded rule (every contact kills and halves the cab's speed; gibs from 22.6 m/s). Ours = step 14's shove under 8 m/s, gibs over 20 m/s.")]
+        public Rules pedHitRule = Rules.Original;
         public Gore gore = Gore.Full;
         public float corpseSeconds = 60f;      // corpses and splats fade after this; at most 30 at once
         // Hostile traffic and hazards (step 15)

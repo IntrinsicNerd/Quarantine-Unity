@@ -272,6 +272,7 @@ namespace Quarantine
             panel.Add(Toggle("Screen shake on impacts", s.screenShake, v => { s.screenShake = v; Changed(); }));
             panel.Add(Toggle("Dash flashes (low integrity)", s.flashes, v => { s.flashes = v; Changed(); }));
             panel.Add(Toggle("Pedestrian hits", s.pedHits, v => { s.pedHits = v; Changed(); }));
+            panel.Add(Enum("Pedestrian hit rule (Original = decoded)", s.pedHitRule, v => { s.pedHitRule = v; Changed(); }));
             panel.Add(Enum("Gore", s.gore, v => { s.gore = v; Changed(); }));
             var fadeNames = new System.Collections.Generic.List<string> { "15 s", "30 s", "60 s", "120 s" };
             float[] fadeValues = { 15, 30, 60, 120 };

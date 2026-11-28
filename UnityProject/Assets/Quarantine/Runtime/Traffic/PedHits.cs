@@ -16,6 +16,9 @@ namespace Quarantine
         // Our design (prompt 14): speeds in m/s of the cab's motion.
         public const float ShoveSpeed = 8f, GibSpeed = 20f, CrowdFleeRadius = 20f; // 8 m/s ~ 29 km/h: raised from 3 after playtest (slow bumps were nearly impossible)
         const float MaxHitSpeed = 120f;    // the cab tops out near 68 m/s; more is a teleport
+        /// <summary>The original's gib speed: velocity 181 (8 per m/s) in 0x1DCD4 (DECOMP_LOG "follow-up 1–5").</summary>
+        public const float OriginalGibSpeed = 181f / 8f;
+        bool OriginalRule => Settings == null || Settings.pedHitRule == Rules.Original;
         const float MinShoveSpeed = 0.5f;  // a parked cab doesn't shove peds walking into it
         const float PedRadius = 0.35f, PedHeight = 1.7f, ShoveDistance = 0.6f, StumbleSeconds = 0.6f;
         const float FallFps = 8f, GibFps = 12f, FadeSeconds = 1f;
@@ -99,8 +102,10 @@ namespace Quarantine
             var f = rig.cab.Forward;
             float hx = ct.bodySize.x * 0.5f, reach = Mathf.Max(0, ct.bodySize.z * 0.5f - hx), rad = hx + PedRadius;
             if (DistSqXZ(p.pos, from - f * reach, to + f * reach) > rad * rad) return false;
-            if (v < ShoveSpeed) { if (p.state != State.Stumble) Shove(p, to); return false; }
+            bool orig = OriginalRule;
+            if (!orig && v < ShoveSpeed) { if (p.state != State.Stumble) Shove(p, to); return false; }
             Kill(p, v);
+            if (orig) rig.cab.speed *= 0.5f; // the original halves the cab's speed on every pedestrian hit
             return true;
         }
 
@@ -132,7 +137,7 @@ namespace Quarantine
             LastKillPos = p.pos;
             bool full = Settings == null || Settings.gore == Gore.Full;
             var c = NextCorpse();
-            c.kind = !full ? Kind.Reduced : v < GibSpeed ? Kind.Fall : explosion != null && rng.NextDouble() < 0.5 ? Kind.Explode : Kind.Gibs;
+            c.kind = !full ? Kind.Reduced : v < (OriginalRule ? OriginalGibSpeed : GibSpeed) ? Kind.Fall : explosion != null && rng.NextDouble() < 0.5 ? Kind.Explode : Kind.Gibs;
             c.pos = p.pos; c.t0 = clock; c.active = true;
             c.go.SetActive(true);
             c.go.transform.SetPositionAndRotation(p.pos, Quaternion.identity); // front-only frames: no facing
@@ -169,10 +174,10 @@ namespace Quarantine
                 if (!p.active) continue;
                 float t = TrafficSystem.SegmentT(a, b, p.pos + Vector3.up * (PedHeight / 2), radius + PedRadius, TrafficSystem.HitBand);
                 if (t < 0) continue;
-                if (mode == HitMode.All) { Kill(p, blast ? GibSpeed + 1 : ShoveSpeed + 1); continue; }
+                if (mode == HitMode.All) { Kill(p, blast ? MaxHitSpeed : ShoveSpeed + 1); continue; }
                 if (best < 0 || t < best) { best = t; bestPed = p; }
             }
-            if (mode == HitMode.Nearest && bestPed != null) Kill(bestPed, blast ? GibSpeed + 1 : ShoveSpeed + 1);
+            if (mode == HitMode.Nearest && bestPed != null) Kill(bestPed, blast ? MaxHitSpeed : ShoveSpeed + 1);
             return best;
         }
 
