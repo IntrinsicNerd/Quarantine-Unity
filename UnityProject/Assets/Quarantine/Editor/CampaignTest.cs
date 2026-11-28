@@ -22,7 +22,7 @@ namespace Quarantine.Editor
     /// are put back afterwards.
     /// </summary>
     [InitializeOnLoad]
-    public static class CampaignTest
+    public static partial class CampaignTest
     {
         const string ModeKey = "Quarantine.CampaignTest", CampaignKey = "Quarantine.Campaign";
 

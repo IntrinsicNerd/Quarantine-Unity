@@ -30,6 +30,8 @@ namespace Quarantine
         /// <summary>Our design: the tip for arriving within the time limit (fare timer on).</summary>
         public const float TipShare = 0.2f;
         public const float ScreenSeconds = 8f;
+        /// <summary>Campaign: stopping this close to a waiting fare boards it even across the cell edge (see CampaignTick).</summary>
+        public const float BesideFare = 4f;
 
         // ---------- State ----------
         public bool Riding { get; private set; }
@@ -90,6 +92,7 @@ namespace Quarantine
         void Update()
         {
             if (rig == null) return;
+            if (CampaignState.Active) { PayoutTick(Time.unscaledDeltaTime); DashReadouts.Money = Riding ? RunningFare : CampaignState.Current.cash; }
             if (ScreenOpen) { ScreenInput(); return; }
             if (rig.MenuOpen || (map != null && map.IsOpen)) return;
             Tick(Time.deltaTime);
@@ -104,6 +107,7 @@ namespace Quarantine
             if (traffic == null || !traffic.Ready || traffic.peds == null) return;
             var cab = rig.cab;
             bool stopped = Mathf.Abs(cab.speed) < StopSpeed;
+            if (CampaignState.Active) { CampaignTick(dt, stopped); return; }
             if (Riding)
             {
                 Elapsed += dt;
@@ -154,6 +158,113 @@ namespace Quarantine
             Earned += LastPay; Fares++;
             OpenScreen(late ? FareLine.Late : FareLine.Thanks); // late only changes the line: Free Roam never fails
         }
+
+        // ---------- Campaign (step 25: the original's rules, docs/DECOMP_LOG.md "fares") ----------
+        public enum Delivery { None, OnTime, Late, WrongPlace }
+        /// <summary>The last stop with a passenger aboard: on time, late (decayed fare), or a fare cell that isn't the destination (nothing).</summary>
+        public Delivery LastDelivery { get; private set; }
+        public Vector2Int DestinationCell { get; private set; }
+        /// <summary>What the passenger pays right now: the price, minus 10 per second past the limit (the dash shows this while riding).</summary>
+        public int RunningFare => Riding ? FareRules.LateFare(Price, Mathf.FloorToInt(Elapsed), LimitSeconds) : 0;
+        /// <summary>Paid but not yet counted into the cash (5 per original frame, 1 below 5).</summary>
+        public int PendingPay { get; private set; }
+        readonly FareDestinationScan destinations = new FareDestinationScan();
+        int lastStopCell = -1;
+        float payClock;
+
+        int CellOf(Vector3 p, out int cx, out int cy)
+        {
+            var e = DistrictLayout.UnityToEngine(new System.Numerics.Vector3(p.x, p.y, p.z) * QuarantineWorld.EngineUnitsPerMetre);
+            cx = Mathf.FloorToInt(e.X / DistrictLayout.CellSize); cy = Mathf.FloorToInt(e.Y / DistrictLayout.CellSize);
+            return cx + cy * (data != null ? data.GetMap(Textures.Districts[District]).Width : 1);
+        }
+
+        void CampaignTick(float dt, bool stopped)
+        {
+            if (Riding) Elapsed += dt;
+            if (!stopped) { lastStopCell = -1; return; }
+            if (!Load()) return;
+            int cell = CellOf(rig.cab.position, out int cx, out int cy);
+            if (Riding)
+            {
+                if (cell == lastStopCell) return; // one result per stop
+                lastStopCell = cell;
+                int marker = data.GetMap(Textures.Districts[District])[cx, cy].Marker;
+                if (cx == DestinationCell.x && cy == DestinationCell.y) CampaignDeliver();
+                else if (FareDestinationScan.IsFareMarker(marker)) LastDelivery = Delivery.WrongPlace; // state 4: nothing paid, the passenger stays
+                return;
+            }
+            // Boarding: the cab stopped in a waiting fare's marker cell (update_waiting_fare_pickup 0x1FA7C).
+            // shortcut: our waiting fares stand on walkway nodes, which can sit exactly on the cell's edge, so stopping right beside
+            // the fare (within BesideFare) counts too.
+            foreach (var p in traffic.peds.peds)
+            {
+                if (!p.active || !p.fareMarker) continue;
+                var d = p.pos - rig.cab.position; d.y = 0;
+                if (p.markerCell == cell || d.sqrMagnitude < BesideFare * BesideFare) { CampaignBoard(p, cx, cy); return; }
+            }
+        }
+
+        bool CampaignBoard(PedestrianSystem.Ped p, int cx, int cy)
+        {
+            int district = District;
+            if (district >= rules.RatePerCell.Length) return false;
+            var st = CampaignState.Current;
+            var map = data.GetMap(Textures.Districts[district]);
+            if (!destinations.Pick(map, cx, cy, () => rng.Next(256), out int dx, out int dy)) { Debug.LogWarning("Quarantine: no fare destination 8-49 cells away"); return false; }
+            traffic.peds.Board(p);
+            // shortcut: step 27 puts the district's next special job here when st.fareCooldown < 0; until then every passenger is
+            // an ordinary fare, rand % 80 + 1 over FARE.ENC's 80 blocks.
+            Speaker = ambient[rng.Next(ambient.Count)];
+            Figure = BodaFigure.Random(rng);
+            portrait = Figure.Compose(n => data.GetSprite($"BODA{n}.SPR"));
+            float dist = Mathf.Sqrt((dx - cx) * (dx - cx) + (dy - cy) * (dy - cy));
+            int d = Mathf.RoundToInt(dist);
+            Cells = dist;
+            DestinationCell = new Vector2Int(dx, dy);
+            // Height: the cab's, since only the cell matters for delivery (guidance follows the cab's level).
+            var c = QuarantineWorld.Position(new System.Numerics.Vector3(dx * DistrictLayout.CellSize + 256, dy * DistrictLayout.CellSize + 256, 0));
+            Destination = new Vector3(c.x, rig.cab.position.y, c.z);
+            Elapsed = 0;
+            LimitSeconds = rules.CampaignLimitSeconds(district, d, rng.Next(10), st.fareGate, 0);
+            Price = rules.Price(district, d, rng.Next(16));
+            Riding = true; LastDelivery = Delivery.None;
+            Guidance.SetTarget(Destination);
+            OpenScreen(FareLine.Offer);
+            return true;
+        }
+
+        void CampaignDeliver()
+        {
+            var st = CampaignState.Current;
+            bool late = Mathf.FloorToInt(Elapsed) > LimitSeconds;
+            LastPay = RunningFare; // shortcut: a late special job pays 0 (step 27)
+            Riding = false;
+            Guidance.Clear();
+            PendingPay += LastPay; Earned += LastPay; Fares++;
+            st.fareCooldown--; // two ordinary fares between special jobs
+            LastDelivery = late ? Delivery.Late : Delivery.OnTime;
+            st.Save();
+            OpenScreen(late ? FareLine.Late : FareLine.Thanks);
+        }
+
+        /// <summary>Counts paid fares into the campaign cash at the original's rate (originalFrameRate frames per second).</summary>
+        public void PayoutTick(float dt)
+        {
+            if (PendingPay <= 0 || !CampaignState.Active) return;
+            float frame = 1f / Mathf.Max(1f, traffic != null ? traffic.tuning.originalFrameRate : 20f);
+            payClock += dt;
+            while (payClock >= frame && PendingPay > 0)
+            {
+                payClock -= frame;
+                int step = FareRules.PayStep(PendingPay);
+                CampaignState.Current.cash += step; PendingPay -= step;
+            }
+            if (PendingPay == 0) { payClock = 0; CampaignState.Current.Save(); }
+        }
+
+        /// <summary>Tests: count the pending payout in at once.</summary>
+        public void FlushPayout() { if (CampaignState.Active) { CampaignState.Current.cash += PendingPay; PendingPay = 0; CampaignState.Current.Save(); } }
 
         // ---------- Dash and map ----------
         /// <summary>Straight-line distance to the destination in km (the dash's "00.00KM").</summary>

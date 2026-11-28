@@ -44,6 +44,8 @@ namespace Quarantine
             public State state;
             /// <summary>Roadmap B2: the MAP cell of the marker this ped came from (-1 = ambient).</summary>
             public int markerCell = -1;
+            /// <summary>Step 25: a Campaign waiting fare from markers 60–63 (it hails until boarded).</summary>
+            public bool fareMarker;
             /// <summary>Pedestrian combat (Original): who fights, the time to the next attack, the running sequence (0 none,
             /// 1 shoot, 2 throw, 3 hold after a throw), its clock and frame, and the height still to fall (dropped thugs).</summary>
             public OriginalAi.PedCombat combat;
@@ -206,7 +208,7 @@ namespace Quarantine
             ped.speed = tuning.walkSpeed + ((float)rng.NextDouble() * 2 - 1) * tuning.walkSpeedSpread;
             ped.state = State.Walk; ped.fleeing = false; ped.anim = (float)rng.NextDouble() * 2; ped.timer = 0; ped.pending = -1; ped.gathered = 0; ped.kerbHailed = false;
             // step 17: hailers only with fares on
-            if (nodeKerb[node] && (Settings == null || Settings.fares) && rng.NextDouble() < tuning.hailShare) { ped.state = State.Hail; ped.timer = Range(tuning.hailSeconds); }
+            if (nodeKerb[node] && (Settings == null || Settings.fares) && !CampaignState.Active && rng.NextDouble() < tuning.hailShare) { ped.state = State.Hail; ped.timer = Range(tuning.hailSeconds); }
             ped.walker = rng.Next(PedSprites.Walkers);
             var bank = banks[rng.Next(banks.Length)];
             ped.bb.Init(bank, rng.Next(bank.Colours), material);
@@ -278,9 +280,20 @@ namespace Quarantine
         /// when the 10 ped slots are full, the profile is not Original, or the cell has no usable node.</summary>
         public bool SpawnMarkerPed(int x, int y, OriginalAi.MarkerActor what) => SpawnInCell(x, y, what, x + y * cellMap.Width) != null;
 
-        Ped SpawnInCell(int x, int y, OriginalAi.MarkerActor what, int markerCell)
+        /// <summary>Step 25: a Campaign waiting fare (markers 60–63) on a walkway node of its cell, hailing until the cab picks it up.
+        /// Spawns under any ped AI profile (fares are the campaign's core loop). False when the cell has no walkway or the cap is full.</summary>
+        public bool SpawnFareHailer(int x, int y, int cell)
         {
-            if (!Profile.originalWindow || LivePeds + (traffic != null ? traffic.LiveMarkerCars : 0) >= TargetPeds || x < 0 || y < 0 || x >= cellMap.Width || y >= cellMap.Height) return null;
+            var p = SpawnInCell(x, y, OriginalAi.MarkerActor.Fare, cell, anyProfile: true);
+            if (p == null) return false;
+            p.state = State.Hail; p.timer = float.MaxValue; p.fareMarker = true;
+            return true;
+        }
+
+        Ped SpawnInCell(int x, int y, OriginalAi.MarkerActor what, int markerCell, bool anyProfile = false)
+        {
+            // Fares (anyProfile) skip the ambient cap: at most one per fare-marker cell, and only inside the original's window.
+            if ((!Profile.originalWindow && !anyProfile) || (!anyProfile && LivePeds + (traffic != null ? traffic.LiveMarkerCars : 0) >= TargetPeds) || x < 0 || y < 0 || x >= cellMap.Width || y >= cellMap.Height) return null;
             var nodes = cellNodes[x + y * cellMap.Width];
             if (nodes.Length == 0) return null;
             int node = nodes[rng.Next(nodes.Length)];
@@ -313,6 +326,7 @@ namespace Quarantine
             var ped = FreePed();
             if (ped == null) return null;
             ped.markerCell = markerCell;
+            ped.fareMarker = false;
             ped.combat = kind == OriginalAi.PedKind.Armed ? OriginalAi.PedCombat.Thug : OriginalAi.PedCombat.None;
             ped.seq = 0; ped.combatTimer = 0; ped.drop = ped.dropVel = 0;
             ped.edge = e; ped.from = node; ped.to = Other(e, node); ped.s = 0;
@@ -440,6 +454,7 @@ namespace Quarantine
 
         void StartFlee(Ped p, Vector3 cab)
         {
+            if (p.fareMarker) return; // step 25: a waiting fare keeps hailing (the original's type-10 actor never runs)
             if (!p.fleeing) FleeEvents++;
             p.fleeing = true;
             p.fleeUntil = clock + tuning.fleeLinger;
@@ -518,7 +533,7 @@ namespace Quarantine
                 if (Mathf.Abs(d.y) < 6 && d.x * d.x + d.z * d.z < GatherNear * GatherNear)
                 { p.gathered = wreckId; p.state = State.Idle; p.timer = Mathf.Lerp(8, 15, (float)rng.NextDouble()); GatherEvents++; return true; }
             }
-            if (Profile.kerbHail && !p.kerbHailed && nodeKerb[at] && cabSlow && (Settings == null || Settings.fares) && CabNear(nodePos[at], KerbHailRange))
+            if (Profile.kerbHail && !p.kerbHailed && nodeKerb[at] && cabSlow && (Settings == null || Settings.fares) && !CampaignState.Active && CabNear(nodePos[at], KerbHailRange))
             {
                 p.kerbHailed = true;
                 if (rng.NextDouble() < KerbHailChance) { p.state = State.Hail; p.timer = Range(tuning.hailSeconds); KerbHails++; return true; }

@@ -133,8 +133,9 @@ namespace Quarantine.Formats
         /// <summary>DS:B4EC: the flyer kind of markers 38 per district (blimps and spinners).</summary>
         public static readonly int[] FlyerKind = { 6, 6, 5, 4, 0 };
 
-        /// <summary>What a marker spawns, for the markers ported so far (B2 first slice).</summary>
-        public enum MarkerActor { None, Mine, ParkedCar, StoppedCar, ArmedThug, StandingFigure, Gunner, Grenadier, Dropper, PopupTurret, Bomber, GrenadeTrap, MissilePost, Flyer, Wreck, WreckedCar, Other }
+        /// <summary>What a marker spawns, for the markers ported so far (B2 first slice). Fare = markers 60–63, the waiting fare
+        /// (type 10, marker_init_m60_m63 0x1E62C; step 25: spawned in Campaign only).</summary>
+        public enum MarkerActor { None, Mine, ParkedCar, StoppedCar, ArmedThug, StandingFigure, Gunner, Grenadier, Dropper, PopupTurret, Bomber, GrenadeTrap, MissilePost, Flyer, Wreck, WreckedCar, Fare, Other }
         public static MarkerActor MarkerKind(int marker) =>
             marker >= 1 && marker <= 3 ? MarkerActor.Mine :
             marker == 34 ? MarkerActor.ParkedCar : marker == 35 ? MarkerActor.StoppedCar :
@@ -142,6 +143,7 @@ namespace Quarantine.Formats
             marker == 36 ? MarkerActor.Gunner : marker == 44 ? MarkerActor.Grenadier : marker == 37 || marker == 40 ? MarkerActor.Dropper :
             marker == 41 ? MarkerActor.PopupTurret : marker == 50 || marker == 53 ? MarkerActor.Bomber :
             marker == 31 || marker == 32 ? MarkerActor.Wreck : marker == 33 ? MarkerActor.WreckedCar :
+            marker >= 60 && marker <= 63 ? MarkerActor.Fare :
             marker == 39 ? MarkerActor.GrenadeTrap : marker == 51 || marker == 55 ? MarkerActor.MissilePost : marker == 38 || marker == 48 ? MarkerActor.Flyer :
             marker == 0 || marker == 46 || marker == 47 || marker == 49 || marker == 52 || marker >= 56 && marker <= 59 || marker > 63 ? MarkerActor.None :
             MarkerActor.Other;

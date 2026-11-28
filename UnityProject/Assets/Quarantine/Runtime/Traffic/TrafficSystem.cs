@@ -691,8 +691,9 @@ namespace Quarantine
             {
                 originalTimer -= interval;
                 if (LiveCars - LiveMarkerCars < TargetCars) TrySpawnOriginal(cab, cx, cy);
-                if (Settings == null || Settings.markerActors)
-                    for (int k = 0; k < OriginalAi.MarkerScansPerCycle; k++) ScanMarker(cx, cy);
+                bool all = Settings == null || Settings.markerActors;
+                if (all || CampaignState.Active) // step 25: Campaign fares come from markers even with marker actors off
+                    for (int k = 0; k < OriginalAi.MarkerScansPerCycle; k++) ScanMarker(cx, cy, faresOnly: !all);
             }
         }
 
@@ -750,7 +751,23 @@ namespace Quarantine
         // ---------- Map-marker actors (roadmap B2; docs/TRAFFIC.md "Marker actors in Unity") ----------
         /// <summary>One scan of select_actor_scan_cell (0x25590) + allocate_map_marker_actor (0x253E8): the cell 5 ahead of
         /// the cab (columns from DS:60B4), spawned when its marker is one we port and no live actor holds the cell.</summary>
-        void ScanMarker(int cx, int cy)
+        /// <summary>Step 25: under the other car AI profiles the Campaign still scans the original's window, for fares only, so
+        /// waiting fares appear at markers 60–63 whatever profile the player picked.</summary>
+        void CampaignFareScanTick(float dt)
+        {
+            var cab = CabOrCamera();
+            IsRoadCell(cab, out int cx, out int cy);
+            fareScanTimer += dt;
+            float interval = OriginalAi.ScannerPhases / Mathf.Max(1f, tuning.originalFrameRate);
+            while (fareScanTimer >= interval)
+            {
+                fareScanTimer -= interval;
+                for (int k = 0; k < OriginalAi.MarkerScansPerCycle; k++) ScanMarker(cx, cy, faresOnly: true);
+            }
+        }
+        float fareScanTimer;
+
+        void ScanMarker(int cx, int cy, bool faresOnly = false)
         {
             if (cellMarker == null) return;
             MarkerScans++;
@@ -762,6 +779,14 @@ namespace Quarantine
             if (x < 0 || y < 0 || x >= map.Width || y >= map.Height) return;
             int cell = x + y * map.Width;
             var what = OriginalAi.MarkerKind(cellMarker[cell]);
+            if (faresOnly && what != OriginalAi.MarkerActor.Fare) return;
+            if (what == OriginalAi.MarkerActor.Fare)
+            {
+                // Step 25: a waiting fare (type 10) in Campaign, while the fare gate DS:38DC is non-zero; Free Roam's fares are the
+                // ambient hailers of step 17.
+                if (CampaignState.Active && CampaignState.Current.fareGate != 0 && peds != null && !peds.MarkerInUse(cell) && peds.SpawnFareHailer(x, y, cell)) MarkerPedsSpawned++;
+                return;
+            }
             if (what == OriginalAi.MarkerActor.None || what == OriginalAi.MarkerActor.Mine || what == OriginalAi.MarkerActor.Other) return;
             for (int i = 0; i < cars.Count; i++) if (cars[i].active && cars[i].markerCell == cell) return;
             if (peds != null && peds.MarkerInUse(cell)) return;
@@ -1025,6 +1050,7 @@ namespace Quarantine
             if (Profile.originalWindow) OriginalWindowTick(dt);
             else
             {
+                if (CampaignState.Active) CampaignFareScanTick(dt);
                 countTimer -= dt;
                 if (countTimer <= 0) { countTimer = 1; ComputeTarget(); }
 

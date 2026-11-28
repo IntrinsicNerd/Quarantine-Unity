@@ -139,6 +139,8 @@ public class OriginalAiTests
         Assert.Equal(OriginalAi.MarkerActor.ParkedCar, OriginalAi.MarkerKind(34));
         Assert.Equal(OriginalAi.MarkerActor.None, OriginalAi.MarkerKind(47));
         Assert.Equal(OriginalAi.MarkerActor.Other, OriginalAi.MarkerKind(54));
+        Assert.Equal(OriginalAi.MarkerActor.Fare, OriginalAi.MarkerKind(60));
+        Assert.Equal(OriginalAi.MarkerActor.Fare, OriginalAi.MarkerKind(63));
     }
     [GameDataFact]
     public void Ped_combat_tables_match_the_exe()

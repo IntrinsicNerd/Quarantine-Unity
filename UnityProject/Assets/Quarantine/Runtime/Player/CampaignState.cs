@@ -20,6 +20,9 @@ namespace Quarantine
         public int[] jobProgress = new int[Campaign.Districts];
         /// <summary>DS:37AC: special jobs are offered when this is below 0.</summary>
         public int fareCooldown;
+        /// <summary>DS:38DC: starts at 60 (initialize_district_for_play) and is re-read from each job record; waiting fares spawn only
+        /// while it is non-zero, and in WCITY a value under 20 gives a 10-minute fare limit. Meaning Unknown (quota or day clock).</summary>
+        public int fareGate = 60;
         /// <summary>Exit passwords the player has been given (the district's last job's success text, step 27).</summary>
         public bool[] passwordKnown = new bool[Campaign.Districts];
         /// <summary>DS:15B8 rows 0–5: fitted item (1-based, 0 = none) and ammo; DS:258C repair stock (step 26).</summary>

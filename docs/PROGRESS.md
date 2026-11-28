@@ -1,5 +1,24 @@
 # Progress
 
+## Step 25: campaign fares — DONE (2026-11-27)
+In Campaign, fares follow the decoded original rules (docs/DECOMP_LOG.md "fares"); Free Roam keeps step 17's rules (shared code, separate behaviour).
+
+**Done**
+- **Formats** (`Fares.cs`): `FareRules.CampaignLimitSeconds` (WCITY: elapsed + 600 s while the fare gate is under 20), `LateFare` (−10 per second past the limit, down to 0), `PayStep` (5 per frame, 1 below 5), and `FareDestinationScan` (persistent MAP cursor, stop at a marker 60–63 cell when rand < 20 of 256, accept 8–49 cells and not the cab's own cell). `OriginalAi.MarkerKind` 60–63 = `Fare`.
+- **Who hails:** markers 60–63 spawn waiting fares from the original's marker scan, only in Campaign and only while the fare gate (`CampaignState.fareGate`, DS:38DC, starts at 60) is non-zero. Under the other car AI profiles the Campaign still runs the scan for fares only, and with marker actors switched off too, so fares never disappear. Waiting fares hail until picked up and don't scatter. Ambient (step 09/22) hailers don't hail in Campaign.
+- **Fare flow** (`FareSystem`, Campaign branch): stop in the fare's cell → passenger screen, ordinary fare from FARE.ENC (`rand % 80 + 1`), destination from the scan, price = rate × cells ± 3 %, limit = 30 + rand%10 s + factor × cells·11/10 / 100. Stop in the destination cell: on time = price, late = decayed fare. Stop in another fare cell: nothing paid, passenger stays. The payout counts into `CampaignState.cash` at the original's rate; each finished fare lowers the cooldown (`fareCooldown`) by 1. The dash shows the running fare while riding, the cash otherwise.
+- Tests: `CampaignFareTests` (7: DECOMP examples CITY 30 cells = 584–618 and 53–62 s, KCITY 76–85 s; WCITY 600 s; late decay; payout; 8–49 acceptance; the scan on a synthetic map; every road district has fare markers). `CampaignTest.FaresBatch`.
+
+**Verified**
+- `CampaignTest.FaresBatch` PASS in CITY, KCITY, PCITY, JCITY and WCITY: the marker scan spawns a waiting fare; no ambient hailers; pick-up; destination is a fare cell 8–49 cells away; on-time delivery pays exactly the price (e.g. CITY 33.4 cells → 680, limit 59 s) and drops the cooldown by 1; 30 s late pays price − 300 (e.g. WCITY 530 → 230); a stop at another fare cell pays 0 and keeps the passenger.
+
+**Shortcuts / open**
+- Special jobs (when the cooldown is below 0) are step 27: until then every passenger is an ordinary fare, and a late job's 0 pay isn't modelled.
+- Stopping right beside a waiting fare (within 4 m) boards it even across the cell edge, because our fares stand on walkway nodes that can sit on the edge (the original: the cab in the marker cell).
+- The wrong-cell result has no screen yet (the original shows the map with a message; its text isn't mapped).
+- The pick-up speed test uses step 17's 10 units/s (the original's unit is Likely the dash speed value).
+- The original alternates two hail frames every 10 frames; we reuse the step 09 wave animation.
+
 ## Step 20: fidelity gaps — DONE (2026-11-27)
 **The user approved all Original-look changes** (2026-11-27). Each item has a live toggle in **Settings ▸ Graphics**; all default **on**. Pairs: `Quarantine.Editor.FidelityTest.ShotsBatch -outDir <dir>` (street / high / oblique per district; images contain game art, keep them out of the repo).
 

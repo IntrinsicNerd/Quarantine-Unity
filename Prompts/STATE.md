@@ -1,10 +1,10 @@
 # Quarantine Port — Run State
 STATUS: RUNNING            <!-- RUNNING | NEEDS_USER | DONE -->
-Current step: 25
+Current step: 26
 Updated: 2026-11-27
 
 ## Next action
-Step 25 in progress: work the board top to bottom (T01 Formats rules first). Unity: C:/Unity/6000.6.10f1/Editor/Unity.exe.
+Plan step 26 (Prompts/26_shops_and_bays.md; note: unify the two enemy projectile systems here). Unity: C:/Unity/6000.6.10f1/Editor/Unity.exe.
 
 ## Open question
 (none blocking) S10-T06 texture upscaling skipped pending the client. Optional: check step 20 open map questions in the running original (FORMATS.md Open questions 0, 0b, 1).
@@ -48,7 +48,7 @@ Step 25 in progress: work the board top to bottom (T01 Formats rules first). Uni
 | 22 | 22_ai_profiles.md | DONE | Smart overtaking not built (noted in TRAFFIC.md) |
 | 23 | 23_clean_hud_and_guidance.md | DONE | WCITY ribbon fix: GuidanceTest PASS in all 5 districts | after 16, 17, 19 |
 | 24 | 24_campaign_foundation.md | DONE | built on the decomp branch, merged ed0700f |
-| 25 | 25_campaign_fares.md | IN_PROGRESS | |
+| 25 | 25_campaign_fares.md | DONE | special jobs hook for step 27 (cooldown < 0); board within 4 m of a fare |
 | 26 | 26_shops_and_bays.md | TODO | unify the two enemy projectile systems here |
 | 27 | 27_special_jobs.md | TODO | |
 | 28 | 28_story_saves_and_cutscenes.md | TODO | |
@@ -56,10 +56,6 @@ Step 25 in progress: work the board top to bottom (T01 Formats rules first). Uni
 ## Board (current step)
 | ID | Task | Owns | Deps | Owner | Status | Acceptance |
 |----|------|------|------|-------|--------|------------|
-| S25-T01 | Formats: late decay, destination scan (persistent cursor, rand<20, 8-49 cells, not own cell), payout step; xUnit on fixed RNG | Formats/Fares.cs, FareRulesTests | - | main | TODO | DECOMP examples (CITY 30 cells ~600, 53-62 s; KCITY 30-39+46 s), rejects 7 and 50 |
-| S25-T02 | Markers 60-63 = Fare actors: spawned by the marker scan in Campaign (any car AI), hailing until boarded; ambient hailers off in Campaign | OriginalAi.cs, TrafficSystem.ScanMarker, PedestrianSystem | T01 | main | TODO | hailers appear at fare-marker cells only |
-| S25-T03 | FareSystem Campaign rule set: board in the marker cell, marker-cell destination, price/limit, WCITY 600 s, late decay, delivery / wrong cell, payout count-up into CampaignState.cash, cooldown, dash fare vs cash | FareSystem.cs, CampaignState.cs | T01,T02 | main | TODO | Free Roam unchanged (FareTest) |
-| S25-T04 | CampaignTest.FaresBatch: per district pick-up + on-time delivery, late delivery, wrong cell | Editor/CampaignTest.Fares.cs | T03 | main | TODO | batch PASS; FareTest PASS |
 
 ## Lanes / active workers
 (decomp branch merged into main by the user, ed0700f; its sessions are idle)
@@ -133,3 +129,4 @@ Step 25 in progress: work the board top to bottom (T01 Formats rules first). Uni
 - 2026-11-27 main (laptop): S20-T01..T06 built. Distance darkening (DATA%d.DAT + EXE bands, reach slider 108 m = DOS), sky panorama (SKY.IMG upper half, gameplay palette, SCITY flat), animated walls (ANIM on the DOS phase clock), missing CITY sprites + wall images 12/13 hidden, lane heights from SupportZ (CITY floor mismatches 28 -> 14). 636 xUnit; drive, traffic, peds, guidance, fares, Boot + KCITY play tests PASS. NEEDS_USER: approve the look pairs; check the open map questions in the original
 - 2026-11-27 main (laptop): **Step 20 DONE**. User approved all looks; reach slider original (108 m) -> unlimited (verified = darkening off). Missing images confirmed to be in the original data (identical in CD install, CD image, DOS rip)
 - 2026-11-27 main (laptop): pushed step 20. Step 25 planned (T01-T04, one lane)
+- 2026-11-27 main (laptop): **Step 25 DONE** (T01-T04). Campaign fares from markers 60-63 (any car AI), DECOMP rules for price/limit/late/payout/cooldown; CampaignTest.FaresBatch PASS in 5 districts; 644 xUnit, FareTest (Free Roam unchanged), CampaignTest foundation, soaks, Boot + KCITY play PASS
