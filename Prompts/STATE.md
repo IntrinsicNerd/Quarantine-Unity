@@ -4,7 +4,7 @@ Current step: 20
 Updated: 2026-11-27
 
 ## Next action
-Wait for the user: step 22 done. Next: 20 (fidelity gaps), then Phase C 25-28.
+Step 20 in progress on the laptop (Unity at C:/Unity/6000.6.10f1). Blocked on Unity licence re-activation (user). Then: compile, re-import, roof before/after renders (S20-T01), then T02-T06.
 
 ## Open question
 (none blocking) S10-T06 texture upscaling skipped pending the client: optional in the prompt, needs a Real-ESRGAN download.
@@ -43,22 +43,25 @@ Wait for the user: step 22 done. Next: 20 (fidelity gaps), then Phase C 25-28.
 | 17 | 17_free_roam_fares.md | DONE | play-mode checks pending (see Human checks) |
 | 18 | 18_OPTIONAL_weapons_sandbox.md | DONE | user opted in 2026-11-27: after 17; includes hostile car guns |
 | 19 | 19_qol_toggles.md | DONE | |
-| 20 | 20_fidelity_gaps.md | TODO | |
+| 20 | 20_fidelity_gaps.md | IN_PROGRESS | user approves Original-look pairs per item |
 | 21 | 21_music_jukebox.md | DONE | after 15; parallel with 16 |
 | 22 | 22_ai_profiles.md | DONE | Smart overtaking not built (noted in TRAFFIC.md) |
 | 23 | 23_clean_hud_and_guidance.md | DONE | WCITY ribbon fix: GuidanceTest PASS in all 5 districts | after 16, 17, 19 |
-
-## Board (current step)
-| ID | Task | Owns | Deps | Owner | Status | Acceptance |
 | 24 | 24_campaign_foundation.md | DONE | built on the decomp branch, merged ed0700f |
 | 25 | 25_campaign_fares.md | TODO | |
 | 26 | 26_shops_and_bays.md | TODO | unify the two enemy projectile systems here |
 | 27 | 27_special_jobs.md | TODO | |
 | 28 | 28_story_saves_and_cutscenes.md | TODO | |
+
+## Board (current step)
+| ID | Task | Owns | Deps | Owner | Status | Acceptance |
 |----|------|------|------|-------|--------|------------|
-| S16-T00 | Contract: settings, pause hooks, stubs | GameSettings, PlayerUI, PlayerRig | - | main | DONE (a5ca2ba) | compiles |
-| S16-T01 | Map screen + radar | MapScreen.cs, CockpitOverlay.cs, new Formats map/BAY code + tests, Editor/MapTest.cs, FORMATS.md | T00 | subagent:map | DONE (44a3a50) | step 16 tests |
-| S21-T01 | Music jukebox | MusicPlayer.cs, MusicPage.cs, Editor/MusicTest.cs | T00 | subagent:music | DONE (71e9465) | step 21 tests |
+| S20-T01 | Roof fill: DistrictMesh.BuildRoofs (Seabrook roofPatches/enclosedRoofCells), Roofs children + live toggle | Formats/DistrictMesh.cs, RoofTests, DistrictBuilder, DistrictRoot, GameSettings, PlayerUI | - | main | CODE (Formats tested; Unity not compiled: licence) | RoofTests; before/after renders approved |
+| S20-T02 | Distance darkening: 16 palette remaps + DATA%d.DAT shade colour as Original depth cue (setting) | District shader, GameSettings | - | main | TODO | before/after pairs approved |
+| S20-T03 | Sky panorama: *SKY.IMG upper 320x100 scrolling with heading; SCITY flat | sky renderer | - | main | TODO | before/after pairs approved |
+| S20-T04 | Animated wall textures: ANIM%d.DAT on the shared phase clock | DistrictBuilder, shader | - | main | TODO | frames cycle; pairs approved |
+| S20-T05 | Open map questions (KOBJECTS, wall images 12/13, SCITY ID 19, SCITY COLLDAT) settled against the running original | docs/FORMATS.md | - | main | TODO | each answered or open with evidence |
+| S20-T06 | Traffic gaps: PCITY islands, lane height along ramps from SupportZ | Traffic | - | main | TODO | soaks pass; ramp cars follow floors |
 
 ## Lanes / active workers
 (decomp branch merged into main by the user, ed0700f; its sessions are idle)
@@ -127,3 +130,5 @@ Wait for the user: step 22 done. Next: 20 (fidelity gaps), then Phase C 25-28.
 - 2026-11-27 main: fixed the WCITY guidance ribbon (follows the cab's level). GuidanceTest PASS in all 5 districts; CleanHudTest, FareTest PASS
 - 2026-11-27 main: user merged the decomp branch (ed0700f: step 11, B1/B2, ped combat, step 24, prompts 25-28). Main re-verified: 633 xUnit, cockpit byte-identical, Guidance, Calm TrafficSoak, Original AiProfile soak (3 min, 10 cars max) PASS. Step 22 remainder dispatched
 - 2026-11-27 main: **Step 22 DONE** (19b16f5). Agent: ProfileSoak 10 min x 5 districts x 4 profiles PASS (Smart 1.10 vs Original 8.26 stuck respawns per 100 car-min; Gentle 0 hostile events), Calm identical to before, Heat PASS. Main re-ran Heat, ProfileSoak (2 min), Guidance, Calm TrafficSoak, cockpit byte-identical; heat HUD render looked at
+
+- 2026-11-27 main (laptop): pulled 70 commits (fixed empty origin/HEAD). Step 20 planned. S20-T01 roof fill in Formats: RoofTests PASS (0/23,496 lane nodes under a roof, 0 outside cells roofed; enclosed empty cells unroofed: JCITY 9, WCITY 88, SCITY 8 = no neighbour roof edge, as Seabrook). Unity licence lapsed on this machine: user to re-activate

@@ -78,6 +78,8 @@ namespace Quarantine
         public bool fog;
         public float fogDistance = 400f;
         public bool mipmaps = true;
+        [Tooltip("Step 20, under review: roofs on enclosed buildings (Seabrook's infill). The original never shows roofs (its camera stays below them).")]
+        public bool roofFill = true;
         public float renderScale = 1f;
         public LightingPreset lighting = LightingPreset.Original;   // the Visual Mode
         public EnhancedSettings enhanced = new EnhancedSettings();
@@ -204,6 +206,8 @@ namespace Quarantine
                 rs.fogStart = rs.fogEnd * 0.25f;
                 rs.Apply();
             }
+            foreach (var dr in UnityEngine.Object.FindObjectsByType<DistrictRoot>())
+                foreach (var roof in dr.roofs) if (roof != null && roof.activeSelf != roofFill) roof.SetActive(roofFill);
             // The arrays carry baked mips; "off" pins sampling to level 0 with a large negative bias (District.shader).
             Shader.SetGlobalFloat(MipBiasProperty, mipmaps ? 0f : -16f);
             if (lighting == LightingPreset.Enhanced) Shader.EnableKeyword(EnhancedKeyword); else Shader.DisableKeyword(EnhancedKeyword);

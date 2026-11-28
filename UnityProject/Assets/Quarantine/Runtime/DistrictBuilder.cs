@@ -26,8 +26,10 @@ namespace Quarantine
         public struct Options
         {
             public bool mipmaps, uncombinedDebugTiles, placementColliders;
+            [Tooltip("Step 20: roofs on enclosed buildings (DistrictMesh.BuildRoofs). Built into separate 'Roofs' children so GameSettings.roofFill toggles them live.")]
+            public bool roofFill;
             public int chunkSize;
-            public static Options Default => new Options { mipmaps = true, placementColliders = true, chunkSize = 8 };
+            public static Options Default => new Options { mipmaps = true, placementColliders = true, chunkSize = 8, roofFill = true };
         }
 
         public sealed class Result
@@ -51,6 +53,7 @@ namespace Quarantine
             yield return null;
             var mesh = DistrictMesh.Load(g, d);
             var faces = mesh.BuildDistrict();
+            if (s.roofFill) faces.AddRange(mesh.BuildRoofs());
             var c = new Ctx { d = d, s = s, flags = g.GetTextureFlags(d), result = result };
             string obj = $"OBJ{d.Index}.DAT";
             c.classes = g.Has(obj) ? ObjClassDat.Load(g.PathOf(obj)) : null;
@@ -105,6 +108,7 @@ namespace Quarantine
                     ti.n0 = dr.SlotCount(ti.slot, 0); ti.n1 = dr.SlotCount(ti.slot, 1); ti.n2 = dr.SlotCount(ti.slot, 2); ti.n3 = dr.SlotCount(ti.slot, 3);
                 }
             }
+            dr.roofs = c.roofObjects.ToArray();
             double tMesh = sw.Elapsed.TotalSeconds;
 
             // Spawn: the new-game spawn in KCITY, else an open street cell near the district centre (RoadSpawnPose).
@@ -146,6 +150,7 @@ namespace Quarantine
             public Result result;
             public int triangles, colliderTriangles;
             public readonly int[] contactCounts = new int[10];
+            public readonly List<GameObject> roofObjects = new List<GameObject>();
         }
 
         // ---------- Textures ----------
@@ -281,7 +286,7 @@ namespace Quarantine
             var fan = DistrictLayout.UnityFan(f.Vertices.Length);
             foreach (int k in fan) b.tris.Add(baseV + k);
 
-            if (col == null || back || NonSolid(c, f)) return; // PhysX mesh contacts are two-sided; one copy is enough
+            if (col == null || back || NonSolid(c, f) || f.Roof) return; // PhysX mesh contacts are two-sided; one copy is enough
             int cb = col.v.Count;
             foreach (var p in f.Vertices) col.v.Add(QuarantineWorld.Position(p));
             foreach (int k in fan) col.tris.Add(cb + k);
@@ -326,6 +331,7 @@ namespace Quarantine
         static GameObject BuildGroup(Ctx c, string name, int gx, int gy, List<MeshFace> faces)
         {
             var surf = new Builder();
+            var roof = new Builder();
             var bill = new Builder();
             var col = new Builder();
             var contacts = new List<(int Class, Vector3 Centre, Vector3 Size)>();
@@ -340,6 +346,7 @@ namespace Quarantine
                         contacts.Add((cls, QuarantineWorld.Position(f.Center), new Vector3(QuarantineWorld.Metres(f.Width), QuarantineWorld.Metres(f.Height), QuarantineWorld.Metres(f.Width))));
                     continue;
                 }
+                if (f.Roof) { AddPolygon(c, roof, null, f, false); continue; }
                 AddPolygon(c, surf, col, f, false);
                 // DistrictMesh emits one face for non-sectioned double-sided walls; the consumer adds the back (Explorer does the same).
                 if (f.DoubleSided) AddPolygon(c, surf, null, f.BackFace(), true);
@@ -360,6 +367,19 @@ namespace Quarantine
                 info.surfaces = go.GetComponent<MeshFilter>();
                 info.surfaceFaces = surf.refs.ToArray();
                 c.triangles += surf.tris.Count / 3;
+            }
+            if (!roof.Empty)
+            {
+                var m = ToMesh(name + "_Roofs", roof, false);
+                meshes.Add(m);
+                var child = new GameObject("Roofs");
+                child.transform.SetParent(go.transform, false);
+                child.AddComponent<MeshFilter>().sharedMesh = m;
+                var r = child.AddComponent<MeshRenderer>();
+                r.sharedMaterial = c.surfaceMat; r.shadowCastingMode = ShadowCastingMode.Off; r.receiveShadows = false;
+                r.lightProbeUsage = LightProbeUsage.Off; r.reflectionProbeUsage = ReflectionProbeUsage.Off;
+                c.roofObjects.Add(child);
+                c.triangles += roof.tris.Count / 3;
             }
             if (!bill.Empty)
             {

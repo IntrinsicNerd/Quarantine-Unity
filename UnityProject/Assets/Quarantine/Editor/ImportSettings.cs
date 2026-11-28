@@ -16,6 +16,8 @@ namespace Quarantine.Editor
         [Range(1, 32)] public int chunkSize = 8;
         [Tooltip("Box colliders for placements with blocking OBJ contact classes (4–8), triggers for class 9 (trees, slow down).")]
         public bool placementColliders = true;
+        [Tooltip("Step 20: roofs on enclosed buildings (built into 'Roofs' children; the Roof fill setting hides them live).")]
+        public bool roofFill = true;
 
         public static ImportSettings Load()
         {

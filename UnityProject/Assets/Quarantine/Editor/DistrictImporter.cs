@@ -80,7 +80,7 @@ namespace Quarantine.Editor
         // ---------- Import ----------
         public static DistrictBuilder.Options Options(ImportSettings s) => new DistrictBuilder.Options
         {
-            mipmaps = s.mipmaps, uncombinedDebugTiles = s.uncombinedDebugTiles, placementColliders = s.placementColliders, chunkSize = s.chunkSize,
+            mipmaps = s.mipmaps, uncombinedDebugTiles = s.uncombinedDebugTiles, placementColliders = s.placementColliders, chunkSize = s.chunkSize, roofFill = s.roofFill,
         };
 
         public static string Import(GameData g, string stem, ImportSettings s)

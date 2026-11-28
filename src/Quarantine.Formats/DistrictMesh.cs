@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Numerics;
 
 namespace Quarantine.Formats
@@ -36,6 +37,8 @@ namespace Quarantine.Formats
         public bool Resolved { get; set; } = true;
         /// <summary>Floor: true for a ceiling (faces down); see cab-view.js:222 (only drawn from below in the cab view).</summary>
         public bool Ceiling { get; set; }
+        /// <summary>Roof fill from <see cref="DistrictMesh.BuildRoofs"/>: an upward floor the original never draws (its camera stays below roofs).</summary>
+        public bool Roof { get; set; }
 
         public int CellX { get; set; }
         public int CellY { get; set; }
@@ -286,6 +289,193 @@ namespace Quarantine.Formats
                 faces.Add(face);
             }
             return faces;
+        }
+
+        // ---------- Roof fill: Seabrook Qwebgpu/district-mesh.js roofPatches + enclosedRoofCells (MIT) ----------
+        readonly struct LocalRoof
+        {
+            public readonly int X0, Y0, X1, Y1, Z, Tile, Scale, Orientation;
+            public LocalRoof(int x0, int y0, int x1, int y1, int z, FloorRecord f, int tile)
+            { X0 = x0; Y0 = y0; X1 = x1; Y1 = y1; Z = z; Tile = tile; Scale = f.TextureScale; Orientation = f.TextureOrientation; }
+            public LocalRoof(LocalRoof r, int x0, int y0, int x1, int y1) : this() { this = r; X0 = x0; Y0 = y0; X1 = x1; Y1 = y1; }
+        }
+
+        readonly Dictionary<(int Slot, int Variant), List<LocalRoof>> roofCache = new Dictionary<(int, int), List<LocalRoof>>();
+
+        /// <summary>
+        /// Roof faces for the whole district, separate from <see cref="BuildCell"/> so walkways, lanes and <see cref="SupportZ"/>
+        /// never see them. (1) Per block: its 512×512 footprint is cut at every floor/wall coordinate; a piece behind its nearest
+        /// axis-aligned solid wall, below that wall's top and not already covered by a floor at or above it, gets a roof at the
+        /// wall top with the nearest floor's texture. Only blocks whose floors are all axis-aligned quads take part.
+        /// (2) Empty MAP cells in a component that doesn't reach the map edge are filled from a neighbour's roof on the shared
+        /// edge, flooding outwards. Faces are upward floors with <see cref="MeshFace.Roof"/> set.
+        /// </summary>
+        public List<MeshFace> BuildRoofs()
+        {
+            var roofs = new List<MeshFace>();
+            for (int y = 0; y < map.Height; y++)
+                for (int x = 0; x < map.Width; x++)
+                    foreach (var r in BlockRoofs(x, y)) roofs.Add(RoofFace(x, y, r));
+            foreach (var (x, y, r) in EnclosedCellRoofs()) roofs.Add(RoofFace(x, y, new LocalRoof(r, 0, 0, DistrictLayout.CellSize, DistrictLayout.CellSize)));
+            return roofs;
+        }
+
+        bool EmptyCell(int x, int y)
+        {
+            int s = BlkFile.SlotForBlockId(map[x, y].BlockId);
+            return s < 0 || s >= blk.Slots.Length || blk.Slots[s].Floors.Length + blk.Slots[s].Walls.Length == 0;
+        }
+
+        List<LocalRoof> BlockRoofs(int cellX, int cellY)
+        {
+            var cell = map[cellX, cellY];
+            int slotIndex = BlkFile.SlotForBlockId(cell.BlockId), variant = cell.Variant;
+            if (slotIndex < 0 || slotIndex >= blk.Slots.Length) return new List<LocalRoof>();
+            if (roofCache.TryGetValue((slotIndex, variant), out var cached)) return cached;
+            var result = new List<LocalRoof>();
+            roofCache[(slotIndex, variant)] = result;
+            var slot = blk.Slots[slotIndex];
+            int stride = slot.VariantStride, S = DistrictLayout.FloorVertexScale;
+            var inBsp = bspSurfaces?[slotIndex];
+
+            var floors = new List<(FloorRecord F, int X0, int Y0, int X1, int Y1, int Z, int Tile)>();
+            for (int j = 0; j < slot.Floors.Length && j < stride; j++)
+            {
+                var f = slot.Floors[j];
+                if (f.UsedVertexCount != 4 || (inBsp != null && !inBsp[j])) continue;
+                for (int k = 0; k < 4; k++)
+                {
+                    int n = (k + 1) % 4;
+                    if (f.VertexX(k) != f.VertexX(n) && f.VertexY(k) != f.VertexY(n)) return result; // a diagonal edge: no unambiguous footprint
+                }
+                int ax = S * f.VertexX(0), ay = S * f.VertexY(0), cx = S * f.VertexX(2), cy = S * f.VertexY(2);
+                floors.Add((f, Math.Min(ax, cx), Math.Min(ay, cy), Math.Max(ax, cx), Math.Max(ay, cy), DistrictLayout.FloorZ(f.HeightByte), slot.Material(variant, j).Image));
+            }
+            if (floors.Count == 0) return result;
+
+            var walls = new List<(int Ax, int Ay, int Bx, int By, int Top)>();
+            var xs = new SortedSet<int> { 0, DistrictLayout.CellSize };
+            var ys = new SortedSet<int> { 0, DistrictLayout.CellSize };
+            void Cut(int x, int y) { if (x > 0 && x < DistrictLayout.CellSize) xs.Add(x); if (y > 0 && y < DistrictLayout.CellSize) ys.Add(y); }
+            foreach (var f in floors) { Cut(f.X0, f.Y0); Cut(f.X1, f.Y1); }
+            int material = slot.Floors.Length;
+            for (int j = 0; j < slot.Walls.Length; j++)
+            {
+                var w = slot.Walls[j];
+                int across = w.Sectioned ? w.Repeats : 1, side = material; // the run's first material decides solidity (wallFlags(sideMaterial))
+                bool visible = inBsp == null || inBsp[slot.Floors.Length + j];
+                var first = slot.Material(variant, side);
+                bool solid = (FlagsOf(first.Bank, first.Image) & (TextureFlagsDat.Transparent | TextureFlagsDat.DoubleSided)) == 0;
+                for (int k = 0; k < across; k++)
+                {
+                    int steps = across == 1 ? w.Repeats : 1;
+                    if (steps <= 0 || w.Span == 0 || (w.Dx == 0 && w.Dy == 0)) continue;
+                    int ax = w.StartX + k * w.Dx, ay = w.StartY + k * w.Dy, bx = ax + steps * w.Dx, by = ay + steps * w.Dy;
+                    Cut(ax, ay); Cut(bx, by); // Seabrook cuts at every floor and solid-wall vertex; non-solid walls only add no roofs
+                    if (!visible || !solid || material + k >= stride) continue;
+                    walls.Add((ax, ay, bx, by, w.BaseZ - w.Span));
+                }
+                material += across;
+            }
+
+            var xa = xs.ToArray(); var ya = ys.ToArray();
+            for (int i = 1; i < xa.Length; i++)
+                for (int k = 1; k < ya.Length; k++)
+                {
+                    float x = (xa[i - 1] + xa[i]) / 2f, y = (ya[k - 1] + ya[k]) / 2f;
+                    var floor = floors[0]; float nearest = float.PositiveInfinity;
+                    foreach (var f in floors)
+                    {
+                        float ddx = Math.Max(0, Math.Max(f.X0 - x, x - f.X1)), ddy = Math.Max(0, Math.Max(f.Y0 - y, y - f.Y1));
+                        if (ddx * ddx + ddy * ddy < nearest) { nearest = ddx * ddx + ddy * ddy; floor = f; }
+                    }
+                    float gap = float.PositiveInfinity; int top = 0; bool behind = false;
+                    foreach (var w in walls)
+                    {
+                        int dx = w.Bx - w.Ax, dy = w.By - w.Ay;
+                        if (dx != 0 && dy != 0) continue;
+                        if ((dx != 0 && (x - w.Ax) * (x - w.Bx) > 0) || (dy != 0 && (y - w.Ay) * (y - w.By) > 0)) continue;
+                        float g = Math.Abs(dx != 0 ? y - w.Ay : x - w.Ax);
+                        if (g < gap || (g == gap && w.Top < top)) { gap = g; top = w.Top; behind = dx * (y - w.Ay) - dy * (x - w.Ax) > 0; }
+                    }
+                    if (!behind || top >= floor.Z) continue;
+                    if (floors.Any(f => f.Z <= top && x >= f.X0 && x <= f.X1 && y >= f.Y0 && y <= f.Y1)) continue;
+                    result.Add(new LocalRoof(xa[i - 1], ya[k - 1], xa[i], ya[k], top, floor.F, floor.Tile));
+                }
+            return result;
+        }
+
+        /// <summary>Empty cells enclosed by blocks, each with the roof it inherits (Seabrook enclosedRoofCells).</summary>
+        IEnumerable<(int X, int Y, LocalRoof Roof)> EnclosedCellRoofs()
+        {
+            int w = map.Width, h = map.Height;
+            var seen = new bool[w * h];
+            // Edge roofs per neighbour side: 0 west (x = 0), 1 east (x = 512), 2 north (y = 0), 3 south (y = 512); the highest wins.
+            LocalRoof? Edge(int x, int y, int side)
+            {
+                LocalRoof? best = null;
+                foreach (var r in BlockRoofs(x, y))
+                {
+                    bool touches = side == 0 ? r.X0 == 0 : side == 1 ? r.X1 == DistrictLayout.CellSize : side == 2 ? r.Y0 == 0 : r.Y1 == DistrictLayout.CellSize;
+                    if (touches && (best == null || r.Z < best.Value.Z)) best = r;
+                }
+                return best;
+            }
+            var dxs = new[] { -1, 1, 0, 0 }; var dys = new[] { 0, 0, -1, 1 };
+            for (int start = 0; start < w * h; start++)
+            {
+                if (seen[start] || !EmptyCell(start % w, start / w)) continue;
+                var component = new List<int> { start }; var seeds = new List<int>(); var assigned = new Dictionary<int, LocalRoof>();
+                bool exterior = false;
+                seen[start] = true;
+                for (int j = 0; j < component.Count; j++)
+                {
+                    int c = component[j], cx = c % w, cy = c / w;
+                    for (int side = 0; side < 4; side++)
+                    {
+                        int nx = cx + dxs[side], ny = cy + dys[side];
+                        if (nx < 0 || ny < 0 || nx >= w || ny >= h) { exterior = true; continue; }
+                        int n = nx + ny * w;
+                        if (EmptyCell(nx, ny)) { if (!seen[n]) { seen[n] = true; component.Add(n); } continue; }
+                        var roof = Edge(nx, ny, side ^ 1);
+                        if (roof != null && !assigned.ContainsKey(c)) { assigned[c] = roof.Value; seeds.Add(c); }
+                    }
+                }
+                if (exterior) continue;
+                for (int j = 0; j < seeds.Count; j++)
+                {
+                    int c = seeds[j], cx = c % w, cy = c / w;
+                    yield return (cx, cy, assigned[c]);
+                    for (int side = 0; side < 4; side++)
+                    {
+                        int nx = cx + dxs[side], ny = cy + dys[side], n = nx + ny * w;
+                        if (nx >= 0 && ny >= 0 && nx < w && ny < h && EmptyCell(nx, ny) && !assigned.ContainsKey(n)) { assigned[n] = assigned[c]; seeds.Add(n); }
+                    }
+                }
+            }
+        }
+
+        MeshFace RoofFace(int cellX, int cellY, LocalRoof r)
+        {
+            var cell = map[cellX, cellY];
+            var origin = DistrictLayout.CellOrigin(cellX, cellY);
+            float period = (float)(DistrictLayout.FloorTexturePeriod * Math.Pow(2, r.Scale));
+            var face = new MeshFace
+            {
+                Kind = FaceKind.Floor, Roof = true, CellX = cellX, CellY = cellY, Slot = BlkFile.SlotForBlockId(cell.BlockId), Record = -1,
+                Variant = cell.Variant, Image = r.Tile, Normal = new Vector3(0, 0, -1),
+            };
+            var local = new[] { (r.X0, r.Y0), (r.X1, r.Y0), (r.X1, r.Y1), (r.X0, r.Y1) };
+            face.Vertices = new Vector3[4]; face.Uvs = new Vector2[4];
+            for (int k = 0; k < 4; k++)
+            {
+                var (vx, vy) = local[k];
+                face.Vertices[k] = origin + new Vector3(vx, vy, r.Z);
+                int o = r.Orientation;
+                int u = o == 0 ? vx : o == 1 ? vy : o == 2 ? -vx : -vy, v = o == 0 ? vy : o == 1 ? -vx : o == 2 ? -vy : vx;
+                face.Uvs[k] = new Vector2(u / period, v / period);
+            }
+            return Orient(face);
         }
 
         /// <summary>Reverse the polygon (keeping V0, so the fan gives the JS's triangles) if its winding disagrees with Normal.</summary>
