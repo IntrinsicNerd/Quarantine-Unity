@@ -276,20 +276,20 @@ namespace Quarantine.Editor
             {
                 var s = rig.Settings;
                 s.weapons = false; // the player's guns are off: hostile cars still fire (the original's behaviour)
-                // Since step 22 the live setting is carAi (aggression only migrates old saves). In Original, cars with ENEMY.ENC
-                // weapons fire through HazardSystem (roadmap B1); step 18's WeaponSystem stand-in fires for the rest. Count both.
+                // Since step 22 the live setting is carAi (aggression only migrates old saves). Every hostile shot goes through
+                // HazardSystem since step 26 (B1's ENEMY.ENC weapons and step 18's stand-in guns alike).
                 s.aggression = aggression; s.carAi = aggression == Aggression.Original ? AiProfile.Original : AiProfile.Calm;
                 s.hostileShare = 1f; s.hazards = Hazards.Off; s.damageMultiplier = 1f;
                 var hz = HazardSystem.Instance;
-                int shots = ws.EnemyShots + (hz != null ? hz.EnemyShots : 0), hits = ws.EnemyHits + (hz != null ? hz.EnemyHits : 0);
-                float pct = ws.EnemyDamagePercent; int fired = ws.ShotsFired;
+                int shots = hz != null ? hz.EnemyShots : 0, hits = hz != null ? hz.EnemyHits : 0, points = hz != null ? hz.EnemyDamagePoints : 0;
+                int fired = ws.ShotsFired;
                 float lost = 0;
                 Drive(120, () => { }, ref lost);
-                int n = ws.EnemyShots + (hz != null ? hz.EnemyShots : 0) - shots, k = ws.EnemyHits + (hz != null ? hz.EnemyHits : 0) - hits;
-                bool pass = aggression == Aggression.Original ? n > 0 && k > 0 && (ws.EnemyDamagePercent > pct || lost > 0) : n == 0;
+                int n = (hz != null ? hz.EnemyShots : 0) - shots, k = (hz != null ? hz.EnemyHits : 0) - hits, dp = (hz != null ? hz.EnemyDamagePoints : 0) - points;
+                bool pass = aggression == Aggression.Original ? n > 0 && k > 0 && (dp > 0 || lost > 0) : n == 0;
                 pass &= ws.ShotsFired == fired;
-                log.AppendLine($"  {aggression}: 2 min drive, hostile shots {n}, hits {k}, damage {ws.EnemyDamagePercent - pct:0.0}% " +
-                               $"(bullet {ws.BulletDamagePercent:0.##}%, missile {ws.MissileDamagePercent:0.##}%), integrity lost {lost:0.0}%, wrecks {dmg.Wrecks}, player shots {ws.ShotsFired - fired} → {(pass ? "PASS" : "FAIL")}");
+                log.AppendLine($"  {aggression}: 2 min drive, hostile shots {n}, hits {k}, damage {dp} points, " +
+                               $"integrity lost {lost:0.0}%, wrecks {dmg.Wrecks}, player shots {ws.ShotsFired - fired} → {(pass ? "PASS" : "FAIL")}");
                 ok &= pass;
             }
             rig.Settings.weapons = true; rig.Settings.damageMultiplier = 0; rig.Settings.hazards = Hazards.MinesAndGuns;
@@ -327,7 +327,7 @@ namespace Quarantine.Editor
             int every = Mathf.RoundToInt(5 / Dt), total = Mathf.RoundToInt(minutes * 60 / Dt);
             var rnd = new System.Random(11);
             int edge = t.RandomLaneEdge(rnd); float sl = 0; const float cabSpeed = 20;
-            int fired = ws.ShotsFired, hits = ws.TargetHits, cars = t.CarsDestroyed, enemy = ws.EnemyShots;
+            int fired = ws.ShotsFired, hits = ws.TargetHits, cars = t.CarsDestroyed, enemy = HazardSystem.Instance != null ? HazardSystem.Instance.EnemyShots : 0;
             ws.trigger = true;
             for (int k = 1; k <= total; k++)
             {
@@ -353,7 +353,7 @@ namespace Quarantine.Editor
             double avgW = sumW / ticks, avgT = sumT / ticks;
             bool budget = avgW < 0.5 && avgW + avgT < 16.7 / 2; // weapons ≪ a frame; weapons + AI under half a 60 fps frame
             bool ok = plateau && drained && budget && ws.TargetHits > hits;
-            log.AppendLine($"  (5) soak {minutes} min: player shots {ws.ShotsFired - fired}, target hits {ws.TargetHits - hits}, cars destroyed {t.CarsDestroyed - cars}, hostile shots {ws.EnemyShots - enemy}, " +
+            log.AppendLine($"  (5) soak {minutes} min: player shots {ws.ShotsFired - fired}, target hits {ws.TargetHits - hits}, cars destroyed {t.CarsDestroyed - cars}, hostile shots {(HazardSystem.Instance != null ? HazardSystem.Instance.EnemyShots : 0) - enemy}, " +
                            $"wrecks {dmg.Wrecks}; pools shots {midShots}→{ws.shots.Count}, fx {midFx}→{ws.fxs.Count}, peak live {maxLive}, drained {drained}; " +
                            $"weapons tick avg {avgW:0.000} ms max {maxW:0.00} ms, traffic+peds+hazards tick avg {avgT:0.000} ms max {maxT:0.00} ms → {(ok ? "PASS" : "FAIL")}");
             return ok;

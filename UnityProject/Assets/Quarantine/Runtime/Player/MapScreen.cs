@@ -183,7 +183,7 @@ namespace Quarantine
         {
             var kb = Keyboard.current;
             if (kb == null || rig == null) return;
-            bool toggle = kb.tabKey.wasPressedThisFrame || kb.mKey.wasPressedThisFrame;
+            bool toggle = (!CampaignState.Active && kb.tabKey.wasPressedThisFrame) || kb.mKey.wasPressedThisFrame; // Campaign: Tab is nitro (step 26), M the map, as in the original
             if (!IsOpen)
             {
                 if (toggle && !rig.MenuOpen) Open();

@@ -1,5 +1,25 @@
 # Progress
 
+## Step 26: shops and bays — DONE (2026-11-27)
+In Campaign, fare cash buys weapons, ammo, repairs, batteries, armour and nitro in the two bay shops, and the cab fires what you bought. Free Roam's weapons sandbox (step 18) keeps its settings.
+
+**Done**
+- **Formats** (`Shops.cs`): `ShopTables` reads GAME.ENC words 5–124 (30 weapon entries: price, damage, max ammo, ammo price) and 125–172 (12 repair entries), BSTOCK.ENC (stock per district), and the item text from SKIPIT.EXE at runtime only (DS:3CB8 / DS:3D94, '#' = line break, up to 5 lines). Prices as decoded (row 5 ammo = ceil(quantity / word 2), repairs 5 per unit). `Shop`: install (full ammo, select the row except the roof gun row), ammo capped at max, repairs +4 % per unit up to 100, batteries/armour/nitro filled to their maximum; nothing is taken unless the whole purchase is affordable.
+- **Shop screens** (`ShopScreen`): the original WEAPKING.IMG / REPAIRMA.IMG with FONT.SPR text: fitted rows (weapons) or stock (repair) in the left bars, the item's text in the box, its price after "$", money and integrity in their fields. Keys (ours; the picture shows CYCLE ←→, BUY ↵, EXIT ESC): Up/Down row, Left/Right item (repairs: amount), Enter buy, F1–F7 / F1–F4 tabs (CANNON and FIRE both open the hood row, Likely), Esc leave. Entering a bay pauses play; leaving puts the cab 6 m outside the bay face, facing out.
+- **Campaign weapons** (`WeaponSystem`): rows 0–5 from the inventory with the decoded damage (word 1), max ammo (word 2) and reloads (DS:7038). Ctrl fires the selected row, Alt picks the next fitted row 0–4, Space fires the row-5 roof gun, Tab uses a nitro (87.5 m/s for 2 s; the map stays on M in Campaign). Shots now carry their own damage and hit/blast radius, so an item can differ from the stand-in it looks like. HUD shows the fitted item and ammo.
+- **One enemy projectile system:** step 18's stand-in hostile guns now fire `HazardSystem.FireEnemy` (decoded speeds 64/96 and ENEMY.ENC damage, as B1) instead of a copy in `WeaponSystem`.
+- Tests: `ShopTests` (4: DECOMP prices/stats, BSTOCK per district, item text shape, purchases), `CampaignTest.ShopsBatch`.
+
+**Verified**
+- `CampaignTest.ShopsBatch` PASS in all five road districts: the cab touching the weapons-bay face is in that bay; the first stocked item (gel lobber) costs exactly 549 with 300/300 ammo and its row selected; 18 rounds fired in 1 s; the top-up cost exactly 18 × 1; repairs from 50 % reached 100 for 65 (13 units × 5).
+- Both shop screens looked at (KCITY): every field inside its box, the 5-line text fits.
+- Regression: 648 xUnit; WeaponTest PASS (Free Roam sandbox unchanged; return fire now all through HazardSystem: Original 19 hostile shots / 12 hits in 2 min, Calm 0; 5-min soak pools flat 23 → 23, drained), HostileTest soak, AI profile Original soak, CampaignTest foundation + fares, FareTest, traffic and ped soaks, Boot play test all PASS.
+
+**Shortcuts / open**
+- Most items fly like one of step 18's six stand-ins: the gel stream, mortar arcs, missile flights, the multi-target charge, mine throws (all dropped behind) and slot 17's 3-way shot aren't ported. Photon spinner damage is Unknown (plasma stand-in); remote bomber (64 m box kill) and bumper bombs (instant kill) use their decoded effects. Roof gun bursts of 4–6 aren't ported (steady fire).
+- Batteries are bought and stored but nothing uses them yet (the original's power grid isn't decoded).
+- The repair screen shows only the first line of the repair text plus the amount.
+
 ## Step 25: campaign fares — DONE (2026-11-27)
 In Campaign, fares follow the decoded original rules (docs/DECOMP_LOG.md "fares"); Free Roam keeps step 17's rules (shared code, separate behaviour).
 

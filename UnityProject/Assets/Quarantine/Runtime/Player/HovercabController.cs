@@ -94,6 +94,11 @@ namespace Quarantine
             return n;
         }
 
+        float nitroTime, nitroSpeed;
+        /// <summary>Step 26 nitro: hold at least <paramref name="speedMs"/> for <paramref name="seconds"/> (SKIPIT: speed 700 for 40 frames).</summary>
+        public void Nitro(float speedMs, float seconds) { nitroSpeed = speedMs; nitroTime = seconds; }
+        public bool NitroActive => nitroTime > 0;
+
         public void ApplyTransform(float alpha)
         {
             transform.SetPositionAndRotation(Vector3.Lerp(previousPosition, position, alpha),
@@ -119,6 +124,7 @@ namespace Quarantine
             else if (input.throttle < -0.01f) speed -= t.brake * -input.throttle * dt;
             else speed -= Mathf.Sign(speed) * Mathf.Min(Mathf.Abs(speed), t.coast * dt);
             speed = Mathf.Max(-t.reverseMax, speed);
+            if (nitroTime > 0) { nitroTime -= dt; speed = Mathf.Max(speed, nitroSpeed); } // step 26: Tab nitro holds the boost speed
 
             // Steering wheel (driving.js:392-403): ramp toward the input, extra centring when countersteering.
             float target = Mathf.Sign(input.steer) * Mathf.Pow(Mathf.Abs(Mathf.Clamp(input.steer, -1, 1)), t.steerCurve);

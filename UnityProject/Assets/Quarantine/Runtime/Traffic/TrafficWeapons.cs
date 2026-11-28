@@ -1,3 +1,4 @@
+using Quarantine.Formats;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -116,7 +117,7 @@ namespace Quarantine
         void HostileFire(Car c, float dt)
         {
             var cab = rig != null ? rig.cab : null;
-            if (cab == null || cab.tuning == null || WeaponSystem.Instance == null) return;
+            if (cab == null || cab.tuning == null || HazardSystem.Instance == null) return;
             c.fireCool -= dt;
             if (c.burstLeft > 0)
             {
@@ -124,7 +125,8 @@ namespace Quarantine
                 if (c.burstTimer > 0) return;
                 c.burstTimer = VolleyGap; c.burstLeft--;
                 var dir = Quaternion.Euler(0, Mathf.Lerp(-1, 1, (float)hostileRng.NextDouble()), 0) * c.fwd;
-                WeaponSystem.FireEnemy(false, Muzzle(c, 1), dir);
+                // Step 26: one enemy projectile system: the stand-in guns fire HazardSystem's decoded bullets (speed 64, ENEMY.ENC word 0).
+                HazardSystem.FireEnemy(HazardSystem.ShotKind.Bullet, Muzzle(c, 1), dir, OriginalAi.BulletSpeed, EnemyDamage(EnemyTables.BulletDamage));
                 HostileShots++;
                 return;
             }
@@ -138,7 +140,7 @@ namespace Quarantine
                       || depth <= -6 && depth >= -24 && lat <= 2 && same > 0.7f;    // behind the cab, same way
             bool rear = depth >= 3 && depth <= 18 && lat <= 4 && same > 0.7f;       // ahead of the cab, same way
             if (front) { c.burstLeft = VolleyShots; c.burstTimer = 0; }
-            else if (rear) { WeaponSystem.FireEnemy(true, Muzzle(c, -1), -c.fwd); HostileShots++; }
+            else if (rear) { HazardSystem.FireEnemy(HazardSystem.ShotKind.Missile, Muzzle(c, -1), -c.fwd, OriginalAi.MissileSpeed, EnemyDamage(EnemyTables.MissileDamage)); HostileShots++; }
             else return;
             c.fireCool = FireRest;
         }

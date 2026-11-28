@@ -381,8 +381,7 @@ namespace Quarantine
             Hud.Update(Time.time);
             // Step 18: the selected weapon and its ammo, beside the key hints, while Weapons is on.
             if (weapons == null) weapons = rig.GetComponent<WeaponSystem>();
-            string h = rig.Settings.weapons && weapons != null
-                ? $"{weapons.Current.Name} {(rig.Settings.ammo == Ammo.Unlimited ? "∞" : weapons.Ammo[weapons.Selected].ToString())}   ·   {Hint}" : Hint;
+            string h = weapons != null && (rig.Settings.weapons || weapons.Campaign) ? $"{weapons.HudLabel(rig.Settings)}   ·   {Hint}" : Hint;
             if (hint.text != h) hint.text = h;
         }
 

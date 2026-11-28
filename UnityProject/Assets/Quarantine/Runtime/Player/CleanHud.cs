@@ -206,9 +206,9 @@ namespace Quarantine
                     fareTimer.style.color = left >= 15 ? Ink : left >= 0 ? Yellow : Red;
                 }
             }
-            bool armed = show.weapon && s.weapons && weapons != null;
+            bool armed = show.weapon && weapons != null && (s.weapons || weapons.Campaign);
             Show(weaponBox, armed);
-            if (armed) Set(weapon, $"{weapons.Current.Name}   {(s.ammo == Ammo.Unlimited ? "∞" : weapons.Ammo[weapons.Selected].ToString())}");
+            if (armed) Set(weapon, weapons.HudLabel(s));
             Show(bottomRight, fareOn || armed);
         }
 

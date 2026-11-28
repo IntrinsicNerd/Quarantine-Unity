@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Collections.Generic;
 using Quarantine.Formats;
 using UnityEngine;
@@ -46,10 +47,6 @@ namespace Quarantine
             new Weapon { Name = "Mine", Kind = Kind.Mine, Damage = 50, MaxAmmo = 10, Interval = 10f / 12f, Speed = 0, Life = 60, Radius = 2.5f, Splash = 4 },
         };
 
-        /// <summary>Hostile shots, from decomp (unverified): bullets 64 speed values (48 m/s) for 1.5 s, missiles 96 (72 m/s) for
-        /// 100 frames (5 s at 20 fps). Damage = ENEMY.ENC words 195 (bullet) and 199 (missile) + 10·district, in the cab's
-        /// 400-point scale (HazardSystem.CabHealthPoints). Hit radius 2.5 m around the cab: our design (as the decomp branch).</summary>
-        public const float EnemyBulletSpeed = 48, EnemyBulletLife = 1.5f, EnemyMissileSpeed = 72, EnemyMissileLife = 5, CabHitRadius = 2.5f;
         const float MineArmSeconds = 1f, FlashSeconds = 0.06f, GunWallGrace = 3f;
 
         public PlayerRig rig;
@@ -61,10 +58,7 @@ namespace Quarantine
         public string Status { get; private set; } = "not initialised";
 
         // ---------- Stats (tests, debug HUD) ----------
-        public int ShotsFired, TargetHits, WallHits, Blasts, EnemyShots, EnemyHits;
-        public float EnemyDamagePercent;
-        public float BulletDamagePercent { get; private set; }
-        public float MissileDamagePercent { get; private set; }
+        public int ShotsFired, TargetHits, WallHits, Blasts; // hostile shots live in HazardSystem (step 26)
 
         sealed class Anim { public SpriteBank bank; public int first, count; public float fps; public bool loop, directional; }
 
@@ -72,6 +66,8 @@ namespace Quarantine
         {
             public GameObject go; public DirectionalBillboard bb; public bool active, enemy, missile;
             public int weapon; public Vector3 pos, dir; public float speed, life, age, damage;
+            /// <summary>Step 26: per shot, so a campaign item can differ from the stand-in it borrows its look from.</summary>
+            public Kind kind; public float radius, splash;
         }
         public sealed class Fx { public GameObject go; public DirectionalBillboard bb; public bool active; public float age, life; }
 
@@ -83,7 +79,7 @@ namespace Quarantine
         readonly RaycastHit[] hits = new RaycastHit[16];
 
         Anim[] weaponAnim;
-        Anim enemyBullet, explosion, plasmaHit, muzzleFlash;
+        Anim explosion, plasmaHit, muzzleFlash;
         readonly List<SpriteBank> banks = new List<SpriteBank>();
         Material material;
         AudioClip[] clips;
@@ -92,8 +88,11 @@ namespace Quarantine
         TrafficSystem traffic;
         PedestrianSystem peds;
         HazardSystem hazards;
-        InputAction fire, next;
-        float cool, flash;
+        InputAction fire, next, roofGun, nitro;
+        float cool, flash, roofCool;
+        [NonSerialized] public bool roofTrigger; // Space held (step 26 campaign roof gun; batch tests set it)
+        static ShopTables shop;
+        static string[] itemText;
         bool wasOn, wasWrecked;
 
         GameSettings Settings => rig != null ? rig.Settings : null;
@@ -106,11 +105,15 @@ namespace Quarantine
             catch (Exception e) { Status = "off: " + e.Message; Debug.LogWarning("Quarantine weapons: " + e.Message); }
             var map = rig != null && rig.controls != null ? rig.controls.FindActionMap("Player", false) : null;
             fire = map?.FindAction("Fire", false); next = map?.FindAction("NextWeapon", false);
+            // Step 26 campaign keys, as the original: Space = roof gun, Tab = nitro (not in the input asset: Free Roam has no use for them).
+            roofGun = new InputAction("RoofGun", binding: "<Keyboard>/space"); roofGun.Enable();
+            nitro = new InputAction("Nitro", binding: "<Keyboard>/tab"); nitro.Enable();
         }
 
         void OnDestroy()
         {
             if (Instance == this) Instance = null;
+            roofGun?.Dispose(); nitro?.Dispose();
             foreach (var b in banks) if (b != null) Destroy(b.Texture);
             if (material != null) Destroy(material);
             if (clips != null) foreach (var c in clips) if (c != null) Destroy(c);
@@ -127,11 +130,6 @@ namespace Quarantine
             hazards = rig.GetComponent<HazardSystem>();
             var root = FindAnyObjectByType<DistrictRoot>() ?? throw new InvalidOperationException("no DistrictRoot in the scene");
             var d = Textures.Districts[root.districtIndex];
-            // SCITY (6th) has no damage row of its own (the table holds 5 districts): it uses CITY's, our design.
-            var enemy = EncFile.Load(g.PathOf("ENEMY.ENC"));
-            int row = 195 + 10 * (d.Index <= 4 ? d.Index : 0);
-            BulletDamagePercent = (short)enemy.Words[row] * 100f / HazardSystem.CabHealthPoints;
-            MissileDamagePercent = (short)enemy.Words[row + 4] * 100f / HazardSystem.CabHealthPoints;
             if (material == null)
             {
                 var pal = g.GetPalette(d);
@@ -158,13 +156,6 @@ namespace Quarantine
                     A(Bank("FIRE.SPR", 1.5f, 0, 7), 15, loop: true),   // the 7 upright flames
                     A(Bank("MINE3.SPR", 0.5f), 6, loop: true),         // green spiked star (5 frames)
                 };
-                // ETRACERS: 9 mirrored views round (head-on) → long (side), picked as HazardSystem does.
-                var tf = g.GetSprite("ETRACERS.SPR").Frames;
-                var nine = new List<SprFrame>();
-                foreach (int i in new[] { 0, 1, 2, 3, 3, 3, 2, 1, 0 }) nine.Add(tf[i]);
-                var tb = VehicleSprites.Build("ETRACERS", nine, new[] { 1 }, pal, QuarantineWorld.Metres(0.75f));
-                banks.Add(tb);
-                enemyBullet = A(tb, dir: true);
                 explosion = A(Bank("EXPLO.SPR", 1f), 15);
                 plasmaHit = A(Bank("PLASMA1.SPR", 1f), 15);
                 var mf = Bank("MFLASH.SPR", 0.75f);
@@ -176,9 +167,15 @@ namespace Quarantine
                 source = gameObject.AddComponent<AudioSource>();
                 source.playOnAwake = false; source.spatialBlend = 0;
             }
+            try
+            {
+                shop ??= ShopTables.Read(File.ReadAllBytes(g.PathOf("GAME.ENC")), File.ReadAllBytes(g.PathOf("BSTOCK.ENC")));
+                itemText ??= ShopTables.ReadItemText(File.ReadAllBytes(g.PathOf("SKIPIT.EXE")), true);
+            }
+            catch (Exception e) { Debug.LogWarning("Quarantine weapons: campaign items unavailable: " + e.Message); }
             ReleaseAll(true);
             Refill();
-            Status = $"{d.Stem}: {Weapons.Length} weapons; hostile bullet {BulletDamagePercent:0.##}%, missile {MissileDamagePercent:0.##}% (ENEMY.ENC)";
+            Status = $"{d.Stem}: {Weapons.Length} weapons";
         }
 
         public void Refill() { for (int i = 0; i < Weapons.Length; i++) Ammo[i] = Weapons[i].MaxAmmo; }
@@ -188,9 +185,15 @@ namespace Quarantine
             if (weaponAnim == null) return;
             if (fire != null && rig != null)
             {
-                bool live = !rig.MenuOpen && rig.mode == PlayerRig.Mode.Cab;
+                bool live = !rig.MenuOpen && rig.mode == PlayerRig.Mode.Cab && Time.timeScale > 0;
                 trigger = live && fire.IsPressed();
-                if (live && next != null && next.WasPressedThisFrame()) Selected = (Selected + 1) % Weapons.Length;
+                if (Campaign)
+                {
+                    roofTrigger = live && roofGun != null && roofGun.IsPressed();
+                    if (live && next != null && next.WasPressedThisFrame()) NextCampaignRow();
+                    if (live && nitro != null && nitro.WasPressedThisFrame()) UseNitro();
+                }
+                else if (live && next != null && next.WasPressedThisFrame()) Selected = (Selected + 1) % Weapons.Length;
             }
             Tick(Time.deltaTime);
         }
@@ -200,15 +203,16 @@ namespace Quarantine
         {
             if (weaponAnim == null || rig == null || rig.cab == null) return;
             var s = Settings;
-            bool on = s != null && s.weapons;
+            bool on = Campaign || (s != null && s.weapons); // Campaign: the bought inventory, always live
             if (wasOn && !on) ReleaseAll(false); // the player's shots and mines go; hostile shots stay
             wasOn = on;
             bool wrecked = rig.damage != null && rig.damage.IsWrecked;
-            if (wasWrecked && !wrecked) Refill(); // respawned: full ammo (our design)
+            if (wasWrecked && !wrecked && !Campaign) Refill(); // respawned: full ammo (our design; Campaign keeps what you bought)
             wasWrecked = wrecked;
-            cool -= dt; flash -= dt;
+            cool -= dt; flash -= dt; roofCool -= dt;
             if (on && trigger && !wrecked && cool <= 0 && rig.mode == PlayerRig.Mode.Cab) Fire(s);
-            for (int i = 0; i < shots.Count; i++) if (shots[i].active) { if (shots[i].enemy) TickEnemy(shots[i], dt, wrecked); else TickShot(shots[i], dt); }
+            if (Campaign && roofTrigger && !wrecked && roofCool <= 0 && rig.mode == PlayerRig.Mode.Cab) FireCampaign(ShopTables.RoofGunRow);
+            for (int i = 0; i < shots.Count; i++) if (shots[i].active && !shots[i].enemy) TickShot(shots[i], dt);
             for (int i = 0; i < fxs.Count; i++)
             {
                 var f = fxs[i];
@@ -223,15 +227,23 @@ namespace Quarantine
 
         void Fire(GameSettings s)
         {
+            if (Campaign) { FireCampaign(CampaignState.Current.selectedWeapon); return; }
             var w = Current;
             bool limited = s.ammo == global::Quarantine.Ammo.Limited;
             if (limited && Ammo[Selected] <= 0) return;
             if (limited) Ammo[Selected]--;
             cool = w.Interval;
+            Launch(w, Selected);
+        }
+
+        /// <summary>One shot of weapon <paramref name="w"/>, drawn and sounding like stand-in <paramref name="look"/> (an index into Weapons).</summary>
+        void Launch(Weapon w, int look)
+        {
             ShotsFired++;
             var cab = rig.cab; var f = cab.Forward;
-            var p = Take(weaponAnim[Selected]);
-            p.enemy = false; p.weapon = Selected; p.damage = w.Damage; p.life = w.Life; p.age = 0; p.speed = w.Speed; p.dir = f;
+            var p = Take(weaponAnim[look]);
+            p.enemy = false; p.weapon = look; p.damage = w.Damage; p.life = w.Life; p.age = 0; p.speed = w.Speed; p.dir = f;
+            p.kind = w.Kind; p.radius = w.Radius; p.splash = w.Splash;
             if (w.Kind == Kind.Mine) p.pos = cab.position - f * (cab.tuning.bodySize.z / 2 + 1.5f) - Vector3.up * cab.tuning.rideHeight;
             else p.pos = cab.position + f * (cab.tuning.bodySize.z / 2 + 0.5f) - Vector3.up * 0.3f;
             // Our design: shots fly level, so missiles and plasma lift toward a blimp near the heading (else none could be hit).
@@ -239,19 +251,107 @@ namespace Quarantine
             Place(p);
             if (w.Kind == Kind.HoodGun) Spawn(muzzleFlash, p.pos + f * 1.5f, f, 0.08f);
             if (w.Kind == Kind.Uzi) flash = FlashSeconds;
-            var clip = clips[Selected];
+            var clip = clips[look];
             if (clip != null && source != null) source.PlayOneShot(clip, 0.6f);
+        }
+
+        // ---------- Campaign (step 26) ----------
+        public bool Campaign => CampaignState.Active && shop != null;
+
+        /// <summary>
+        /// The campaign item in a row: decoded damage (GAME.ENC word 1), max ammo (word 2) and reload (DS:7038, twelfths of a second)
+        /// on one of step 18's six stand-in behaviours; <paramref name="look"/> is that stand-in's index (sprite, sound). DECOMP_LOG
+        /// "cab weapons" / "closing the remaining unknowns". shortcut: the flight paths, gel streams, mortar arcs, mine throws, the
+        /// multi-target charge and the 3-way slot 17 are not ported; each item flies like its stand-in. Damage 0 items use the decoded
+        /// effect where known (remote bomber: kills in a 64 m box; bumper bombs: instant kill) and an Unknown stand-in otherwise.
+        /// </summary>
+        public static Weapon CampaignWeapon(int row, int col, ShopTables.Entry e, out int look)
+        {
+            Weapon Like(Kind k, float interval, float damage = -1, float splash = -1, float radius = -1, float life = -1)
+            {
+                var b = Weapons[(int)k];
+                return new Weapon { Name = b.Name, Kind = k, Damage = damage >= 0 ? damage : e.W1, Interval = interval, Speed = b.Speed,
+                    Life = life >= 0 ? life : b.Life, Radius = radius >= 0 ? radius : b.Radius, Splash = splash >= 0 ? splash : b.Splash, MaxAmmo = e.W2, Sound = b.Sound };
+            }
+            const float Frame = 1f / 20f, Twelfth = 1f / 12f;
+            Weapon w;
+            switch (row * 5 + col)
+            {
+                case 0: w = Like(Kind.HoodGun, Frame); break;                                   // gel lobber: 1 ammo per frame
+                case 1: w = Like(Kind.Flamethrower, 6 * Twelfth); break;                        // flamethrower 0.5 s
+                case 2: w = Like(Kind.Missile, 4 * Frame); break;                               // mortar (arc not ported)
+                case 3: w = Like(Kind.Plasma, 0.6f, damage: 15); break;                         // photon spinner: damage Unknown, plasma stand-in
+                case 5: w = Like(Kind.Missile, 5 * Twelfth); break;                             // ballistic 0.42 s
+                case 6: w = Like(Kind.Missile, 0.5f); break;                                    // targeted: one at a time (stand-in 0.5 s)
+                case 7: w = Like(Kind.Missile, 20 * Twelfth, damage: 999, splash: 32); break;   // remote bomber: 1024-unit box kill
+                case 8: w = Like(Kind.Missile, Twelfth); break;                                 // multi-target (charge not ported)
+                case 10: case 11: case 12: case 13: w = Like(Kind.Mine, 10 * Twelfth); break;   // mines 0.83 s (all dropped behind)
+                case 15: w = Like(Kind.HoodGun, 10 * Twelfth, life: 0.1f); break;               // power saw: 90-unit reach
+                case 16: w = Like(Kind.Mine, 40 * Twelfth, damage: 999, radius: 8); break;      // bumper bombs: instant kill, 256-unit box
+                case 17: w = Like(Kind.HoodGun, 10 * Twelfth, life: 0.1f); break;               // slot 17: 3-way short shots (single here)
+                case 18: w = Like(Kind.HoodGun, 10 * Twelfth); break;                           // slot 18
+                case 20: w = Like(Kind.HoodGun, 8 * Frame); break;                              // 22 cal: 1 ammo per 8 frames
+                case 21: case 22: w = Like(Kind.HoodGun, 8 * Frame, damage: Math.Max(1, e.W1)); break; // 33 / 50 cal (stand-in)
+                default: w = Like(Kind.Uzi, 0.12f, damage: Math.Max(1, e.W1)); break;          // row 5 roof gun shells (burst of 4-6 not ported)
+            }
+            look = (int)w.Kind;
+            return w;
+        }
+
+        /// <summary>Fires the fitted item of a campaign row (0-4 Ctrl, 5 Space) if it has ammo.</summary>
+        public void FireCampaign(int row)
+        {
+            var st = CampaignState.Current;
+            int col = st.weaponItem[row] - 1;
+            if (col < 0 || st.weaponAmmo[row] <= 0) return;
+            var w = CampaignWeapon(row, col, shop.Weapon(row, col), out int look);
+            st.weaponAmmo[row]--;
+            if (row == ShopTables.RoofGunRow) roofCool = w.Interval; else cool = w.Interval;
+            Launch(w, look);
+        }
+
+        /// <summary>Alt: the next fitted row 0-4 (0x2D4CC).</summary>
+        public void NextCampaignRow()
+        {
+            var st = CampaignState.Current;
+            for (int k = 1; k <= 5; k++)
+            {
+                int r = (st.selectedWeapon + k) % 5;
+                if (st.weaponItem[r] > 0) { st.selectedWeapon = r; return; }
+            }
+        }
+
+        /// <summary>Tab: nitro from the repair shop's stock (row 3): speed 700 (87.5 m/s) for 40 frames (2 s at our 20 fps).</summary>
+        public void UseNitro()
+        {
+            var st = CampaignState.Current;
+            if (st.repairStock[3] <= 0 || rig == null || rig.cab == null) return;
+            st.repairStock[3]--;
+            rig.cab.Nitro(700f / 8f, 40f / 20f);
+        }
+
+        /// <summary>The HUD's weapon line: the selected weapon (Campaign: the fitted item's first text line) and its ammo.</summary>
+        public string HudLabel(GameSettings s)
+        {
+            if (Campaign)
+            {
+                var st = CampaignState.Current;
+                int r = st.selectedWeapon, col = st.weaponItem[r] - 1;
+                string name = col >= 0 && itemText != null ? itemText[r * 5 + col].Split('\n')[0] : "NO WEAPON";
+                int roof = ShopTables.RoofGunRow;
+                return name + " " + st.weaponAmmo[r] + (st.weaponItem[roof] > 0 ? "  ·  ROOF " + st.weaponAmmo[roof] : "");
+            }
+            return Current.Name + " " + (s != null && s.ammo == global::Quarantine.Ammo.Unlimited ? "∞" : Ammo[Selected].ToString());
         }
 
         void TickShot(Shot p, float dt)
         {
-            var w = Weapons[p.weapon];
             p.age += dt;
             p.life -= dt;
-            if (w.Kind == Kind.Mine)
+            if (p.kind == Kind.Mine)
             {
-                if (p.age >= MineArmSeconds && ((traffic != null && traffic.ShootCars(p.pos, p.pos, w.Radius, 0, HitMode.Probe, null) >= 0) ||
-                                                (peds != null && peds.ShootPeds(p.pos, p.pos, w.Radius, true, HitMode.Probe) >= 0)))
+                if (p.age >= MineArmSeconds && ((traffic != null && traffic.ShootCars(p.pos, p.pos, p.radius, 0, HitMode.Probe, null) >= 0) ||
+                                                (peds != null && peds.ShootPeds(p.pos, p.pos, p.radius, true, HitMode.Probe) >= 0)))
                 { TargetHits++; Detonate(p, p.pos); }
                 else if (p.life <= 0) Release(p);
                 else Animate(p);
@@ -262,12 +362,12 @@ namespace Quarantine
             bool wall = WallHit(a, p.dir, len, out float wallDist);
             if (wall) len = wallDist;
             var b = a + p.dir * len;
-            bool blast = w.Splash > 0 || w.Kind == Kind.Flamethrower;
-            float tc = traffic != null ? traffic.ShootCars(a, b, w.Radius, 0, HitMode.Probe, null) : -1;
-            float tp = peds != null ? peds.ShootPeds(a, b, w.Radius, blast, HitMode.Probe) : -1;
+            bool blast = p.splash > 0 || p.kind == Kind.Flamethrower;
+            float tc = traffic != null ? traffic.ShootCars(a, b, p.radius, 0, HitMode.Probe, null) : -1;
+            float tp = peds != null ? peds.ShootPeds(a, b, p.radius, blast, HitMode.Probe) : -1;
             // A wall gun stands inside its block's low walls (HazardSystem.LineOfSight): those don't shield it (our design).
             var bGun = a + p.dir * Mathf.Min(full, len + GunWallGrace);
-            float tg = hazards != null ? hazards.ShootGuns(a, bGun, w.Radius, 0, HitMode.Probe, null) : -1;
+            float tg = hazards != null ? hazards.ShootGuns(a, bGun, p.radius, 0, HitMode.Probe, null) : -1;
             if (tg >= 0) tg = tg * (bGun - a).magnitude / Mathf.Max(1e-4f, len); // as a fraction of a→b (may pass 1)
             int which = -1; float t = 2;
             if (tc >= 0 && tc < t) { t = tc; which = 0; }
@@ -278,29 +378,28 @@ namespace Quarantine
             {
                 TargetHits++;
                 var at = Vector3.Lerp(a, b, t);
-                if (w.Splash > 0) { Detonate(p, at); return; }
-                if (which == 0) traffic.ShootCars(a, b, w.Radius, w.Damage, HitMode.Nearest, destroyed);
-                else if (which == 1) peds.ShootPeds(a, b, w.Radius, blast, HitMode.Nearest);
-                else hazards.ShootGuns(a, bGun, w.Radius, w.Damage, HitMode.Nearest, destroyed);
+                if (p.splash > 0) { Detonate(p, at); return; }
+                if (which == 0) traffic.ShootCars(a, b, p.radius, p.damage, HitMode.Nearest, destroyed);
+                else if (which == 1) peds.ShootPeds(a, b, p.radius, blast, HitMode.Nearest);
+                else hazards.ShootGuns(a, bGun, p.radius, p.damage, HitMode.Nearest, destroyed);
                 Explode();
                 Release(p);
                 return;
             }
-            if (wall) { WallHits++; if (w.Splash > 0) Detonate(p, b); else Release(p); return; }
+            if (wall) { WallHits++; if (p.splash > 0) Detonate(p, b); else Release(p); return; }
             p.pos = b;
-            if (p.life <= 0) { if (w.Splash > 0) Detonate(p, b); else Release(p); return; }
+            if (p.life <= 0) { if (p.splash > 0) Detonate(p, b); else Release(p); return; }
             Place(p);
         }
 
         /// <summary>Blast: every car, blimp, ped and wall gun within the weapon's splash radius takes its damage.</summary>
         void Detonate(Shot p, Vector3 at)
         {
-            var w = Weapons[p.weapon];
             Blasts++;
-            traffic?.ShootCars(at, at, w.Splash, w.Damage, HitMode.All, destroyed);
-            peds?.ShootPeds(at, at, w.Splash, true, HitMode.All);
-            hazards?.ShootGuns(at, at, w.Splash, w.Damage, HitMode.All, destroyed);
-            Spawn(w.Kind == Kind.Plasma ? plasmaHit : explosion, at - Vector3.up * 1f, Vector3.forward, 2f);
+            traffic?.ShootCars(at, at, p.splash, p.damage, HitMode.All, destroyed);
+            peds?.ShootPeds(at, at, p.splash, true, HitMode.All);
+            hazards?.ShootGuns(at, at, p.splash, p.damage, HitMode.All, destroyed);
+            Spawn(p.kind == Kind.Plasma ? plasmaHit : explosion, at - Vector3.up * 1f, Vector3.forward, 2f);
             PlayBlast();
             Explode();
             Release(p);
@@ -317,53 +416,6 @@ namespace Quarantine
         {
             var clip = blastClips[UnityEngine.Random.Range(0, blastClips.Length)] ?? blastClips[0];
             if (clip != null && source != null) source.PlayOneShot(clip, 0.8f);
-        }
-
-        // ---------- Hostile shots ----------
-        /// <summary>A hostile car's shot from <paramref name="from"/> along <paramref name="dir"/> (TrafficSystem.HostileFire).</summary>
-        public static void FireEnemy(bool missile, Vector3 from, Vector3 dir)
-        {
-            var h = Instance;
-            if (h == null || h.weaponAnim == null) return;
-            var p = h.Take(missile ? h.weaponAnim[(int)Kind.Missile] : h.enemyBullet);
-            p.enemy = true; p.missile = missile; p.age = 0;
-            p.pos = from; p.dir = new Vector3(dir.x, 0, dir.z).normalized;
-            p.speed = missile ? EnemyMissileSpeed : EnemyBulletSpeed;
-            p.life = missile ? EnemyMissileLife : EnemyBulletLife;
-            p.damage = missile ? h.MissileDamagePercent : h.BulletDamagePercent;
-            h.Place(p);
-            h.EnemyShots++;
-            var clip = h.clips[(int)Kind.HoodGun];
-            if (clip != null && h.source != null) h.source.PlayOneShot(clip, 0.4f);
-        }
-
-        void TickEnemy(Shot p, float dt, bool wrecked)
-        {
-            p.life -= dt;
-            var a = p.pos;
-            float len = p.speed * dt;
-            bool wall = WallHit(a, p.dir, len, out float wallDist);
-            if (wall) len = wallDist;
-            var b = a + p.dir * len;
-            var cab = rig.cab;
-            if (!wrecked && TrafficSystem.SegmentT(a, b, cab.position, CabHitRadius, TrafficSystem.HitBand) >= 0)
-            {
-                EnemyHits++; EnemyDamagePercent += p.damage;
-                if (rig.damage != null) rig.damage.ApplyDamage(p.damage, p.missile ? 0.8f : 0.15f);
-                // The cab is the camera: a missile's blast shows a few metres ahead of the nose, on the floor (as mines do).
-                if (p.missile) Spawn(explosion, cab.position + cab.Forward * 4f - Vector3.up * cab.tuning.rideHeight, Vector3.forward, 2f);
-                if (p.missile) PlayBlast();
-                Release(p);
-                return;
-            }
-            p.pos = b;
-            if (wall || p.life <= 0)
-            {
-                if (p.missile) { Spawn(explosion, b - Vector3.up * 1f, Vector3.forward, 2f); PlayBlast(); }
-                Release(p);
-                return;
-            }
-            Place(p);
         }
 
         // ---------- Helpers ----------
@@ -405,7 +457,7 @@ namespace Quarantine
         {
             var anim = shotAnim[p];
             // Bottom-centred sprite: drop it by half its height so the shot's line runs through the middle of the picture.
-            p.go.transform.SetPositionAndRotation(p.pos - Vector3.up * (Weapons[p.weapon].Kind == Kind.Mine && !p.enemy ? 0 : anim.bank.Size.y * 0.5f),
+            p.go.transform.SetPositionAndRotation(p.pos - Vector3.up * (p.kind == Kind.Mine && !p.enemy ? 0 : anim.bank.Size.y * 0.5f),
                 Quaternion.LookRotation(p.dir + Vector3.forward * 1e-4f));
             Animate(p);
         }

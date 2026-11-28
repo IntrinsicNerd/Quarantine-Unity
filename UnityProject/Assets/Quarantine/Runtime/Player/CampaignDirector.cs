@@ -58,6 +58,7 @@ namespace Quarantine
             if (!CampaignState.Active) { Destroy(this); return; }
             Instance = this;
             if (rig == null) rig = GetComponent<PlayerRig>();
+            if (!TryGetComponent<ShopScreen>(out _)) gameObject.AddComponent<ShopScreen>().rig = rig; // step 26: the repair and weapons bays
             try { Init(QuarantinePaths.Open()); }
             catch (Exception e) { Status = "off: " + e.Message; Debug.LogWarning("Quarantine campaign: " + e.Message); }
         }
@@ -131,9 +132,21 @@ namespace Quarantine
             EnterBay(type);
         }
 
+        /// <summary>The bay face last entered (centre, street-side normal): leaving a shop puts the cab outside it (step 26).</summary>
+        public bool LastBayFace(out Vector3 centre, out Vector3 normal)
+        {
+            centre = lastFaceCentre; normal = lastFaceNormal;
+            return lastFaceNormal != Vector3.zero;
+        }
+        Vector3 lastFaceCentre, lastFaceNormal;
+
         public void EnterBay(Campaign.BayType type)
         {
             LastBay = type;
+            float best = float.MaxValue; lastFaceNormal = Vector3.zero;
+            if (rig != null)
+                foreach (var b in bayFaces)
+                    if (b.type == type && (b.centre - rig.cab.position).sqrMagnitude < best) { best = (b.centre - rig.cab.position).sqrMagnitude; lastFaceCentre = b.centre; lastFaceNormal = b.normal; }
             bayCooldown = 1.5f;
             if (type == Campaign.BayType.Exit) OpenExitScreen();
             else BayEntered?.Invoke(type);
