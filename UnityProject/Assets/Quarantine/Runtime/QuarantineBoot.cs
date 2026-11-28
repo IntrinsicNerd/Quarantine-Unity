@@ -162,6 +162,7 @@ namespace Quarantine
             {
                 foreach (var c in root.Children())
                     if (c.name != "title-art") c.style.display = c.name == name ? DisplayStyle.Flex : DisplayStyle.None;
+                Menus.FocusFirst(root.Q(name));
             }
         }
 

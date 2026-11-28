@@ -192,7 +192,8 @@ namespace Quarantine
             Sync(s);
             if (Library.Tracks.Count == 0 || loading) return;
             var kb = Keyboard.current;
-            if (kb != null && !rig.MenuOpen && kb.cKey.wasPressedThisFrame) Next(s, true);
+            var pad = Gamepad.current;
+            if (!rig.MenuOpen && ((kb != null && kb.cKey.wasPressedThisFrame) || (pad != null && pad.dpad.right.wasPressedThisFrame))) Next(s, true); // step 29: d-pad right
             else if (kb != null && !rig.MenuOpen && kb.xKey.wasPressedThisFrame) Previous();
             else if (!source.isPlaying && Application.isFocused && Time.unscaledTime >= retryAt) Next(s, false); // track ended
         }

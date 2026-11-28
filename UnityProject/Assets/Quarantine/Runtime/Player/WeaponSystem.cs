@@ -106,8 +106,9 @@ namespace Quarantine
             var map = rig != null && rig.controls != null ? rig.controls.FindActionMap("Player", false) : null;
             fire = map?.FindAction("Fire", false); next = map?.FindAction("NextWeapon", false);
             // Step 26 campaign keys, as the original: Space = roof gun, Tab = nitro (not in the input asset: Free Roam has no use for them).
-            roofGun = new InputAction("RoofGun", binding: "<Keyboard>/space"); roofGun.Enable();
-            nitro = new InputAction("Nitro", binding: "<Keyboard>/tab"); nitro.Enable();
+            // Step 29 pad: the shoulders (UpDown in fly mode only, and these fire only in the cab).
+            roofGun = new InputAction("RoofGun", binding: "<Keyboard>/space"); roofGun.AddBinding("<Gamepad>/rightShoulder"); roofGun.Enable();
+            nitro = new InputAction("Nitro", binding: "<Keyboard>/tab"); nitro.AddBinding("<Gamepad>/leftShoulder"); nitro.Enable();
         }
 
         void OnDestroy()

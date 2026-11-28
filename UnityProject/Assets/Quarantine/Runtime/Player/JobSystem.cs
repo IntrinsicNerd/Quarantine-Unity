@@ -46,7 +46,7 @@ namespace Quarantine
         public static bool DropJob(int kind) => kind == 5 || kind == 11;
 
         void Awake() => Instance = this;
-        void OnEnable() { drop = new InputAction("Drop", binding: "<Keyboard>/e"); drop.Enable(); }
+        void OnEnable() { drop = new InputAction("Drop", binding: "<Keyboard>/e"); drop.AddBinding("<Gamepad>/dpad/left"); drop.Enable(); }
         void OnDisable() { drop?.Dispose(); drop = null; }
         void OnDestroy() { if (Instance == this) Instance = null; }
 

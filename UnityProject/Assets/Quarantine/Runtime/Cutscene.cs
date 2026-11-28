@@ -102,10 +102,10 @@ namespace Quarantine
             if (kb != null)
             {
                 if (kb.escapeKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame) skipSection = true;
-                held = kb.anyKey.isPressed ? held + Time.unscaledDeltaTime : 0f;
-                if (held >= HoldToSkipAll) skipAll = true;
             }
-            if (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame) skipSection = true;
+            held = (kb != null && kb.anyKey.isPressed) || PadInput.AnyHeld ? held + Time.unscaledDeltaTime : 0f;
+            if (held >= HoldToSkipAll) skipAll = true;
+            if ((Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame) || PadInput.AnyPressed) skipSection = true;
             Tick(Time.unscaledDeltaTime);
         }
 
