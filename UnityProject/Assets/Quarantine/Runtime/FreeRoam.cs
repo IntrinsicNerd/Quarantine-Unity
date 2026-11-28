@@ -118,28 +118,73 @@ namespace Quarantine
         }
     }
 
-    /// <summary>Tiny shared look for the step-12 menus (UI Toolkit, built in code like <see cref="PlayerUI"/>).</summary>
+    /// <summary>Shared look for the menus (UI Toolkit, built in code like <see cref="PlayerUI"/>). Colours, borders and the
+    /// hover / focus states live in UI/QuarantineRuntimeTheme.tss (classes q-panel, q-title, q-tab); headings are drawn in the
+    /// original's FONT.SPR, read from the player's game data at run time.</summary>
     public static class Menus
     {
         public static ScrollView Panel(string name, string title, float width = 360)
         {
             var panel = new ScrollView { name = name };
             Style(panel, width);
-            var l = new Label(title);
-            l.style.fontSize = 20; l.style.unityFontStyleAndWeight = FontStyle.Bold; l.style.color = Color.white; l.style.marginBottom = 6;
-            panel.Add(l);
+            panel.Add(Heading(title));
             return panel;
         }
 
-        /// <summary>The menu box look: centred, dark, padded.</summary>
+        /// <summary>The menu box: centred, padded; its look is the q-panel class.</summary>
         public static void Style(VisualElement panel, float width)
         {
             panel.style.position = Position.Absolute;
             panel.style.left = new Length(50, LengthUnit.Percent); panel.style.top = new Length(50, LengthUnit.Percent);
             panel.style.translate = new Translate(new Length(-50, LengthUnit.Percent), new Length(-50, LengthUnit.Percent));
             panel.style.width = width; panel.style.maxHeight = new Length(90, LengthUnit.Percent);
-            panel.style.backgroundColor = new Color(0.08f, 0.06f, 0.12f, 0.94f);
-            panel.style.paddingLeft = panel.style.paddingRight = panel.style.paddingTop = panel.style.paddingBottom = 12;
+            panel.style.paddingLeft = panel.style.paddingRight = panel.style.paddingBottom = 14; panel.style.paddingTop = 12;
+            panel.AddToClassList("q-panel");
+        }
+
+        static MaskFont font;
+        static bool fontTried;
+        static readonly Dictionary<string, Texture2D> headings = new Dictionary<string, Texture2D>();
+        const int HeadingScale = 3;
+        static readonly Color32 HeadingInk = new Color32(255, 181, 46, 255), HeadingShadow = new Color32(40, 20, 0, 255);
+
+        /// <summary>A menu heading: the text upper-cased in the original's 7-pixel FONT.SPR, amber with a drop shadow, at
+        /// <see cref="HeadingScale"/>x; a plain label without game data.</summary>
+        public static VisualElement Heading(string text)
+        {
+            text = text.ToUpperInvariant();
+            if (!fontTried)
+            {
+                fontTried = true;
+                try { var g = QuarantinePaths.Open(); if (g.Has("FONT.SPR")) font = new MaskFont(g.GetSprite("FONT.SPR")); }
+                catch (Exception e) { Debug.LogWarning("Quarantine: menu headings in the plain font (" + e.Message + ")"); }
+            }
+            if (font == null || text.Length == 0)
+            {
+                var l = new Label(text); l.AddToClassList("q-title"); l.AddToClassList("q-title-text");
+                return l;
+            }
+            if (!headings.TryGetValue(text, out var tex) || tex == null)
+            {
+                int w = font.Width(text) + 1, h = MaskFont.Height + 1;
+                var mask = new byte[w * h];
+                font.Draw(mask, w, h, text, 1, 1, 2); // shadow one pixel down-right
+                font.Draw(mask, w, h, text, 0, 0, 1);
+                var px = new Color32[w * h];
+                for (int y = 0; y < h; y++)
+                    for (int x = 0; x < w; x++)
+                    {
+                        byte m = mask[y * w + x];
+                        px[(h - 1 - y) * w + x] = m == 1 ? HeadingInk : m == 2 ? HeadingShadow : new Color32(0, 0, 0, 0); // textures are bottom-up
+                    }
+                tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp, name = "Menu heading " + text, hideFlags = HideFlags.DontSave };
+                tex.SetPixels32(px); tex.Apply();
+                headings[text] = tex;
+            }
+            var img = new Image { image = tex, scaleMode = ScaleMode.StretchToFill };
+            img.style.width = tex.width * HeadingScale; img.style.height = tex.height * HeadingScale;
+            img.AddToClassList("q-title");
+            return img;
         }
 
         /// <summary>Step 29: with a gamepad connected, focuses the first button of a page that just became visible (next frame,

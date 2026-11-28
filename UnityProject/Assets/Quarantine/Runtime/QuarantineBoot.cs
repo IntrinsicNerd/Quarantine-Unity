@@ -65,6 +65,7 @@ namespace Quarantine
                 var args = Environment.GetCommandLineArgs();
                 int di = Array.IndexOf(args, "-district"); // command line wins (benchmarks); doesn't touch the saved choice
                 if (di >= 0 && di + 1 < args.Length) stem = args[di + 1].ToUpperInvariant();
+                else if (Arg("-menu") == "title") title = true;
                 else if (BenchmarkRunner.Requested(out _, out _) || Application.isBatchMode || Array.IndexOf(args, "-screenshot") >= 0) stem = FreeRoam.LastDistrict;
                 else title = true;
             }
@@ -96,16 +97,30 @@ namespace Quarantine
                 var b = player.AddComponent<BenchmarkRunner>();
                 b.rig = player.GetComponent<PlayerRig>(); b.seconds = secs; b.outPath = benchOut;
             }
-            int si = Array.IndexOf(Environment.GetCommandLineArgs(), "-screenshot");
-            if (si >= 0 && si + 1 < Environment.GetCommandLineArgs().Length) StartCoroutine(Screenshot(Environment.GetCommandLineArgs()[si + 1]));
+            if (Arg("-screenshot") != null) StartCoroutine(Screenshot(Arg("-screenshot"), player.GetComponentInChildren<PlayerUI>()));
             phase = Phase.Playing;
         }
 
+        static string Arg(string name)
+        {
+            var args = Environment.GetCommandLineArgs();
+            int i = Array.IndexOf(args, name);
+            return i >= 0 && i + 1 < args.Length ? args[i + 1] : null;
+        }
+
         /// <summary>Debug: <c>-screenshot file.png</c> saves one frame 5 s after the district loads (the player's own settings), then quits.
-        /// For checking what a build draws against the editor.</summary>
-        static IEnumerator Screenshot(string path)
+        /// For checking what a build draws against the editor. <c>-menu title|pause|settings</c> captures that menu instead.</summary>
+        static IEnumerator Screenshot(string path, PlayerUI ui = null)
         {
             yield return new WaitForSecondsRealtime(5f);
+            string menu = Arg("-menu");
+            if (ui != null && (menu == "pause" || menu == "settings"))
+            {
+                ui.rig.MenuOpen = true;
+                ui.Show(PlayerUI.Page.Pause);
+                if (menu == "settings") ui.Show(PlayerUI.Page.Settings);
+                yield return new WaitForSecondsRealtime(0.5f);
+            }
             ScreenCapture.CaptureScreenshot(path);
             yield return new WaitForSecondsRealtime(1f);
             Application.Quit();
@@ -160,13 +175,15 @@ namespace Quarantine
             main.Add(cont);
             main.Add(Menus.Button("Settings", () => Page("settings-menu")));
             main.Add(Menus.Button("Quit", Application.Quit));
-            foreach (var c in main.contentContainer.Children()) c.style.width = 155;
+            main.horizontalScrollerVisibility = ScrollerVisibility.Hidden; main.verticalScrollerVisibility = ScrollerVisibility.Hidden;
+            foreach (var c in main.contentContainer.Children()) { c.style.flexGrow = 1; c.style.marginLeft = c.style.marginRight = 3; } // each as wide as its text, the row filled
             root.Add(main);
 
             titleSettings = GameSettings.Load();
             root.Add(PlayerUI.BuildSettings(titleSettings, () => { titleSettings.Apply(loadingCamera); titleSettings.Save(); }, null, null, () => Page("title-menu")));
             root.Add(FreeRoam.DistrictSelect(null, FreeRoam.Go, null, () => Page("title-menu")));
             Page("title-menu");
+            if (Arg("-screenshot") != null && Arg("-menu") == "title") StartCoroutine(Screenshot(Arg("-screenshot")));
 
             void SetMode(GameMode m) { var s = titleSettings ?? GameSettings.Load(); s.gameMode = m; s.Save(); }
 

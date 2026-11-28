@@ -1,6 +1,168 @@
 @import url("unity-theme://default");
 
+/* Menus in the cab's colours (our design, user request 2026-11-28): dark bevelled steel, amber like the dash readouts,
+   cyan like the guidance ribbon for the pointer. Headings are drawn in the original FONT.SPR at run time (Menus.Heading). */
+:root {
+    --q-ink: rgb(232, 226, 204);
+    --q-dim: rgb(120, 116, 140);
+    --q-amber: rgb(255, 181, 46);
+    --q-cyan: rgb(60, 230, 255);
+    --q-steel: rgb(38, 34, 51);
+    --q-steel-hi: rgb(58, 52, 80);
+    --q-well: rgb(20, 17, 29);
+    --q-edge: rgb(76, 71, 102);
+    --q-shadow: rgb(12, 10, 18);
+}
+
 /* Field labels: the default runtime theme draws them dark, unreadable on our dark menu panels. */
 .unity-base-field__label {
-    color: rgb(225, 225, 235);
+    color: var(--q-ink);
+}
+
+.unity-label {
+    color: var(--q-ink);
+}
+
+/* ---------- Panels ---------- */
+.q-panel {
+    background-color: rgba(14, 11, 22, 0.93);
+    border-top-width: 3px;
+    border-left-width: 1px;
+    border-right-width: 1px;
+    border-bottom-width: 2px;
+    border-top-color: var(--q-amber);
+    border-left-color: var(--q-edge);
+    border-right-color: var(--q-shadow);
+    border-bottom-color: var(--q-shadow);
+}
+
+.q-title {
+    margin-bottom: 10px;
+}
+
+.q-title-text {
+    font-size: 20px;
+    -unity-font-style: bold;
+    color: var(--q-amber);
+    letter-spacing: 2px;
+}
+
+/* ---------- Buttons ---------- */
+.unity-button {
+    background-color: var(--q-steel);
+    color: var(--q-ink);
+    border-radius: 0;
+    border-top-width: 1px;
+    border-left-width: 1px;
+    border-right-width: 1px;
+    border-bottom-width: 2px;
+    border-top-color: var(--q-edge);
+    border-left-color: var(--q-edge);
+    border-right-color: var(--q-shadow);
+    border-bottom-color: var(--q-shadow);
+    -unity-font-style: bold;
+    letter-spacing: 1px;
+}
+
+.unity-button:hover {
+    background-color: var(--q-steel-hi);
+    border-top-color: var(--q-cyan);
+    border-left-color: var(--q-cyan);
+    color: rgb(255, 255, 255);
+}
+
+/* Gamepad / keyboard focus: amber, like the selected shop row. */
+.unity-button:focus {
+    background-color: rgb(64, 48, 24);
+    border-top-color: var(--q-amber);
+    border-left-color: var(--q-amber);
+    border-right-color: var(--q-amber);
+    border-bottom-color: var(--q-amber);
+    color: var(--q-amber);
+}
+
+.unity-button:active {
+    background-color: var(--q-amber);
+    color: rgb(0, 0, 0);
+}
+
+.unity-button:disabled {
+    color: var(--q-dim);
+    background-color: rgb(28, 25, 37);
+}
+
+/* Settings tabs: the open one is lit. */
+.q-tab {
+    border-bottom-width: 1px;
+}
+
+.q-tab--on {
+    background-color: var(--q-amber);
+    color: rgb(0, 0, 0);
+    border-top-color: var(--q-amber);
+    border-left-color: var(--q-amber);
+}
+
+.q-tab--on:hover {
+    background-color: rgb(255, 205, 110);
+    color: rgb(0, 0, 0);
+}
+
+/* ---------- Fields ---------- */
+.unity-toggle__checkmark {
+    background-color: var(--q-well);
+    border-color: var(--q-edge);
+    border-radius: 0;
+    -unity-background-image-tint-color: var(--q-amber);
+}
+
+.unity-toggle:hover .unity-toggle__checkmark {
+    border-color: var(--q-cyan);
+}
+
+.unity-base-slider__tracker {
+    background-color: var(--q-well);
+    border-color: var(--q-edge);
+    border-radius: 0;
+}
+
+.unity-base-slider__dragger {
+    background-color: var(--q-amber);
+    border-color: var(--q-shadow);
+    border-radius: 0;
+}
+
+.unity-base-slider:hover .unity-base-slider__dragger {
+    background-color: var(--q-cyan);
+}
+
+.unity-base-popup-field__input,
+.unity-base-text-field__input {
+    background-color: var(--q-well);
+    border-color: var(--q-edge);
+    border-radius: 0;
+    color: var(--q-ink);
+}
+
+.unity-base-popup-field__input:hover,
+.unity-base-text-field__input:hover {
+    background-color: var(--q-steel-hi);
+    border-color: var(--q-cyan);
+}
+
+.unity-base-dropdown__container-inner {
+    background-color: var(--q-steel);
+    border-color: var(--q-edge);
+}
+
+.unity-base-dropdown__label {
+    color: var(--q-ink);
+}
+
+.unity-base-dropdown__item:hover {
+    background-color: var(--q-steel-hi);
+}
+
+.unity-scroller {
+    opacity: 0.6;
 }

@@ -148,8 +148,7 @@ namespace Quarantine
             var root = new VisualElement { name = "settings-menu" };
             Menus.Style(root, 720);
             root.style.height = new Length(85, LengthUnit.Percent);
-            var title = new Label("Settings"); title.style.fontSize = 20; title.style.unityFontStyleAndWeight = FontStyle.Bold; title.style.color = Color.white;
-            root.Add(title);
+            root.Add(Menus.Heading("Settings"));
             var bar = new VisualElement(); bar.style.flexDirection = FlexDirection.Row; bar.style.flexWrap = Wrap.Wrap; bar.style.marginTop = 6; bar.style.marginBottom = 6;
             root.Add(bar);
             var pages = new System.Collections.Generic.List<(Button tab, ScrollView page)>();
@@ -160,8 +159,7 @@ namespace Quarantine
                 {
                     bool on = k == i;
                     pages[k].page.style.display = on ? DisplayStyle.Flex : DisplayStyle.None;
-                    pages[k].tab.style.backgroundColor = on ? new Color(1f, 0.85f, 0.3f) : new Color(0.25f, 0.22f, 0.32f);
-                    pages[k].tab.style.color = on ? Color.black : Color.white;
+                    pages[k].tab.EnableInClassList("q-tab--on", on);
                 }
             }
             VisualElement panel = null;
@@ -171,7 +169,7 @@ namespace Quarantine
             {
                 var page = new ScrollView { name = "settings-tab-" + text }; page.style.flexGrow = 1;
                 int i = pages.Count;
-                var tab = new Button(() => Select(i)) { text = text }; tab.style.height = 28; tab.style.fontSize = 13; tab.style.marginRight = 2;
+                var tab = new Button(() => Select(i)) { text = text }; tab.style.height = 28; tab.style.fontSize = 13; tab.style.marginRight = 2; tab.AddToClassList("q-tab");
                 bar.Add(tab); root.Add(page); pages.Add((tab, page));
                 panel = page;
             }
