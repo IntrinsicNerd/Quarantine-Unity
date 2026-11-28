@@ -209,16 +209,20 @@ namespace Quarantine
                 catch (Exception e) { Debug.LogWarning("Quarantine: settings reset, could not read them: " + e.Message); }
             }
             s.prefix = prefix;
-            // Debug: -settingsJson '{"msaa":8}' overrides fields for this run only (screenshots of a setting); never saved.
-            var args = Environment.GetCommandLineArgs();
-            int oi = Array.IndexOf(args, "-settingsJson");
-            if (oi >= 0 && oi + 1 < args.Length)
-            {
-                try { JsonUtility.FromJsonOverwrite(args[oi + 1], s); s.prefix = ""; Debug.Log("Quarantine: settings overridden for this run: " + args[oi + 1]); }
-                catch (Exception e) { Debug.LogWarning("Quarantine: -settingsJson ignored: " + e.Message); }
-            }
+            CommandLineOverrides(s);
             if (s.aiVersion < 1) { if (s.aggression == Aggression.Original) s.carAi = AiProfile.Original; s.aiVersion = 1; }
             return s;
+        }
+
+        /// <summary>Debug: <c>-settingsJson '{"msaa":8}'</c> overrides fields for this run only (screenshots, benchmarks of a
+        /// setting); the settings are then never saved.</summary>
+        public static void CommandLineOverrides(GameSettings s)
+        {
+            var args = Environment.GetCommandLineArgs();
+            int oi = Array.IndexOf(args, "-settingsJson");
+            if (oi < 0 || oi + 1 >= args.Length) return;
+            try { JsonUtility.FromJsonOverwrite(args[oi + 1], s); s.prefix = ""; Debug.Log("Quarantine: settings overridden for this run: " + args[oi + 1]); }
+            catch (Exception e) { Debug.LogWarning("Quarantine: -settingsJson ignored: " + e.Message); }
         }
 
         public void Save()

@@ -50,7 +50,11 @@ namespace Quarantine
                 if (g.GetDistricts().Length == 0) throw new System.IO.FileNotFoundException($"{path} has no district MAP/BLK files.");
                 return true;
             }
-            catch (Exception e) { message = string.IsNullOrWhiteSpace(path) ? "Point this at your copy of Quarantine (the folder with SKIPIT.EXE)." : e.Message; return false; }
+            catch (Exception e)
+            {
+                Debug.LogWarning($"Quarantine: game data folder '{path}' not usable, asking for it: {e}");
+                message = string.IsNullOrWhiteSpace(path) ? "Point this at your copy of Quarantine (the folder with SKIPIT.EXE)." : e.Message; return false;
+            }
         }
 
         /// <summary>After the data folder is known: build the district <see cref="FreeRoam.Go"/> asked for, show the title, or (first

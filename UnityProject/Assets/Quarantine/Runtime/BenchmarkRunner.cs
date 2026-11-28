@@ -62,7 +62,9 @@ namespace Quarantine
                 renderScale = Environment.GetCommandLineArgs().Contains("-benchNative") ? 1f : Mathf.Clamp(3840f / Screen.width, 1f, 2f), // native = CPU-vs-GPU check
                 traffic = true, trafficDensity = 0.5f, trafficRadius = 0, trafficMaxCars = 500,
                 pedestrians = true, pedDensity = 0.3f, pedRadius = 0, pedMax = 1000, musicSource = MusicSource.Off,
+                carAi = AiProfile.Calm, pedAi = AiProfile.Calm, // density-based spawning (Original caps at the DOS 10 cars / 10 peds)
             };
+            GameSettings.CommandLineOverrides(s);
             rig.UseSettings(s);
             rig.ApplySettings();
             yield return null; // the resolution / render-scale switch frame is slow (seconds on an iGPU); don't time it
@@ -92,6 +94,7 @@ namespace Quarantine
                 $"{SystemInfo.processorType}\n" +
                 $"screen {Screen.width}x{Screen.height} x render scale {rig.Settings.renderScale:0.00} = {w}x{h} internal, VSync {(rig.Settings.vSync ? "on" : "off")}, {seconds:0} s spin after {warmup:0} s warm-up\n" +
                 $"cars {traffic?.LiveCars}/{traffic?.TargetCars}, peds {traffic?.peds?.LivePeds}/{traffic?.peds?.TargetPeds}\n" +
+                $"AA: MSAA {st.msaa}, post {st.postAA}, smooth sprites {st.smoothSprites}\n" +
                 $"visual mode {st.lighting}, display {st.display}{(fromMenu ? ", menu run with the current settings" : "")}, enhanced {JsonUtility.ToJson(st.enhanced)}\n" +
                 $"frames {frames.Count}: avg {avg:0.00} ms ({1000 / avg:0} fps), 99th pct {p99:0.00} ms ({1000 / p99:0} fps), 1% low {low1:0.00} ms, worst {worst:0.00} ms\n";
             Summary = $"{1000 / avg:0} fps avg · {avg:0.00} ms avg · {low1:0.00} ms 1% low · {worst:0.00} ms worst  ({frames.Count} frames, {w}x{h}, {st.lighting}, {st.display})";
