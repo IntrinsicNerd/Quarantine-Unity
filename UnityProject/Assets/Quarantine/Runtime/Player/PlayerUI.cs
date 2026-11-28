@@ -260,6 +260,7 @@ namespace Quarantine
             var dmg = new DropdownField("Cab durability", dmgNames, dmgIndex >= 0 ? dmgIndex : 1);
             dmg.RegisterValueChangedCallback(ev => { s.damageMultiplier = dmgValues[dmgNames.IndexOf(ev.newValue)]; Changed(); });
             panel.Add(dmg);
+            panel.Add(Enum("Crash damage (Original = decoded)", s.crashDamage, v => { s.crashDamage = v; Changed(); }));
             // Step 19 (BACKLOG Q1, Q2).
             var bounceNames = new System.Collections.Generic.List<string> { "Original (25%)", "Medium (15%)", "Low (8%)", "Soft (0%)" };
             float[] bounceValues = { 0.25f, 0.15f, 0.08f, 0f };
@@ -271,6 +272,7 @@ namespace Quarantine
             panel.Add(Toggle("Screen shake on impacts", s.screenShake, v => { s.screenShake = v; Changed(); }));
             panel.Add(Toggle("Dash flashes (low integrity)", s.flashes, v => { s.flashes = v; Changed(); }));
             panel.Add(Toggle("Pedestrian hits", s.pedHits, v => { s.pedHits = v; Changed(); }));
+            panel.Add(Enum("Pedestrian hit rule (Original = decoded)", s.pedHitRule, v => { s.pedHitRule = v; Changed(); }));
             panel.Add(Enum("Gore", s.gore, v => { s.gore = v; Changed(); }));
             var fadeNames = new System.Collections.Generic.List<string> { "15 s", "30 s", "60 s", "120 s" };
             float[] fadeValues = { 15, 30, 60, 120 };

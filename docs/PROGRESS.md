@@ -1,10 +1,40 @@
 # Progress
 
+## Decomp follow-up ports: game over, crash damage, ped hits, kind 13, sky — DONE (2026-11-28)
+Ported the Verified items from `Prompts/DECOMP_FOLLOWUP.md` (decoded in DECOMP_LOG "follow-up 1–5" to "8–11"), one commit each.
+
+**Done**
+- **Kind 13 (ZOO)** wins at **40** kills (`JobRules.KillQuota`). Kinds 10 and 13 have a 5:00 job clock.
+- **Sky** (`SkyPanorama.shader`): screen-space like DOS. The 320-pixel image spans one 320-pixel DOS screen (eye 256 from it) and repeats every 90° of turn. DOS scrolls in 4-pixel steps; we scroll smoothly.
+- **Crash damage** (`CabDamage`, Settings ▸ Gameplay ▸ "Crash damage", default Original):
+  - Walls: a head-on hit (within 45° of the normal) costs velocity >> 7 points of 400 (68 m/s = 1%); a glancing hit costs nothing.
+  - Cars: only side hits cost points, (mass / 10) × (car speed value / 4), with the mass from ENEMY.ENC (`EnemyTables.Mass`). The side test is our stand-in (headings more than 45° apart).
+  - "Ours" keeps step 13's curve.
+- **Pedestrian hits** (`PedHits.cs`, Settings ▸ Gameplay ▸ "Pedestrian hit rule", default Original): every contact kills (no shove) and halves the cab's speed. Peds gib from 22.6 m/s and fall below that. "Ours" keeps step 14's rule.
+- **Game over** (`GameOverSequence.cs`):
+  - the EXE's "GAME OVER" string at DOS (96, 88);
+  - 10 DAMAGE.SPR cracks, one per 1/12 s, with 44MAG.VOC (cockpit view only), then 20 more steps;
+  - FOLDERF5.IMG for 120 retraces, then FOLDERF6.IMG with STAMP.VOC until any key;
+  - then our menu (load the last save, or the title), standing in for the original's options menu.
+
+**Verified**
+- Formats tests: 657 pass.
+- `CrashTest`: PASS, with new checks for the original rule (head-on 68 m/s = 1.00%, 15 m/s = 0, 60° glancing = 0).
+- `PedHitTest`: PASS, with new checks for the original rule (2/5/15 m/s all kill and fall, no shoves; 30 m/s gibs).
+- `CampaignTest.StoryBatch`: PASS (the sequence reaches FOLDERF6 after 10 cracks).
+- `FidelityTest` sky shot in WCITY renders the panorama.
+
+**Unverified (our stand-ins)**
+- The crack sprite frame (0), its anchor (top-left) and the text's ink colour (white).
+- The sky's scroll direction.
+- The car side-hit test.
+- Whether a parked cab kills a ped who walks into it (we still need 0.5 m/s).
+
 ## Step 28 (story part, S28-T01/T03/T04/T05): saves, game over, passwords — DONE (2026-11-27)
 **Done**
 - **Saves** (`CampaignSaves.cs`, our design): JSON of `CampaignState` plus the cab's integrity (`CampaignState.integrity`), one file per slot in `Application.persistentDataPath/Saves` (`save_auto.json`, `save_1…3.json`; written to a temp file, then replaced). The autosave is written on every district entry (not in the SCITY tunnel). Pause ▸ **Save / Load** (Campaign only; replaces "Change district" there): each slot's summary with Save here / Load. Title ▸ Continue campaign loads the newest slot (the old PlayerPrefs copy is the fallback). A load puts its integrity back on the cab. Batch mode (the test harnesses) writes to `%TEMP%/QuarantineTestSaves` instead, so tests never touch the player's saves.
 - **.GAM import skipped**: no occupied original save to verify a field layout against.
-- **Game over** (our design: the original's cab-destroyed path is not decoded): in a campaign a wreck no longer respawns (`CabDamage.respawnOnWreck` off). The blast plays for the wreck delay, then time stops under a GAME OVER screen with "Load last save" (the newest slot) and "Back to the title". Free Roam keeps its respawn. A job clock-out stays a job failure only (0x2FBDC(3) is a HUD ticker message, S28 board decision).
+- **Game over** (our design at the time; the original's cab-destroyed path is now decoded in DECOMP_LOG "follow-up 1–5": GAME OVER text, 10 screen cracks, the FOLDERF5/F6 pictures, any key, then a new-game reset to the options menu; no continue): in a campaign a wreck no longer respawns (`CabDamage.respawnOnWreck` off). The blast plays for the wreck delay, then time stops under a GAME OVER screen with "Load last save" (the newest slot) and "Back to the title". Free Roam keeps its respawn. A job clock-out stays a job failure only (0x2FBDC(3) is a HUD ticker message, S28 board decision).
 - **Passwords** (BACKLOG B3/G8): Gameplay ▸ "Campaign: accept alternate passwords", off by default. Off: only the EXE's password, by the original's rule (prefix match; its key table types capitals only, so typed text is upper-cased). On: also `Campaign.AlsoAccepted`, which holds WCITY's "KEMO CITY IS A …" and "KEMO SITY …" (whole match, any case) and the unverified numeric codes. **Change:** the numeric codes used to be always accepted; they are now behind this setting as well.
 - **Cutscenes wired**: New campaign = `Cutscene.PlayIntro`, then KCITY (`QuarantineBoot.NewCampaign`). Leaving the tunnel after WCITY = `Cutscene.PlayEnding`, then the title; the IMGUI ending stub is gone.
 - Test: `CampaignTest.StoryBatch` (play mode, no `-quit`).
@@ -64,9 +94,9 @@ The story missions: a job is a special fare = FARE%d.ENC dialogue (A/B) + a MISS
 **Shortcuts / open**
 - Targets stand still (the original's attack mode 6 wanders inside the box); targets with no mapped sprite bank borrow the first one; lumps and the hoverboy are drawn as vehicles.
 - Job thugs appear on walkways near the box (or near the cab in parkland) instead of dropping from the sky.
-- Kinds 10, 12, 13 win at 30 kills (our stand-in; the original's fixed droppers and crowd aren't decoded); the hoverboy's behaviour (0x13614) isn't decoded.
+- Kinds 10, 12, 13 win at 30 kills (our stand-in). Now decoded (DECOMP_LOG "follow-up 6–7", not ported yet): 10 = dropper, 30 kills; 13 = dropper, **40** kills; 12 = a crowd, 30 kills. The hoverboy's behaviour (0x13614) is decoded too: it bobs, steers to goals, fires homing missiles in JCITY, and 22-cal hits take 1 hp each.
 - The bomb/box throw isn't simulated: it lands 3 m ahead. The refusal line isn't used (no decline mechanic is decoded).
-- A job clock reaching 0:00 fails the job; the original runs its game-over path (0x2FBDC(3)).
+- A job clock reaching 0:00 fails the job. (Corrected 2026-11-28: the original's `0x2FBDC(3)` is only a HUD ticker message; at 0:00 it drops the job and play goes on, no game over. See DECOMP_LOG "follow-up 1–5".)
 
 ## Step 26: shops and bays — DONE (2026-11-27)
 In Campaign, fare cash buys weapons, ammo, repairs, batteries, armour and nitro in the two bay shops, and the cab fires what you bought. Free Roam's weapons sandbox (step 18) keeps its settings.
@@ -84,7 +114,7 @@ In Campaign, fare cash buys weapons, ammo, repairs, batteries, armour and nitro 
 - Regression: 648 xUnit; WeaponTest PASS (Free Roam sandbox unchanged; return fire now all through HazardSystem: Original 19 hostile shots / 12 hits in 2 min, Calm 0; 5-min soak pools flat 23 → 23, drained), HostileTest soak, AI profile Original soak, CampaignTest foundation + fares, FareTest, traffic and ped soaks, Boot play test all PASS.
 
 **Shortcuts / open**
-- Most items fly like one of step 18's six stand-ins: the gel stream, mortar arcs, missile flights, the multi-target charge, mine throws (all dropped behind) and slot 17's 3-way shot aren't ported. Photon spinner damage is Unknown (plasma stand-in); remote bomber (64 m box kill) and bumper bombs (instant kill) use their decoded effects. Roof gun bursts of 4–6 aren't ported (steady fire).
+- Most items fly like one of step 18's six stand-ins: the gel stream, mortar arcs, missile flights, the multi-target charge, mine throws (all dropped behind) and slot 17's 3-way shot aren't ported. Photon spinner damage is Unknown (plasma stand-in; still Unknown after follow-up 7, `0x354B4` not read); remote bomber (64 m box kill) and bumper bombs (instant kill) use their decoded effects. Roof gun bursts of 4–6 aren't ported (steady fire).
 - Batteries are bought and stored but nothing uses them yet (the original's power grid isn't decoded).
 - The repair screen shows only the first line of the repair text plus the amount.
 
@@ -329,7 +359,7 @@ In Campaign, fares follow the decoded original rules (docs/DECOMP_LOG.md "fares"
 
 **Not verified / Unknown**
 - Nothing confirmed at run time or by eye: which side cars drive on, pop-in, crossroads stops, how many pedestrians the original shows in PCITY/JCITY/WCITY.
-- The original's frame rate (`TrafficTuning.originalFrameRate` guesses 20).
+- The original's frame rate (`TrafficTuning.originalFrameRate` guesses 20). Follow-up 11 settles which rules use it: AI acceleration, the crossroads cooldown, the scanner cadence and per-frame chances count raw frames; movement, timers and the cab's driving scale with the measured fps.
 - Some vehicle sub-states, who sets attack mode 1, the volley/bomb pattern tables, types 11–15, markers 39/51/54/55.
 - Calm was not re-compared number-for-number after the step 22 changes (it is unchanged by construction).
 - How to close each unknown: DECOMP_LOG "How to close the unknowns".

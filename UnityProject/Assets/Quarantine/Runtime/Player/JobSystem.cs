@@ -147,7 +147,7 @@ namespace Quarantine
             if (TargetJob(Job.Kind) && Spawned > 0 && traffic != null && traffic.JobTargetsAlive == 0) { Win("targets destroyed"); return; }
             if (KillJob(Job.Kind))
             {
-                if (Kills >= JobRules.RingKills) { Win($"{Kills} kills"); return; }
+                if (Kills >= JobRules.KillQuota(Job.Kind)) { Win($"{Kills} kills"); return; }
                 dropTimer -= dt;
                 if (dropTimer <= 0 && Drops < JobRules.RingMaxDrops && traffic != null && traffic.peds != null)
                 {
@@ -235,7 +235,7 @@ namespace Quarantine
             {
                 if (!Active) return "";
                 string goal = TargetJob(Job.Kind) ? $"targets left {(traffic != null ? traffic.JobTargetsAlive : 0)}"
-                    : KillJob(Job.Kind) ? $"kills {Kills}/{JobRules.RingKills}"
+                    : KillJob(Job.Kind) ? $"kills {Kills}/{JobRules.KillQuota(Job.Kind)}"
                     : DropJob(Job.Kind) ? "E: drop in the box" : "deliver to the box";
                 return $"{Job.Title}  {ClockLeft / 60:00}:{ClockLeft % 60:00}  {goal}\n{Job.Line(UseB, FareLine.Hurry)}";
             }

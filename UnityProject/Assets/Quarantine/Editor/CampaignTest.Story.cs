@@ -94,6 +94,9 @@ namespace Quarantine.Editor
             while (!dir.GameOverShown && sw.Elapsed.TotalSeconds < 10) yield return null;
             foreach (var o in Seconds(3)) yield return o; // longer than the wreck delay: a Free Roam cab would have respawned by now
             bool over = dir.GameOverShown && rig.damage.IsWrecked && rig.damage.Integrity <= 0 && Time.timeScale == 0 && Vector3.Distance(pos, rig.cab.position) < 1;
+            var seq = dir.GameOver; // the original's sequence: 10 cracks, FOLDERF5 for 1.7 s, then FOLDERF6 waits for a key
+            bool sequence = seq != null && seq.Cracks == 10 && seq.Current == GameOverSequence.Phase.Folder6;
+            over &= sequence;
             rig.Settings.damageMultiplier = mult;
             old = rig;
             bool loadedLast = dir.LoadLastSave();
@@ -102,7 +105,7 @@ namespace Quarantine.Editor
             rig = Object.FindAnyObjectByType<PlayerRig>(); dir = CampaignDirector.Instance;
             bool restored = loadedLast && expect != null && JsonUtility.ToJson(CampaignState.Current) == JsonUtility.ToJson(expect)
                             && Mathf.Approximately(rig.damage.Integrity, expect.integrity) && !rig.damage.IsWrecked && !dir.GameOverShown && Time.timeScale == 1;
-            Check($"wreck: game over shown, still wrecked, time stopped, no respawn: {over}; load last save ({newest}): cash {CampaignState.Current.cash} want {expect?.cash}, integrity {rig.damage.Integrity} want {expect?.integrity}", over && restored);
+            Check($"wreck: game over shown, still wrecked, time stopped, no respawn, sequence {seq?.Cracks} cracks / {seq?.Current}: {over}; load last save ({newest}): cash {CampaignState.Current.cash} want {expect?.cash}, integrity {rig.damage.Integrity} want {expect?.integrity}", over && restored);
 
             // Passwords: the alternates open the gate only with the setting on; the EXE's password always does.
             var s = rig.Settings;

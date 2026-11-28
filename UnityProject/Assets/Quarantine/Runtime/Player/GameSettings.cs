@@ -26,6 +26,8 @@ namespace Quarantine
     public enum Ammo { Limited, Unlimited }
     /// <summary>Step 19 (BACKLOG Q2). Arcade = the step 07 grip (default, the user likes it); Original = the cab drifts.</summary>
     public enum Handling { Arcade, Original }
+    /// <summary>Which rule a gameplay system follows: the one decoded from SKIPIT.EXE, or our earlier design.</summary>
+    public enum Rules { Original, Ours }
     /// <summary>Step 19. Chase = third person behind the cab sprite (CAB1SPR).</summary>
     public enum CameraView { Cockpit, Chase }
     /// <summary>Step 19: the fare line again as large text under the passenger screen. Off = only the original's pixel font.</summary>
@@ -110,9 +112,13 @@ namespace Quarantine
         public int pedMax = 150;
         // Free Roam gameplay (step 13)
         public float damageMultiplier = 1f;     // 0 = invulnerable; Settings "Cab durability" offers 2 / 1 / 0.5 / 0.25 / 0.1 / 0
+        [Tooltip("Crash damage: Original = the decoded rule (walls cost speed/16 points of 400 head-on, nothing glancing; cars only on side hits). Ours = step 13's curve.")]
+        public Rules crashDamage = Rules.Original;
         public bool screenShake = true, flashes = true;
         // Pedestrian hits (step 14). Off = the cab passes through peds, as before.
         public bool pedHits = true;
+        [Tooltip("Pedestrian hits: Original = the decoded rule (every contact kills and halves the cab's speed; gibs from 22.6 m/s). Ours = step 14's shove under 8 m/s, gibs over 20 m/s.")]
+        public Rules pedHitRule = Rules.Original;
         public Gore gore = Gore.Full;
         public float corpseSeconds = 60f;      // corpses and splats fade after this; at most 30 at once
         // Hostile traffic and hazards (step 15)

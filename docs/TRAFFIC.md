@@ -305,7 +305,7 @@ Read from `SKIPIT.EXE` in Ghidra. The addresses, field layout and evidence are i
   - Each kind has a cruise speed, acceleration and deceleration in **ENEMY.ENC**, per district. **V**
   - Typical cruise values are 10–40 (CAB1SPR in CITY: 18–22) plus rand(0–7); accel 1–8 and decel 8 per frame. **V**
   - So the CAB1SPR kind in CITY cruises at 18–29 × 12 = 216–348 units/s = **13.5–21.8 m/s**. **V**
-  - Acceleration and deceleration are per frame, so they depend on the Unknown frame rate (port: `TrafficTuning.originalFrameRate`, default 20).
+  - Acceleration and deceleration are per frame, so they depend on the Unknown frame rate (port: `TrafficTuning.originalFrameRate`, default 20). Verified 2026-11-28: speeds and timers scale with the measured fps, but these and the other raw-frame rules (DECOMP_LOG "follow-up 8–11", item 11) don't.
 - **Following:** a car looks 48–512 units ahead within ±32 laterally:
   - if the car ahead is slower, it **overtakes** (changes lane);
   - if the car ahead is stopped or wrecked, a 1-in-4 chance per frame to turn off (L).

@@ -1,5 +1,7 @@
 // Step 20 sky panorama: the upper 320x100 of the district's *SKY.IMG in the gameplay palette, behind the city.
-// Horizontal: wraps once around 360 degrees of bearing (Seabrook Qwebgpu/cab-view.js; the DOS scroll rate at 0x394FD is not decoded).
+// Horizontal: as DOS draw_district_sky (0x3932C; DECOMP_LOG "follow-up 8-11"): screen-space, the 320-pixel image spans one 320-pixel DOS
+// screen (eye 256 from it) and scrolls by the camera's heading, repeating every 90 degrees (4 times per turn). The scroll sign is Likely.
+// shortcut: DOS scrolls in 4-pixel steps (one per 1.125 degrees); we scroll smoothly.
 // Vertical: the DOS projection, which has no pitch: the panorama's bottom row sits on the horizon and its top row at slope 100/256 (the top
 // of the 200-line view, eye 256 units from the screen); above that the top row repeats, below the horizon the bottom row.
 // _UseTex 0 = a flat colour (SCITY: panorama flag 0, DOS fills with the palette entry nearest the depth-shade colour).
@@ -47,7 +49,10 @@ Shader "Quarantine/SkyPanorama"
             {
                 if (_UseTex < 0.5) return half4(_Flat.rgb, 1);
                 float3 d = normalize(i.dir);
-                float u = frac(atan2(d.x, d.z) / (2 * PI));            // bearing clockwise from north: turning right reveals the image's right
+                float3 right = UNITY_MATRIX_V[0].xyz, fwd = -UNITY_MATRIX_V[2].xyz;
+                float yaw = atan2(fwd.x, fwd.z);                        // camera heading clockwise from north
+                float px = dot(d, right) / max(dot(d, fwd), 1e-3) * 256; // DOS screen pixels right of centre
+                float u = frac(yaw * 4 / (2 * PI) + (px + 160) / 320);  // turning right reveals the image's right
                 float slope = d.y / max(length(d.xz), 1e-4);
                 float v = saturate(slope * (256.0 / 100.0));            // 0 = horizon, 1 = top of the DOS view
                 float2 uv = float2(u, (v * 99 + 0.5) / 100);           // texel centres of rows 0..99
