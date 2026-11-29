@@ -4,7 +4,7 @@ Current step: 29
 Updated: 2026-11-28
 
 ## Next action
-Wait for the user: step 29 (Phase D) is done except S29-T06 texture upscaling (pending the client). The user should check the gamepad bindings and the colour-blind radar in play (step 29 under Human checks).
+Wait for the user (2026-11-28): steps 01-29 done; post-29 user requests through drowning built (docs/PROGRESS.md top). Open, in order: map waypoint selection (WAYP2 labels 16-20) + T next target; re-run all batches; play-test today's features; decomp pass when Ghidra is back (battery 0x32114 on COLLDAT 14/15, frame rate, weapon flights, hoverboy, side-arm/text swap FORMATS Q33). S29-T06 upscaling still waits on the client.
 
 ## Open question
 (none blocking) S10-T06 texture upscaling skipped pending the client. Optional: check step 20 open map questions in the running original (FORMATS.md Open questions 0, 0b, 1).
