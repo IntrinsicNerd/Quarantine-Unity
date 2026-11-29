@@ -1,5 +1,15 @@
 # Progress
 
+## Decomp follow-up 3, second pass: more ports (2026-11-29)
+- **Bumper bombs:** Ctrl arms and disarms them. Armed, ramming a car in front destroys it, uses one charge and disarms them (the hoverboy too).
+- **Spike mines:** three per round, in a fan.
+- **Photon spinner:** hold to charge, release to fire (×1–×3).
+- **Dash:** the steering wheel turns with the steering (WHEELSPR), the armour icon (RADAR2) sits under the integrity digits, and the nitro count shows in the NITRO window. Each spot is verified against CAB.IMG.
+- **Vidcom:** the passenger is grey, as the original.
+- **Map:** opening it mid-ride shows the passenger's line 3, and the arrows pick bays and exits by direction (the wayfinder follows).
+- **Verified:** CampaignTest ShopsBatch (new checks: photon, spikes, bumper toggle, map picks), JobsBatch, FaresBatch; MapTest MapBatch; FareTest; DriveTest.CockpitRenderBatch renders the new readouts.
+- **Not checked in play:** the ramming kill (it needs a collision), the vidcom in a real ride, and the wheel's steering scale (cab steering × 400, Likely).
+
 ## Decomp follow-up 3: weapons, enemies, dash details (2026-11-29)
 Prompt: `Prompts/DECOMP_FOLLOWUP3.md`. Decoded in DECOMP_LOG "follow-up 3"; the actor handlers were decompiled headless (method there).
 

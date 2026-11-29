@@ -1405,6 +1405,38 @@ Word 2 is the maximum ammo, word 3 the ammo price.
 ### 7. Cheats
 - **This SKIPIT.EXE has no `-cheater`, `-invince`, `-infinite` or `-nocar` strings.** `game_main` only reads `sassy version` and `noengine`. The cheats belong to another build (or to Q.EXE); not checked.
 
+### Follow-up 3, second pass (2026-11-29)
+- **Bumper bombs** (Verified; ported, `WeaponSystem.OnCabImpact`):
+  - `cab_fire_shell_gun` (`0x2DEA0`) toggles DS:1388A's low word on each Ctrl press, which arms or disarms the charges ("REMOTE ARM/DISARM"; sound 5 = CLICKER.VOC);
+  - in `vehicle_hits_cab` (`0x14A6C`), armed and with the car in front (`0x15070` = 1), `0x2DF1C` disarms them, uses one charge (DS:15DC) and spawns a blast (`0x3E4D8`); the car is jolted and destroyed (`0x20F44`, sub-state 3);
+  - the hoverboy's contact `0x142C8` does the same.
+  - The port's front test is a 90° sector (the exact bounds of `0x15070` are Unknown).
+- **Spike mines** (three per round) and the **photon charge** (release fires, × charge / 4 + 1): ported.
+- **Dash placement:** each spot was checked by matching the sprite's resting frame against CAB.IMG (a scratch tool on the user's data):
+
+  | Readout | Where | Match |
+  |---|---|---|
+  | WHEELSPR frame 3 | (89, 153) | 4130 of 6580 pixels (3% at (89, 3)) |
+  | RADAR2 frame 0 (the armour icon) | (240, 5) | 1380 of 1776 |
+  | WAYP2 frame 0x21 (nitro 0) | (66, 181) | 63 of 63 |
+
+  - So the blit base (EBX) differs per call: some readouts go 150 rows down into the dash panel, others don't.
+  - Ported: the steering wheel by DS:137FC, the armour icon by type, and the nitro count (blinking while a nitro runs).
+- **The vidcom** (`0x4F734`, Verified): 40 × 45 pixels of the composed passenger, each turned into grey level (R + G + B) / 6 of its 0–63 DAC colour (max 31) and stored as palette index 79 − level (CAB.IMG 48–79 runs white to black). Ported as a grey portrait; the crop stays ours.
+- **Fare text lines** (`draw_city_map_status_panel` `0x523AC`, Verified): the map's status panel types a line at (52, 5):
+
+  | Line | When |
+  |---|---|
+  | 0 | the offer |
+  | 1 | declined |
+  | 2 | accepted |
+  | 3 | the map opened mid-ride (ported) |
+  | 4 | on time |
+  | 5 | late |
+
+  Bomb and box-drop jobs show 4 or 5 by the result.
+- **Map arrows:** ported as decoded in ▸ 5 (any bay or exit, by sector, from the last pick).
+
 ### User checks (follow-up 3, in the running original)
 1. **Mortar:** fire it on a straight road. It should burst in the air at the top of its arc into a spray of bomblets, not on impact.
 2. **Photon spinner:** hold Ctrl a second before letting go. The shot should be bigger and hit harder than a tap.
