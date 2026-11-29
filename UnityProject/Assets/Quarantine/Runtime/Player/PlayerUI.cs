@@ -266,7 +266,7 @@ namespace Quarantine
             enhancedBox.Add(Toggle("Rain", e.rain, v => { e.rain = v; Changed(); }));
 
             Section("Gameplay");
-            panel.Add(Toggle("Off-road battery (the red dash counter; off = unlimited)", s.battery, v => { s.battery = v; Changed(); }));
+            panel.Add(Toggle("Battery (the red dash counter: parkland drains it, flat there costs integrity; off = unlimited)", s.battery, v => { s.battery = v; Changed(); }));
             panel.Add(Toggle("Drowning (water in the Park and the Wharf is deadly)", s.drowning, v => { s.drowning = v; Changed(); }));
             // Durability = 1 / damage taken (BACKLOG G1: frequent repairs). Stored as GameSettings.damageMultiplier.
             var dmgNames = new System.Collections.Generic.List<string> { "Fragile (½×)", "Normal (1×)", "Tough (2×)", "Very tough (4×)", "Tank (10×)", "Invulnerable" };

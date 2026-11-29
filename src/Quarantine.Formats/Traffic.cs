@@ -32,11 +32,13 @@ namespace Quarantine.Formats
         /// <summary>Raw COLLDAT value per cell (0 when there is no page).</summary>
         public int[] Pieces { get; }
         public byte[] Masks { get; }
+        /// <summary>MAP block id per cell (word &amp; 0x7F), filled even without a COLLDAT page.</summary>
+        public byte[] Blocks { get; }
 
         TrafficMap(int w, int h, bool has)
         {
             Width = w; Height = h; HasTraffic = has;
-            Tags = new RoadTag[w * h]; Pieces = new int[w * h]; Masks = new byte[w * h];
+            Tags = new RoadTag[w * h]; Pieces = new int[w * h]; Masks = new byte[w * h]; Blocks = new byte[w * h];
         }
 
         public RoadTag Tag(int x, int y) => Tags[x + y * Width];
@@ -63,6 +65,7 @@ namespace Quarantine.Formats
         public static TrafficMap Classify(MapFile map, int[]? collPage, IDictionary<int, RoadOverride>? overrides = null)
         {
             var t = new TrafficMap(map.Width, map.Height, collPage != null);
+            for (int i = 0; i < map.Words.Length; i++) t.Blocks[i] = (byte)(map.Words[i] & 0x7F);
             if (collPage == null) return t;
             for (int i = 0; i < map.Words.Length; i++)
             {

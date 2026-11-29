@@ -98,8 +98,6 @@ namespace Quarantine
         }
 
         float nitroTime, nitroSpeed;
-        /// <summary>Forward speed cap from <see cref="Battery"/> (flat off road); infinity = no cap.</summary>
-        [System.NonSerialized] public float powerLimit = float.PositiveInfinity;
         /// <summary>Step 26 nitro: hold at least <paramref name="speedMs"/> for <paramref name="seconds"/> (SKIPIT: speed 700 for 40 frames).</summary>
         public void Nitro(float speedMs, float seconds) { nitroSpeed = speedMs; nitroTime = seconds; }
         public bool NitroActive => nitroTime > 0;
@@ -130,7 +128,6 @@ namespace Quarantine
             else speed -= Mathf.Sign(speed) * Mathf.Min(Mathf.Abs(speed), t.coast * dt);
             speed = Mathf.Max(-t.reverseMax, speed);
             if (nitroTime > 0) { nitroTime -= dt; speed = Mathf.Max(speed, nitroSpeed); } // step 26: Tab nitro holds the boost speed
-            if (speed > powerLimit) speed = Mathf.Max(powerLimit, speed - t.brake * dt); // battery flat off road: brakes down to a crawl
 
             // Steering wheel (driving.js:392-403): ramp toward the input, extra centring when countersteering.
             float target = Mathf.Sign(input.steer) * Mathf.Pow(Mathf.Abs(Mathf.Clamp(input.steer, -1, 1)), t.steerCurve);

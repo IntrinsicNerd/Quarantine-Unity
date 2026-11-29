@@ -67,6 +67,7 @@ namespace Quarantine
         {
             if (!CampaignState.Active || (type != Campaign.BayType.Weapons && type != Campaign.BayType.Repair) || !Load()) return;
             Type = type; IsOpen = true; Message = ""; Quantity = 1;
+            if (rig != null && rig.TryGetComponent<Battery>(out var battery)) battery.Fill(); // the original tops the battery up on every shop visit
             SelectRow(Weapons ? Mathf.Clamp(State.selectedWeapon, 0, ShopTables.WeaponRows - 1) : 0);
             Time.timeScale = 0f;
             Render();
