@@ -124,7 +124,21 @@ namespace Quarantine.Editor
                 Hold(10, true); bool armed = ws.BumperArmed;
                 Hold(1, false); Hold(1, true); bool disarmed = !ws.BumperArmed && st.weaponAmmo[4] == 3;
                 Hold(1, false);
-                bool extras = photon && spikes && armed && disarmed;
+                // The map's arrows pick bays by direction from the last pick (follow-up 3 ▸ 5).
+                var way = Ensure<Wayfinder>(rig); way.rig = rig;
+                int picks = 0, inSector = 0;
+                foreach (var arrow in new[] { Vector2Int.right, Vector2Int.up, Vector2Int.left, Vector2Int.down })
+                {
+                    var from = way.Picked != Campaign.BayType.None ? way.PickedAt : rig.cab.position;
+                    if (!way.PickToward(arrow)) continue;
+                    picks++;
+                    var d = way.PickedAt - from;
+                    float a = Mathf.Repeat(Mathf.Atan2(-d.z, d.x) * Mathf.Rad2Deg, 360f), want = arrow.x > 0 ? 0 : arrow.x < 0 ? 180 : arrow.y > 0 ? 270 : 90;
+                    if (Mathf.Abs(Mathf.DeltaAngle(a, want)) < 45f) inSector++;
+                }
+                bool picking = picks >= 2 && inSector == picks && way.Resolve(out _, out int lbl) && lbl == (way.Picked == Campaign.BayType.Exit ? Wayfinder.Exit : way.Picked == Campaign.BayType.Repair ? Wayfinder.Repair : Wayfinder.Weapon);
+                sb.Append($", map picks {picks} ({inSector} in sector) {picking}");
+                bool extras = photon && spikes && armed && disarmed && picking;
                 ok &= extras;
                 sb.Append($"; photon held {held} fired ×3 {photon}, spikes {spikes}, bumper arm/disarm {armed}/{disarmed}");
             }

@@ -213,15 +213,17 @@ namespace Quarantine
             {
                 zoomIn |= kb.equalsKey.wasPressedThisFrame || kb.numpadPlusKey.wasPressedThisFrame;
                 zoomOut |= kb.minusKey.wasPressedThisFrame || kb.numpadMinusKey.wasPressedThisFrame;
-                // Campaign, no passenger: Left / Right pick the wayfinder's bay, as the original's arrows move the waypoint
-                // (select_directional_map_waypoint; DECOMP_LOG follow-up 2 ▸ 7). They pan otherwise; A / D always pan.
+                // Campaign, no passenger: the arrows pick the wayfinder's bay by direction, as the original's (select_directional_map_waypoint;
+                // DECOMP_LOG follow-up 3 ▸ 5). They pan otherwise; WASD always pan.
                 var way = rig != null ? rig.GetComponent<Wayfinder>() : null;
                 var fs = rig != null ? rig.GetComponent<FareSystem>() : null;
                 bool pick = way != null && CampaignState.Active && (fs == null || !fs.Riding);
-                if (pick && kb.rightArrowKey.wasPressedThisFrame) way.CycleBay(1);
-                if (pick && kb.leftArrowKey.wasPressedThisFrame) way.CycleBay(-1);
+                if (pick && kb.rightArrowKey.wasPressedThisFrame) way.PickToward(Vector2Int.right);
+                if (pick && kb.leftArrowKey.wasPressedThisFrame) way.PickToward(Vector2Int.left);
+                if (pick && kb.upArrowKey.wasPressedThisFrame) way.PickToward(Vector2Int.up);
+                if (pick && kb.downArrowKey.wasPressedThisFrame) way.PickToward(Vector2Int.down);
                 move += new Vector2((!pick && kb.rightArrowKey.isPressed || kb.dKey.isPressed ? 1 : 0) - (!pick && kb.leftArrowKey.isPressed || kb.aKey.isPressed ? 1 : 0),
-                                    (kb.downArrowKey.isPressed || kb.sKey.isPressed ? 1 : 0) - (kb.upArrowKey.isPressed || kb.wKey.isPressed ? 1 : 0));
+                                    (!pick && kb.downArrowKey.isPressed || kb.sKey.isPressed ? 1 : 0) - (!pick && kb.upArrowKey.isPressed || kb.wKey.isPressed ? 1 : 0));
             }
             if (zoomIn) zoom = Mathf.Min(4, zoom * 2);
             if (zoomOut) zoom = Mathf.Max(1, zoom / 2);

@@ -23,8 +23,9 @@ namespace Quarantine
         public static string[] Labels { get; private set; } =
             { "FOR HIRE", " REPAIR ", " WEAPON ", "PICK  UP", "  EXIT  ", "GANG JOB", "HIT CAR ", "PACKAGE ", "BOMB JOB", "DROP OFF", "FLY BOSS", "MAD MOB!", "ZOMBIES!", "TOILETS!", "FOOTBALL", "ZOO MOB!" };
 
-        /// <summary>The bay picked on the map (Campaign.BayType.None = automatic).</summary>
+        /// <summary>The bay picked on the map (Campaign.BayType.None = automatic) and where it is.</summary>
         public Campaign.BayType Picked { get; set; }
+        public Vector3 PickedAt { get; private set; }
         public int TargetIndex { get; private set; }
 
         FareSystem fares;
@@ -101,12 +102,12 @@ namespace Quarantine
                 at = fares.Destination; label = DropOff;
                 return true;
             }
-            if (CampaignState.Active && CampaignDirector.Instance != null)
+            if (CampaignState.Active && Director != null)
             {
-                var dir = CampaignDirector.Instance;
+                var dir = Director;
                 bool done = CampaignState.Current.fareGate == 0; // the district's last job is won: head for the exit
-                var want = done ? Campaign.BayType.Exit : Picked;
-                if (want != Campaign.BayType.None && NearestBay(dir, want, out at)) { label = want == Campaign.BayType.Exit ? Exit : want == Campaign.BayType.Repair ? Repair : Weapon; return true; }
+                if (Picked != Campaign.BayType.None) { at = PickedAt; label = LabelOf(Picked); return true; }
+                if (done && NearestBay(dir, Campaign.BayType.Exit, out at)) { label = Exit; return true; }
             }
             if (fares != null && fares.NearestPickup(out at)) { label = PickUp; return true; }
             return false;
@@ -123,13 +124,31 @@ namespace Quarantine
             return found;
         }
 
-        /// <summary>The map's arrow keys with no passenger (select_directional_map_waypoint): cycles automatic → REPAIR → WEAPON.
-        /// shortcut: the original picks a bay by direction on the map; here the arrows step through the two shop types.</summary>
-        public void CycleBay(int step)
+        CampaignDirector Director => CampaignDirector.Instance != null ? CampaignDirector.Instance : rig != null ? rig.GetComponent<CampaignDirector>() : null;
+
+        static int LabelOf(Campaign.BayType t) => t == Campaign.BayType.Exit ? Exit : t == Campaign.BayType.Repair ? Repair : Weapon;
+
+        /// <summary>The map's arrow keys with no passenger (select_directional_map_waypoint 0x517D4, follow-up 3 ▸ 5, Verified): from the
+        /// current pick (or the cab), the nearest bay of any kind (repair, weapons, exit) whose bearing on the map lies in the arrow's
+        /// 90° sector: right 315–45°, down 45–135°, left 135–225°, up 225–315° (map y runs down). <paramref name="arrow"/>: x right, y up.</summary>
+        public bool PickToward(Vector2Int arrow)
         {
-            var order = new[] { Campaign.BayType.None, Campaign.BayType.Repair, Campaign.BayType.Weapons };
-            int i = Array.IndexOf(order, Picked);
-            Picked = order[((i + step) % order.Length + order.Length) % order.Length];
+            var dir = Director;
+            if (dir == null || rig == null || rig.cab == null) return false;
+            var from = Picked != Campaign.BayType.None ? PickedAt : rig.cab.position;
+            float want = arrow.x > 0 ? 0 : arrow.x < 0 ? 180 : arrow.y > 0 ? 270 : 90;
+            float best = float.MaxValue; bool found = false;
+            foreach (var type in new[] { Campaign.BayType.Repair, Campaign.BayType.Weapons, Campaign.BayType.Exit })
+                for (int i = 0; dir.FindBayFace(type, i, out var c, out var n); i++)
+                {
+                    var at = c + n * 4f;
+                    var d = at - from; d.y = 0;
+                    if (d.sqrMagnitude < 1f) continue; // the current pick
+                    float a = Mathf.Repeat(Mathf.Atan2(-d.z, d.x) * Mathf.Rad2Deg, 360f); // map: +x right, +y down = Unity −z
+                    if (Mathf.Abs(Mathf.DeltaAngle(a, want)) >= 45f || d.sqrMagnitude >= best) continue;
+                    best = d.sqrMagnitude; Picked = type; PickedAt = at; found = true;
+                }
+            return found;
         }
     }
 }
