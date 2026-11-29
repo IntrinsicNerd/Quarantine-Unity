@@ -56,6 +56,23 @@ namespace Quarantine.Editor
                 pass &= fired;
                 log.AppendLine($"armed target with the cab as goal fired its front gun: {fired}");
                 t.ReleaseJobTargets();
+
+                // The hoverboy flies: it leaves its spawn, stays about 3 m (±1.2) above the floor and stays alive.
+                t.SetJobBox(bx - 1, bx + 1, by - 1, by + 1);
+                rig.cab.Teleport(at + Vector3.right * 30f, 0);
+                var boy = t.SpawnHoverboy(at, 0, 0, 20);
+                var boyStart = boy.pos; float boyFar = 0, lo = float.MaxValue, hi = float.MinValue;
+                for (int i = 0; i < 10 * 35; i++)
+                {
+                    t.Tick(1f / 35f, rig.cam);
+                    boyFar = Mathf.Max(boyFar, Vector3.Distance(boy.pos, boyStart));
+                    float floor = t.SurfaceY(boy.pos);
+                    if (!float.IsNaN(floor)) { float hgt = boy.pos.y + t.tuning.hover - floor; lo = Mathf.Min(lo, hgt); hi = Mathf.Max(hi, hgt); }
+                }
+                bool flies = boy.active && boyFar > 5f && lo > 1f && hi < 5f;
+                pass &= flies;
+                log.AppendLine($"hoverboy flew up to {boyFar:0.0} m, height {lo:0.0}–{hi:0.0} m above the floor: {flies}");
+                t.ReleaseJobTargets();
             }
             catch (Exception e) { log.AppendLine("EXCEPTION " + e); pass = false; }
             log.AppendLine(pass ? "JOB TARGET TEST PASS" : "JOB TARGET TEST FAIL");

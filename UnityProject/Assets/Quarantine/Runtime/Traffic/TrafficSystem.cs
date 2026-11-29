@@ -88,6 +88,8 @@ namespace Quarantine
             public bool jobTarget;
             /// <summary>Attack mode 6's goal kind (0x46AE0): 0 a random cell in the box, 1 the destination, 2 the cab.</summary>
             public int jobGoal;
+            /// <summary>The HOVER BOY job's rival (type 11, 0x13614): flies to goals instead of driving.</summary>
+            public bool hoverboy; public Vector3 goal; public float goalTimer, bob;
             /// <summary>Step 22: the hostile roll (hostile while it is under the share in effect, so rising heat only adds
             /// hostiles), seconds left aggro'd from a decoded attack, clock of the last heat this car gave, the Gentle
             /// tailgate timer, and the Smart route (lane edges from the current one) with the index of the current edge.</summary>
@@ -968,7 +970,7 @@ namespace Quarantine
             // The MISSIL actor line's own weapons (start_special_job copies them to +0x7C / +0x7E, the same codes as ENEMY.ENC's).
             if (frontGun >= 0) car.front = (OriginalAi.FrontGun)frontGun;
             if (rearWeapon >= 0) car.rear = (OriginalAi.RearWeapon)rearWeapon;
-            car.jobGoal = 0;
+            car.jobGoal = 0; car.hoverboy = false;
             car.hp = hp > 0 ? hp : car.hp;
             // Targets drive (attack mode 6: they wander inside the job box, see SetJobBox); a flyer-free lane edge is needed for that.
             car.speed = 0; car.parked = !drives || cell < 0 || cellEdges[cell].Length == 0; car.markerCell = -1; car.flyer = false; car.jobTarget = true;
@@ -980,6 +982,61 @@ namespace Quarantine
             Place(car, 1);
             LiveCars++;
             return car;
+        }
+
+        // ---------- The hoverboy rival (follow-up 3 ▸ 3: 0x13614, 0x13D6C, 0x46DAC) ----------
+        public const float HoverboySpeedValue = 32, HoverboyHeight = 3f, HoverboyBob = 1.2f, HoverboyMissileSeconds = 4f;
+
+        /// <summary>Kind 8's rival: a job target that flies (0x13614). Our stand-in look is the record's vehicle (the HOVRSET boarder
+        /// sprite isn't used yet).</summary>
+        public Car SpawnHoverboy(Vector3 pos, int kind, int variant, float hp)
+        {
+            var c = SpawnJobTarget(pos, 0, kind, variant, hp, drives: false);
+            if (c == null) return null;
+            c.hoverboy = true; c.goal = pos; c.goalTimer = 0; c.bob = 0; c.flyCool = HoverboyMissileSeconds;
+            c.front = 0; c.rear = 0;
+            c.pos += Vector3.up * HoverboyHeight; c.prevPos = c.pos;
+            return c;
+        }
+
+        /// <summary>The rival's flight (Verified structure, our numbers where noted): at a goal, or every 30 frames (+0x54 = 0x1E), it
+        /// picks again: ½ the cab (state 5), ¼ a point in the job box (the dodge 0x13F9C, Likely), ¼ stay and bob (state 1); it flies
+        /// at speed 32 (0x46AE0's +0x6E = 0x20), turning toward the goal (our 144°/s) and bobbing (state 1: ±4–5 units a frame; our
+        /// ±1.2 m sine); in JCITY it fires a homing missile every F7F0 (4 s, 0x22258(0, 1)). Bumper bombs kill it on contact
+        /// (WeaponSystem); weapons wear its hit points down.</summary>
+        void HoverboyTick(Car c, float dt)
+        {
+            var cab = rig != null ? rig.cab : null;
+            c.goalTimer -= dt; c.flyCool -= dt; c.bob += dt;
+            var flat = c.goal - c.pos; flat.y = 0;
+            if (flat.magnitude < 2f || c.goalTimer <= 0)
+            {
+                int r = hostileRng.Next(4);
+                if (r < 2 && cab != null) c.goal = cab.position;
+                else if (r == 2 && hasJobBox)
+                {
+                    float x = (jobBox.xMin + (float)hostileRng.NextDouble() * jobBox.width) * DistrictLayout.CellSize;
+                    float y = (jobBox.yMin + (float)hostileRng.NextDouble() * jobBox.height) * DistrictLayout.CellSize;
+                    c.goal = QuarantineWorld.Position(new NVec3(x, y, 0));
+                }
+                else c.goal = c.pos;
+                c.goalTimer = 30f / tuning.originalFrameRate;
+                flat = c.goal - c.pos; flat.y = 0;
+            }
+            if (flat.magnitude > 2f)
+            {
+                c.fwd = Vector3.RotateTowards(new Vector3(c.fwd.x, 0, c.fwd.z).normalized, flat.normalized, 144f * Mathf.Deg2Rad * dt, 0);
+                c.pos += c.fwd * QuarantineWorld.Metres(HoverboySpeedValue * OriginalAi.UnitsPerSecondPerSpeed) * dt;
+            }
+            float floor = SurfaceY(c.pos);
+            c.pos.y = (float.IsNaN(floor) ? c.pos.y : floor) + HoverboyHeight + HoverboyBob * Mathf.Sin(c.bob * 5f) - tuning.hover;
+            if (districtIndex == 3 && cab != null && c.flyCool <= 0 && WeaponsOn)
+            {
+                var to = cab.position - c.pos;
+                HazardSystem.FireEnemy(HazardSystem.ShotKind.Homing, c.pos, to.normalized, OriginalAi.HomingSpeed, EnemyDamage(EnemyTables.MissileDamage));
+                c.flyCool = HoverboyMissileSeconds;
+                FrontShots++;
+            }
         }
 
         /// <summary>The job is over: its remaining targets go.</summary>
@@ -1048,6 +1105,7 @@ namespace Quarantine
 
         void ParkedTick(Car c, float dt)
         {
+            if (c.hoverboy) { c.prevPos = c.pos; c.prevFwd = c.fwd; HoverboyTick(c, dt); return; }
             if (c.flyer) { c.prevPos = c.pos; c.prevFwd = c.fwd; FlyerTick(c, dt); return; }
             float cruise = 0;
             if (Profile.originalAttack) OriginalAttack(c, dt, ref cruise);
