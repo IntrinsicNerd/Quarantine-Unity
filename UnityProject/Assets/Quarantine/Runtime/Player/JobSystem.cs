@@ -203,19 +203,22 @@ namespace Quarantine
         }
 
         /// <summary>Kind 7: the cab stopped in the box (FareSystem). On time pays the record's pay; late pays nothing.</summary>
-        public void Delivered(bool late) { if (late) Fail("late", false); else Win("delivered"); }
+        /// <summary>Kind 7 delivered to the box (DECOMP_LOG "special jobs": "delivered on time pays v4; late pays 0"): a late
+        /// delivery still completes the job, unpaid. (Until 2026-11-28 the port failed it, against the fare timer, while the HUD
+        /// showed the 50:00 job clock.)</summary>
+        public void Delivered(bool late) => Win(late ? "delivered late (unpaid)" : "delivered", late ? 0 : (int?)null);
 
         /// <summary>E with the job's passenger aboard: the job fails (reference card: "cancel fare/mission").</summary>
         public void Cancel(string reason) { if (Active) Fail(reason, false); }
 
         // ---------- Results ----------
-        void Win(string reason)
+        void Win(string reason, int? pay = null)
         {
             if (!Active) return;
             var st = State;
             st.jobProgress[District] = JobRules.Won(st.jobProgress[District]);
             if (Record.Last) { st.fareGate = 0; st.passwordKnown[District] = true; } // its success text holds the exit password
-            End(Result.Won, reason, Record.Pay);
+            End(Result.Won, reason, pay ?? Record.Pay);
             Ticker.Show(Ticker.MissionCompleted);
         }
 

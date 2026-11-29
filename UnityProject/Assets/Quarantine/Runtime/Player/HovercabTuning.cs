@@ -52,9 +52,10 @@ namespace Quarantine
         // Z-key hop (driving.js startHover / followFloor): the original steps it per frame, not per second (DECOMP_LOG "Timing":
         // gravity steps are raw frames), so its airtime depends on the original's frame rate; the height doesn't (8 + 5 + 2 = 15
         // engine units, about 0.94 m). Seabrook runs these at his 35 Hz tick; the port uses the same frame rate as the other raw-frame
-        // counts (TrafficTuning.originalFrameRate, 20 until measured: DECOMP_LOG "user checks").
-        [Tooltip("Frames per second the hop's per-frame steps run at (the original's frame rate: unmeasured, 20 like TrafficTuning).")]
-        public float hopFrameRate = 20f;
+        // counts. 12: the original builds its speed and timer tables around 12 frames per second (DS:F9A0 = i·12/fps, DS:F790 =
+        // fps·i/12; DECOMP_LOG "Units"), so its per-frame steps were tuned at that rate (Likely; the user found 20 too short).
+        [Tooltip("Frames per second the hop's per-frame steps run at (12: the original's reference rate; its real frame rate is unmeasured).")]
+        public float hopFrameRate = 12f;
 
 
         [Header("Walls")]

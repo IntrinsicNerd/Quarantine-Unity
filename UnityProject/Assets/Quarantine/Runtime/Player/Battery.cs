@@ -33,6 +33,18 @@ namespace Quarantine
             rig.cab.powerLimit = OffRoad && Power <= 0 ? CrawlSpeed : float.PositiveInfinity;
         }
 
+        /// <summary>What a Z hop costs (our design: Seabrook's README says the hover boost draws on the battery; the amount isn't decoded).</summary>
+        public const float HopCost = 1f;
+
+        /// <summary>Spends <see cref="HopCost"/> if there is that much (always true with the battery off).</summary>
+        public bool TryHop()
+        {
+            if (rig != null && rig.Settings != null && !rig.Settings.battery) return true;
+            if (Power < HopCost) return false;
+            Power -= HopCost;
+            return true;
+        }
+
         /// <summary>Back to full (respawn, a new district).</summary>
         public void Fill() => Power = Capacity;
     }

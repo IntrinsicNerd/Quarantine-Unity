@@ -110,7 +110,8 @@ namespace Quarantine
                 }
                 if (toggleFly.WasPressedThisFrame()) SetMode(mode == Mode.Fly ? Mode.Cab : Mode.Fly, false);
                 if (toggleCab.WasPressedThisFrame()) SetMode(mode == Mode.Fly ? Mode.Cab : Mode.Fly, true);
-                if (hop.WasPressedThisFrame()) hopQueued = true;
+                // The hop draws on the battery (Seabrook's README; not decoded): charged once per press, none left = no hop.
+                if (hop.WasPressedThisFrame() && !hopQueued && cab.hopState == 0 && (!TryGetComponent<Battery>(out var bat) || bat.TryHop())) hopQueued = true;
                 if (toggleView.WasPressedThisFrame())
                 {
                     Settings.view = Settings.view == CameraView.Cockpit ? CameraView.Chase : CameraView.Cockpit;

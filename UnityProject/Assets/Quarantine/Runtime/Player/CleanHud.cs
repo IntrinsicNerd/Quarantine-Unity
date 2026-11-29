@@ -16,7 +16,11 @@ namespace Quarantine
         public readonly VisualElement Root;
         readonly PlayerRig rig;
         readonly VisualElement topLeft, topRight, bottomLeft, bottomRight, bar, barFill, radar, integrityBox, heatBox, heatFill, fareBox, weaponBox, speedBox, moneyBox, headingRow;
-        readonly Label integrity, warning, heatValue, heading, clock, speed, money, fareHead, fareInfo, fareTimer, weapon;
+        readonly Label integrity, warning, heatValue, heading, clock, speed, money, fareHead, fareInfo, fareTimer, weapon, batteryValue;
+        readonly VisualElement batteryBox, batteryFill;
+        readonly Image passenger;
+        Texture2D passengerTex; int passengerFor = -1;
+        Battery battery;
         readonly List<Radar.Dot> dots = new List<Radar.Dot>();
         FareSystem fares; WeaponSystem weapons; MapScreen map; TrafficSystem traffic;
         const float Margin = 16, BottomMargin = 30; // the key-hint line runs along the bottom edge
@@ -47,6 +51,16 @@ namespace Quarantine
             warning.style.paddingLeft = warning.style.paddingRight = 8; warning.style.paddingTop = warning.style.paddingBottom = 3; Round(warning, 4);
             warning.style.alignSelf = Align.FlexStart;
             topLeft.Add(warning);
+            // 2026-11-28: the off-road battery (the dash's red counter), red while draining off the road.
+            batteryBox = Box(topLeft); batteryBox.style.marginTop = 6; batteryBox.style.alignSelf = Align.FlexStart;
+            var batRow = new VisualElement(); batRow.style.flexDirection = FlexDirection.Row; batRow.style.alignItems = Align.Center;
+            batRow.Add(Text("BATTERY", 11, Dim, 0));
+            batteryValue = Text("30", 15, Ink, 8);
+            batRow.Add(batteryValue); batteryBox.Add(batRow);
+            var batBar = new VisualElement(); batBar.style.width = 170; batBar.style.height = 6; batBar.style.marginTop = 4; batBar.style.backgroundColor = new Color(1, 1, 1, 0.15f);
+            Round(batBar, 3);
+            batteryFill = new VisualElement(); batteryFill.style.height = new Length(100, LengthUnit.Percent); Round(batteryFill, 3);
+            batBar.Add(batteryFill); batteryBox.Add(batBar);
             // Step 22: the heat meter (Reactive aggression only).
             heatBox = Box(topLeft); heatBox.style.marginTop = 6; heatBox.style.alignSelf = Align.FlexStart;
             var heatRow = new VisualElement(); heatRow.style.flexDirection = FlexDirection.Row; heatRow.style.alignItems = Align.Center;
@@ -79,6 +93,10 @@ namespace Quarantine
             bottomRight = Corner("hud-bottom-right", left: false, top: false);
             bottomRight.style.alignItems = Align.FlexEnd;
             fareBox = Box(bottomRight); fareBox.style.marginBottom = 6; fareBox.style.alignItems = Align.FlexEnd;
+            // 2026-11-28: the passenger on board, like the dash's vidcom (head and shoulders, nearest-neighbour).
+            passenger = new Image { scaleMode = ScaleMode.ScaleToFit, pickingMode = PickingMode.Ignore };
+            passenger.style.width = passenger.style.height = 72; passenger.style.marginBottom = 4;
+            fareBox.Add(passenger);
             fareHead = Text("FOR HIRE", 13, Dim, 0); fareHead.style.unityFontStyleAndWeight = FontStyle.Bold;
             fareInfo = Text("", 18, Ink, 0); fareTimer = Text("", 16, Ink, 0);
             fareBox.Add(fareHead); fareBox.Add(fareInfo); fareBox.Add(fareTimer);
@@ -172,7 +190,18 @@ namespace Quarantine
                 heatValue.style.color = hc;
                 heatFill.style.width = new Length(h * 100, LengthUnit.Percent); heatFill.style.backgroundColor = hc;
             }
-            Show(topLeft, show.integrity || low || heatOn);
+            if (battery == null) battery = rig.GetComponent<Battery>();
+            bool batOn = show.battery && battery != null && s.battery;
+            Show(batteryBox, batOn);
+            if (batOn)
+            {
+                float b = battery.Power / Mathf.Max(1f, battery.Capacity);
+                Set(batteryValue, Mathf.CeilToInt(battery.Power).ToString());
+                var bc = battery.OffRoad ? Red : b < 0.34f ? Yellow : Cyan;
+                batteryValue.style.color = bc;
+                batteryFill.style.width = new Length(b * 100, LengthUnit.Percent); batteryFill.style.backgroundColor = bc;
+            }
+            Show(topLeft, show.integrity || low || heatOn || batOn);
 
             Show(radar, show.radar);
             if (show.radar) { Radar.Collect(rig, dots); radar.MarkDirtyRepaint(); }
@@ -196,9 +225,14 @@ namespace Quarantine
             {
                 Set(fareHead, riding ? "PASSENGER · DROP OFF" : "FOR HIRE");
                 fareHead.style.color = riding ? Cyan : Dim;
-                Show(fareInfo, riding);
+                Vector3 at = default; bool pickup = !riding && fares.NearestPickup(out at); // the wayfinder's "PICK UP": the nearest waiting fare
+                Show(fareInfo, riding || pickup);
                 if (riding) Set(fareInfo, $"{fares.DistanceKm:0.00} km   ${fares.Price}");
-                bool timed = riding && s.fareTimer;
+                else if (pickup) Set(fareInfo, $"PICK UP {fares.DistanceKmTo(at):0.00} km");
+                bool face = riding && show.passenger && fares.PortraitReady;
+                Show(passenger, face);
+                if (face && passengerFor != fares.Boardings) { passengerFor = fares.Boardings; passenger.image = PassengerTexture(); }
+                bool timed = riding && (s.fareTimer || CampaignState.Active); // the campaign's fare meter always shows the time left
                 Show(fareTimer, timed);
                 if (timed)
                 {
@@ -211,6 +245,28 @@ namespace Quarantine
             Show(weaponBox, armed);
             if (armed) Set(weapon, weapons.HudLabel(s));
             Show(bottomRight, fareOn || armed);
+        }
+
+        /// <summary>The passenger's head and shoulders: the portrait's top square in the map palette, transparent background.</summary>
+        Texture2D PassengerTexture()
+        {
+            var (w, h, px) = fares.Portrait;
+            int size = Mathf.Min(w, h);
+            if (passengerTex == null || passengerTex.width != size)
+            {
+                if (passengerTex != null) UnityEngine.Object.Destroy(passengerTex);
+                passengerTex = new Texture2D(size, size, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, hideFlags = HideFlags.DontSave, name = "Clean HUD passenger" };
+            }
+            var c = new Color32[size * size];
+            int ox = (w - size) / 2;
+            for (int y = 0; y < size; y++)
+                for (int x = 0; x < size; x++)
+                {
+                    int i = px[y * w + x + ox];
+                    c[(size - 1 - y) * size + x] = i == 0 ? new Color32(0, 0, 0, 0) : fares.PortraitColour(i);
+                }
+            passengerTex.SetPixels32(c); passengerTex.Apply(false, false);
+            return passengerTex;
         }
 
         void DrawRadar(MeshGenerationContext mgc)

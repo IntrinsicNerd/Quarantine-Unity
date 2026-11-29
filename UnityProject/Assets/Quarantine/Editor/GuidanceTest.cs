@@ -183,7 +183,7 @@ namespace Quarantine.Editor
                     }
                     // Arrow: along the route's next 12 m from the cab's spot.
                     var want = gd.PointAt(gd.Progress + Guidance.ArrowLookAhead) - gd.PointAt(gd.Progress); want.y = 0;
-                    if (gd.Length - gd.Progress < 1f || want.sqrMagnitude < 1e-4f || gd.Arrow == null || !gd.Arrow.activeSelf) continue;
+                    if (gd.Direct || gd.Length - gd.Progress < 1f || want.sqrMagnitude < 1e-4f || gd.Arrow == null || !gd.Arrow.activeSelf) continue; // near the goal it points straight at it
                     float err = Vector3.Angle(gd.ArrowWorldDirection(), want);
                     worstArrow = Mathf.Max(worstArrow, err);
                     if (err > 1f) arrowBad++;
@@ -217,7 +217,7 @@ namespace Quarantine.Editor
                     // A re-plan only counts after a step of <= 50 m: skipped spots (other level) can jump the cab past the tracker's reach.
                     if (gd.Plans != plansHere && d - lastSide <= 50f) { sideReplans++; log.AppendLine($"    re-planned 5 m beside the route at {side} (route {at}, {d:0} m along)"); }
                     lastSide = d;
-                    if (gd.Arrow == null || !gd.Arrow.activeSelf || gd.Length - gd.Progress < 1f) continue;
+                    if (gd.Arrow == null || !gd.Arrow.activeSelf || gd.Direct || gd.Length - gd.Progress < 1f) continue;
                     var want = gd.PointAt(gd.Progress + Guidance.ArrowLookAhead) - gd.PointAt(gd.Progress); want.y = 0;
                     if (want.sqrMagnitude > 1e-4f && Vector3.Angle(gd.ArrowWorldDirection(), want) > 20f) sideArrowBad++;
                 }

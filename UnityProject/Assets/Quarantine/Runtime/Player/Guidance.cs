@@ -85,9 +85,16 @@ namespace Quarantine
 
         Vector3 CabFloor => rig.cab.position - Vector3.up * rig.cab.tuning.rideHeight;
 
+        /// <summary>Within this of the goal the arrow points straight at it and the route is no longer re-planned: just past the
+        /// goal, the one-way lanes would send the cab round the block (user report 2026-11-28). The ribbon keeps the last route.</summary>
+        public const float NearGoal = 60f;
+        public bool Direct { get; private set; }
+
         void Track(float now)
         {
             var c = CabFloor;
+            var toGoal = Target - c; toGoal.y = 0;
+            Direct = toGoal.magnitude < NearGoal && Valid;
             if (Valid)
             {
                 var fwd = rig.cab.Forward; fwd.y = 0;
@@ -109,7 +116,8 @@ namespace Quarantine
                 join = bd <= OffRoute ? 0 : Mathf.Min(join, bd);
                 if (bd <= OffRoute + Mathf.Min(join, 20f)) { seg = best; Progress = cum[seg] + (cum[seg + 1] - cum[seg]) * bt; return; }
             }
-            // Off route: re-plan at most twice a second, or every 2 s while the last plan could not start near the cab.
+            // Off route: re-plan at most twice a second, or every 2 s while the last plan could not start near the cab; never near the goal.
+            if (Direct) return;
             if (Valid && now - lastPlan < (join > OffRoute ? 2f : 0.5f)) return;
             Plan(now);
         }
@@ -150,7 +158,7 @@ namespace Quarantine
             {
                 var c = CabFloor;
                 var a = PointAt(Progress); var b = PointAt(Progress + ArrowLookAhead);
-                if (Length - Progress < 1f) { a = c; b = Target; } // at the end: straight at the target
+                if (Direct || Length - Progress < 1f) { a = c; b = Target; } // near the goal or at the route's end: straight at it
                 var d = b - a; d.y = 0;
                 if (d.sqrMagnitude < 1e-6f) return rig.cab.Forward;
                 var off = a - c; off.y = 0;
@@ -255,9 +263,11 @@ namespace Quarantine
         /// windscreen under the inset at dash pixel (160, 88)), 3 m out.</summary>
         public Vector2 ArrowViewport()
         {
+            // Higher than before (user: it sat in the way mid-screen): near the top of the windscreen, or just under the rear-view
+            // inset when that is on.
             bool dash = rig.cockpit != null && rig.cockpit.Loaded && rig.Settings.hud == HudMode.Original && rig.Settings.view == CameraView.Cockpit;
-            if (!dash) return new Vector2(0.5f, 0.76f);
-            var r = rig.cockpit.DashToViewport(new RectInt(160, 88, 1, 1), rig.cam.aspect);
+            if (!dash) return new Vector2(0.5f, rig.Settings.rearView ? 0.8f : 0.88f);
+            var r = rig.cockpit.DashToViewport(new RectInt(160, rig.Settings.rearView ? 86 : 50, 1, 1), rig.cam.aspect);
             return new Vector2(r.xMin, r.yMin);
         }
 

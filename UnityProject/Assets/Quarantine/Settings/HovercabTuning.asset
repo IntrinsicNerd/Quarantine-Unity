@@ -43,7 +43,7 @@ MonoBehaviour:
   rideHeight: 1.25
   cornerStepLimit: 1.25
   gravity: 64.6
-  hopFrameRate: 20
+  hopFrameRate: 12
   bounce: 0.25
   headOnAngle: 45
   slideYaw: 5

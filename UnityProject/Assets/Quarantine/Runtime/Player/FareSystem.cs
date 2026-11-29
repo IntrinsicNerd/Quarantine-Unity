@@ -416,14 +416,36 @@ namespace Quarantine
         }
 
         /// <summary>WAYP2 arrow 0-7 toward the destination: 0 = ahead, clockwise.</summary>
-        public int Arrow
+        public int Arrow => ArrowTo(Destination);
+
+        public int ArrowTo(Vector3 p)
         {
-            get
+            var d = p - rig.cab.position;
+            float rel = Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg - rig.cab.yaw;
+            return Mathf.RoundToInt(Mathf.Repeat(rel, 360f) / 45f) & 7;
+        }
+
+        public float DistanceKmTo(Vector3 p) { var d = p - rig.cab.position; d.y = 0; return d.magnitude / 1000f; }
+
+        /// <summary>How far the wayfinder looks for a waiting fare (our design).</summary>
+        public const float PickupSearch = 800f;
+
+        /// <summary>The nearest person hailing a cab (Free Roam) or waiting fare (campaign) within <see cref="PickupSearch"/>.</summary>
+        public bool NearestPickup(out Vector3 at)
+        {
+            at = default;
+            if (rig == null || !Enabled) return false;
+            if (traffic == null) traffic = rig.GetComponent<TrafficSystem>();
+            if (traffic == null || traffic.peds == null) return false;
+            float best = PickupSearch * PickupSearch;
+            bool found = false;
+            foreach (var p in traffic.peds.peds)
             {
-                var d = Destination - rig.cab.position;
-                float rel = Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg - rig.cab.yaw;
-                return Mathf.RoundToInt(Mathf.Repeat(rel, 360f) / 45f) & 7;
+                if (!p.active || !(CampaignState.Active ? p.fareMarker : p.state == PedestrianSystem.State.Hail)) continue;
+                var d = p.pos - rig.cab.position; d.y = 0;
+                if (d.sqrMagnitude < best) { best = d.sqrMagnitude; at = p.pos; found = true; }
             }
+            return found;
         }
 
         /// <summary>Seconds left on the fare timer (negative when late); only meaningful with the timer on.</summary>

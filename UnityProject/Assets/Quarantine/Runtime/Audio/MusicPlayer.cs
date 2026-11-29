@@ -188,7 +188,8 @@ namespace Quarantine
         {
             if (rig == null || source == null) return;
             var s = rig.Settings;
-            source.volume = s.musicVolume * (rig.MenuOpen ? 0.3f : 1f); // ducked while paused
+            bool own = Library.Current != null && Library.Current.Source == "File";
+            source.volume = s.musicVolume * (own ? s.customMusicVolume : 1f) * (rig.MenuOpen ? 0.3f : 1f); // ducked while paused
             Sync(s);
             if (Library.Tracks.Count == 0 || loading) return;
             var kb = Keyboard.current;

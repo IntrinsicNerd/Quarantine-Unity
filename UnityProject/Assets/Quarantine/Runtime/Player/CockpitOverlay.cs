@@ -164,7 +164,8 @@ namespace Quarantine
         static readonly Vector2Int[] ArrowPos = { new(280, 157), new(294, 163), new(302, 171), new(294, 184), new(280, 190), new(265, 184), new(257, 171), new(265, 163) };
 
         /// <summary>What the dash shows while a fare rides. Null = nothing (the dash stays byte-identical).</summary>
-        public struct FareDash { public float km; public int arrow; public bool timer; public int secondsLeft; }
+        public struct FareDash { public float km; public int arrow; public bool timer; public int secondsLeft; public int label; } // label: WAYP2 frame (0 = DROP OFF)
+        public const int LabelPickUp = 17;
         byte[] palette;
         Color32[] basePx;
         string lastReadouts;
@@ -196,7 +197,7 @@ namespace Quarantine
             int centiKm = fare.HasValue ? Mathf.Clamp(Mathf.RoundToInt(fare.Value.km * 100), 0, 9999) : 0;
             int left = fare.HasValue ? Mathf.Clamp(fare.Value.secondsLeft, 0, 99 * 60 + 59) : 0;
             hoodAmmo = Mathf.Clamp(hoodAmmo, 0, 999); specialAmmo = Mathf.Clamp(specialAmmo, 0, 999); battery = Mathf.Clamp(battery, 0, 99);
-            string key = $"{WeaponIcon} {(Vidcom.HasValue ? VidcomId : -1)} {hoodAmmo} {specialAmmo} {battery} {hp} {kmh} {money} {minutes} {heading} {blinkOff} {radar?.Count ?? 0} {radarHash} {fare.HasValue} {centiKm} {fare?.arrow} {fare?.timer} {left} {uziFlash}";
+            string key = $"{WeaponIcon} {(Vidcom.HasValue ? VidcomId : -1)} {hoodAmmo} {specialAmmo} {battery} {hp} {kmh} {money} {minutes} {heading} {blinkOff} {radar?.Count ?? 0} {radarHash} {fare.HasValue} {centiKm} {fare?.arrow} {fare?.timer} {fare?.label} {left} {uziFlash}";
             if (key == lastReadouts) return;
             lastReadouts = key;
 
@@ -241,7 +242,7 @@ namespace Quarantine
                             if (i != 0) px[(Texture.height - 1 - (y + gy)) * Texture.width + x + gx] = new Color32(palette[i * 4], palette[i * 4 + 1], palette[i * 4 + 2], 255);
                         }
                 }
-                PutFare(FareDropOff, 270, 172);                        // where the shots show "FOR HIRE"
+                PutFare(fare.Value.label > 0 ? fare.Value.label : FareDropOff, 270, 172); // where the shots show "FOR HIRE"
                 PutFare(FareDigit0 + centiKm / 1000, 270, 178); PutFare(FareDigit0 + centiKm / 100 % 10, 274, 178);
                 PutFare(FareDot, 278, 178);
                 PutFare(FareDigit0 + centiKm / 10 % 10, 282, 178); PutFare(FareDigit0 + centiKm % 10, 286, 178); // "00.00" then the art's "KM"
@@ -327,6 +328,10 @@ namespace Quarantine
             Radar.Collect(rig, radarDots);
             if (fares == null && rig != null) fares = rig.GetComponent<FareSystem>();
             FareDash? fd = null;
+            // No passenger: the wayfinder points at the nearest fare waiting for a cab ("PICK UP", WAYP2 frame 17; the user: the
+            // original's wayfinder leads to nearby pickups). Time left only shows while riding.
+            if (fares != null && !fares.Riding && fares.NearestPickup(out var pickup))
+                fd = new FareDash { km = fares.DistanceKmTo(pickup), arrow = fares.ArrowTo(pickup), label = LabelPickUp };
             if (fares != null && fares.Riding)
                 // The campaign fare meter always shows the time left (manual: "a certain amount of time to make your delivery").
                 fd = new FareDash { km = fares.DistanceKm, arrow = fares.Arrow, timer = CampaignState.Active || (rig.Settings != null && rig.Settings.fareTimer), secondsLeft = Mathf.CeilToInt(fares.SecondsLeft) };

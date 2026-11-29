@@ -153,6 +153,10 @@ namespace Quarantine
         public float heatQuietSeconds = 30f, heatDecaySeconds = 120f; // decay = seconds from full heat to 0
         // Audio
         public float masterVolume = 1f, effectsVolume = 0.8f, musicVolume = 0.6f;
+        /// <summary>Extra level for your own music files, on top of the music volume (user: they play much louder than the CD).</summary>
+        public float customMusicVolume = 0.45f;
+        /// <summary>Settings migrations: 1 = Free Roam weapons default on (saves from before 2026-11-28 had them off).</summary>
+        public int settingsVersion;
         public MusicSource musicSource = MusicSource.CD; // legacy (before step 21): migrated into the two toggles on Load
         // Music jukebox (step 21): both on = one combined library, both off = no music
         public bool musicOriginal = true, musicCustom = false;
@@ -215,6 +219,7 @@ namespace Quarantine
             }
             s.prefix = prefix;
             CommandLineOverrides(s);
+            if (s.settingsVersion < 1) { s.weapons = true; s.settingsVersion = 1; } // the old default kept Free Roam unarmed
             if (s.aiVersion < 1) { if (s.aggression == Aggression.Original) s.carAi = AiProfile.Original; s.aiVersion = 1; }
             return s;
         }
@@ -300,7 +305,7 @@ namespace Quarantine
     }
 
     /// <summary>Step 23: which Clean HUD elements are shown (all on by default).</summary>
-    [Serializable] public sealed class CleanHudElements { public bool integrity = true, speed = true, compass = true, money = true, clock = true, fare = true, weapon = true, radar = true, warning = true; }
+    [Serializable] public sealed class CleanHudElements { public bool integrity = true, speed = true, compass = true, money = true, clock = true, fare = true, weapon = true, radar = true, warning = true, battery = true, passenger = true; }
 
     /// <summary>One custom music folder (step 21): an album or a whole collection; off = kept in the list but not played.</summary>
     [Serializable] public sealed class MusicFolder { public string path = ""; public bool enabled = true; }

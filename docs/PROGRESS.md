@@ -1,5 +1,15 @@
 # Progress
 
+## Play-test fixes (2026-11-28, user report)
+- **Wayfinder pickups:** with no passenger the dash wayfinder shows "PICK UP" (WAYP2 frame 17), the arrow and the distance to the nearest waiting fare within 800 m; the clean HUD's fare box shows the same.
+- **Guidance near the goal:** within 60 m of it the arrow points straight at it and the route is not re-planned (passing the goal no longer sends you round the block); the ribbon keeps the last route. The arrow sits higher: dash pixel y 50 (86 with the rear-view inset), clean HUD 0.88 (0.80 with the inset). Off-road drop-offs: the ribbon still ends at the road (a straight tail crossed walls and decks).
+- **Delivery jobs failing early:** a late kind-7 delivery failed the job against the fare timer while the HUD showed the 50:00 job clock. The decomp says late deliveries pay 0 and still count: now they complete, unpaid.
+- **Hop:** its per-frame steps run at 12 fps, the rate the original's speed and timer tables are built around (`i·12/fps`): airtime 0.57 s (was 0.34), peak still the decoded 0.94 m. It costs 1 battery unit and needs one (Seabrook's README says the hover boost draws on the battery; not decoded).
+- **Clean HUD:** a battery bar (red while draining off road) and the passenger's picture (toggles under HUD).
+- **Free Roam weapons:** a one-time settings migration turns Weapons on (saves from before kept the old "off").
+- **Your own music:** a separate level (Audio ▸ Your own music: level), 0.45 by default.
+- Verified: `GuidanceTest`, `DriveTest.HopBatch` (0.57 s), `CampaignTest.JobsBatch`, `FareTest`, `DriveTest.SettingsBatch`, `CleanHudTest` PASS.
+
 ## Drowning (2026-11-28, user request)
 - Water is COLLDAT class 16: only the Park (lake, river) and the Wharf (harbour channel) have it, matching the sources that say you can drown there (MobyGames, TV Tropes; the original's code for it isn't decoded). `CabDamage` ends the run when the cab is on its support in a class-16 cell: integrity 0, no explosion, OOF.VOC, then the usual path (Free Roam respawn, campaign game-over screen). A hop over the river is safe while airborne; bridges and piers are road cells. Settings ▸ Gameplay ▸ Drowning (on).
 - `CrashTest.DrownBatch` (new) PASS: PCITY and WCITY drown in an interior water cell and not at the spawn or with Drowning off; KCITY has no water cells.

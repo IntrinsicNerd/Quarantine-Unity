@@ -212,6 +212,8 @@ namespace Quarantine
             panel.Add(Toggle("Money", hs.money, v => { hs.money = v; Changed(); }));
             panel.Add(Toggle("Fare state", hs.fare, v => { hs.fare = v; Changed(); }));
             panel.Add(Toggle("Weapon and ammo", hs.weapon, v => { hs.weapon = v; Changed(); }));
+            panel.Add(Toggle("Battery", hs.battery, v => { hs.battery = v; Changed(); }));
+            panel.Add(Toggle("Passenger picture", hs.passenger, v => { hs.passenger = v; Changed(); }));
 
             Section("Graphics");
             panel.Add(Toggle("Fog", s.fog, v => { s.fog = v; Changed(); }));
@@ -356,6 +358,7 @@ namespace Quarantine
             panel.Add(Slider("Master volume", s.masterVolume, 0, 1, v => { s.masterVolume = v; Changed(); }));
             panel.Add(Slider("Effects volume", s.effectsVolume, 0, 1, v => { s.effectsVolume = v; Changed(); }));
             panel.Add(Slider("Music volume", s.musicVolume, 0, 1, v => { s.musicVolume = v; Changed(); }));
+            panel.Add(Slider("Your own music: level", s.customMusicVolume, 0, 1, v => { s.customMusicVolume = v; Changed(); }));
             panel.Add(Toggle("Original soundtrack (CD tracks)", s.musicOriginal, v => { s.musicOriginal = v; Changed(); }));
             panel.Add(Toggle("Custom music (own folder)", s.musicCustom, v => { s.musicCustom = v; Changed(); }));
             panel.Add(Toggle("Shuffle", s.musicShuffle, v => { s.musicShuffle = v; Changed(); }));
