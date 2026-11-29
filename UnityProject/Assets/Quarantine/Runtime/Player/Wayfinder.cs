@@ -52,12 +52,14 @@ namespace Quarantine
             catch (Exception e) { Debug.LogWarning("Quarantine wayfinder labels: " + e.Message); }
         }
 
-        /// <summary>Job kind → label (our matching by name: kind 1 one target car, 3 several, 5 bomb, 7 delivery, 8 the hoverboy,
-        /// 9 the lumps (TOILETS LEFT on the ticker), 10/12 crowds, 11 the box drop, 13 the zoo).</summary>
+        /// <summary>Job kind → label, as the EXE writes DS:7156 for each kind (see below).</summary>
         public static int JobLabel(int kind) => kind switch
         {
-            1 => HitCar, 3 => GangJob, 5 => BombJob, 7 => Package, 8 => FlyBoss, 9 => Toilets, 6 => MadMob, 10 => Zombies,
-            11 => Football, 12 => MadMob, 13 => ZooMob, _ => DropOff,
+            // Who writes DS:7156 (DECOMP_LOG "follow-up 3 ▸ 5"): start_special_job (1 HIT CAR, 5 BOMB JOB, 7 and 11 PACKAGE),
+            // show_city_map (3 GANG JOB, ordinary fares DROP OFF) and the job spawners (8 FLY BOSS, 10 FOOTBALL, 12 ZOMBIES!,
+            // 13 ZOO MOB!; 9 TOILETS! and 6 MAD MOB! are Likely: their values sit in registers set earlier).
+            1 => HitCar, 3 => GangJob, 5 => BombJob, 7 => Package, 8 => FlyBoss, 9 => Toilets, 6 => MadMob, 10 => Football,
+            11 => Package, 12 => Zombies, 13 => ZooMob, _ => DropOff,
         };
 
         void Update()
