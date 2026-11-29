@@ -49,11 +49,10 @@ namespace Quarantine
         [Tooltip("Fall acceleration when the floor drops away: trunc(160·12/35)=54 per tick on a 1/64-unit word (driving.js:344) " +
                  "= 0.84 units/tick² = 64.6 m/s².")]
         public float gravity = 64.6f;
-        // Z-key hop (driving.js startHover / followFloor): the original steps it per frame, not per second (DECOMP_LOG "Timing":
-        // gravity steps are raw frames), so its airtime depends on the original's frame rate; the height doesn't (8 + 5 + 2 = 15
-        // engine units, about 0.94 m). Seabrook runs these at his 35 Hz tick; the port uses the same frame rate as the other raw-frame
-        // counts. 12: the original builds its speed and timer tables around 12 frames per second (DS:F9A0 = i·12/fps, DS:F790 =
-        // fps·i/12; DECOMP_LOG "Units"), so its per-frame steps were tuned at that rate (Likely; the user found 20 too short).
+        // Z-key hop (start_player_hover / update_player_vertical_motion, DECOMP_LOG "follow-up 2 ▸ 2", Verified): it moves per frame
+        // but slows only on the 1/12 s tick, so both its height and airtime grow with the original's frame rate: 15 engine units per
+        // frame of the tick period (fps/12 + 1 frames): 30 units (1.9 m) at 12–23 fps, 45 at 24–35, 90 at 60–71. 12: the rate the
+        // speed and timer tables are built around (DS:F9A0 = i·12/fps, DS:F790 = fps·i/12); the real frame rate is unmeasured.
         [Tooltip("Frames per second the hop's per-frame steps run at (12: the original's reference rate; its real frame rate is unmeasured).")]
         public float hopFrameRate = 12f;
 

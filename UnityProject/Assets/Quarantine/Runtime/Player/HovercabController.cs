@@ -37,6 +37,7 @@ namespace Quarantine
         public float verticalSpeed; // m/s, + up
         public int hopState;       // 0 none, -1 rising, 1 falling back (driving.js hover)
         int hopFall;               // driving.js fallSpeed, 1/64 engine units per frame
+        int hopTick;               // frames to the next 1/12 s tick (the original's DS:13934)
         float hopClock, hopPrevY, hopCurY;
         public bool Airborne { get; private set; }
         public float SupportY { get; private set; }
@@ -254,6 +255,8 @@ namespace Quarantine
             return best;
         }
 
+        const float CeilingGap = 50f / QuarantineWorld.EngineUnitsPerMetre; // find_player_ceiling within 50 units stops the climb
+
         void FollowFloor(bool hop, float dt)
         {
             var t = tuning;
@@ -261,13 +264,16 @@ namespace Quarantine
             // shortcut: no floor under the cab (outside the map / a hole) keeps the current height; add a void respawn if needed.
             SupportY = float.IsNaN(floor) ? position.y : floor + t.rideHeight;
 
-            if (hop && hopState == 0) { hopState = -1; hopFall = 32 << 4; hopClock = 0; hopPrevY = hopCurY = position.y; } // startHover (driving.js:34-38)
+            if (hop && hopState == 0) { hopState = -1; hopFall = 32 << 4; hopTick = Mathf.Max(1, (int)tuning.hopFrameRate / 12); hopClock = 0; hopPrevY = hopCurY = position.y; } // startHover (driving.js:34-38)
             if (hopState != 0)
             {
-                // The original's per-frame steps (driving.js:305-340), in 1/64 engine units, at hopFrameRate original frames per second:
-                // rising 8, 5, 2 units (15 ≈ 0.94 m), then falling 0, 3, 6, 9, 12, 12... units until the floor. Shown interpolated
-                // between frames. shortcut: no ceiling check while rising; the hop is under 1 m.
+                // The original (update_player_vertical_motion 0x316C0, DECOMP_LOG "follow-up 2 ▸ 2"), in 1/64 engine units, at
+                // hopFrameRate frames per second: rising moves up by speed >> 6 every frame (8, 5, 2 units) but the speed drops by 192
+                // only on the 1/12 s tick (DS:13934, every fps/12 + 1 frames), so the hop climbs 15 units per frame of that period
+                // (30 at 12–23 fps); a ceiling within 50 units ends the climb. Falling: 0, 3, 6, 9, 12, 12... per frame. No bounce.
+                // Shown interpolated between frames. shortcut: the first tick comes a full period after the press (the original's free-running tick gives 22–30 units at 12 fps).
                 float frame = 1f / Mathf.Max(1f, t.hopFrameRate);
+                int tickFrames = Mathf.Max(1, (int)t.hopFrameRate / 12) + 1;
                 hopClock += dt;
                 while (hopClock >= frame && hopState != 0)
                 {
@@ -276,8 +282,9 @@ namespace Quarantine
                     if (hopState < 0)
                     {
                         hopCurY += (hopFall >> 6) / QuarantineWorld.EngineUnitsPerMetre;
-                        hopFall -= 192;
-                        if (hopFall < 0) { hopFall = 0; hopState = 1; }
+                        if (--hopTick < 0) { hopTick = tickFrames - 1; hopFall -= 192; }
+                        if (hopFall < 0 || Physics.Raycast(new Vector3(position.x, hopCurY, position.z), Vector3.up, CeilingGap, mask, QueryTriggerInteraction.Ignore))
+                        { hopFall = 0; hopState = 1; }
                     }
                     else
                     {
