@@ -334,7 +334,8 @@ namespace Quarantine
             OpenScreen(FareLine.Accepted);
         }
 
-        /// <summary>N: the "refused" reply; the passenger gets out and the fare is gone (a special job stays untaken; our design).</summary>
+        /// <summary>N: the "refused" reply; the passenger gets out and the fare is gone. The original (show_city_map, DS:138CC = 8)
+        /// retires the passenger and clears the job with no penalty; a special job stays untaken (Verified).</summary>
         public void Decline()
         {
             if (!AwaitingAnswer) return;
@@ -506,8 +507,9 @@ namespace Quarantine
             if (esc && rig.MenuOpen) { rig.MenuOpen = false; rig.ApplySettings(); } // the rig saw the same Esc: keep the pause menu shut
             if (AwaitingAnswer) // no timeout: the offer waits for an answer
             {
-                if ((kb != null && kb.yKey.wasPressedThisFrame) || PadInput.Confirm) Accept();
-                else if ((kb != null && (kb.nKey.wasPressedThisFrame || esc)) || PadInput.Back) Decline();
+                // handle_city_map_input 0x51538 (follow-up 2 ▸ 8, Verified): Y, Space or Esc accepts, only N declines.
+                if ((kb != null && (kb.yKey.wasPressedThisFrame || kb.spaceKey.wasPressedThisFrame || esc)) || PadInput.Confirm) Accept();
+                else if ((kb != null && kb.nKey.wasPressedThisFrame) || PadInput.Back) Decline();
                 return;
             }
             bool any = (kb != null && kb.anyKey.wasPressedThisFrame) || (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame) || PadInput.AnyPressed;

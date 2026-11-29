@@ -214,10 +214,10 @@ namespace Quarantine
         }
 
         /// <summary>Kind 7: the cab stopped in the box (FareSystem). On time pays the record's pay; late pays nothing.</summary>
-        /// <summary>Kind 7 delivered to the box (DECOMP_LOG "special jobs": "delivered on time pays v4; late pays 0"): a late
-        /// delivery still completes the job, unpaid. (Until 2026-11-28 the port failed it, against the fare timer, while the HUD
-        /// showed the 50:00 job clock.)</summary>
-        public void Delivered(bool late) => Win(late ? "delivered late (unpaid)" : "delivered", late ? 0 : (int?)null);
+        /// <summary>Kind 7 delivered to the box. show_city_map (DECOMP_LOG "follow-up 2 ▸ 8", Verified): on time pays v4 and advances
+        /// the job; late (past the fare limit, DS:138D6 = 6) pays 0 and runs fare_late_mark_special_alternate, so the job comes back
+        /// with its B text: a failure, not a completion.</summary>
+        public void Delivered(bool late) { if (late) Fail("delivered late", false); else Win("delivered"); }
 
         /// <summary>E with the job's passenger aboard: the job fails (reference card: "cancel fare/mission").</summary>
         public void Cancel(string reason) { if (Active) Fail(reason, false); }
