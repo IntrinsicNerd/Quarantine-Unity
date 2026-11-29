@@ -487,6 +487,26 @@ namespace Quarantine
             return false;
         }
 
+        // ---------- Job targets wander the job box (attack mode 6, 0x46E48; DECOMP_LOG follow-up 3) ----------
+        RectInt jobBox; bool hasJobBox;
+        /// <summary>The job's box in cells (MISSIL v0–v3); targets then only take lanes that end inside it, grown by 2 cells so a
+        /// one-cell destination still has a loop to drive. shortcut: the original walks toward goals inside the box (0x46AE0:
+        /// a random cell, the destination, the cab, a point near the cab) and fires when its goal is the cab; here they wander.</summary>
+        public void SetJobBox(int x0, int x1, int y0, int y1) { jobBox = new RectInt(x0 - 2, y0 - 2, x1 - x0 + 5, y1 - y0 + 5); hasJobBox = true; }
+        public void ClearJobBox() => hasJobBox = false;
+
+        int NextInJobBox(int edge)
+        {
+            int to = edgeTo[edge], a = outStart[to], b = outStart[to + 1], n = 0, pick = -1;
+            for (int k = a; k < b; k++)
+            {
+                IsRoadCell(nodePos[edgeTo[outList[k]]], out int cx, out int cy);
+                if (!jobBox.Contains(new Vector2Int(cx, cy))) continue;
+                if (rng.Next(++n) == 0) pick = outList[k]; // uniform among the lanes that stay in the box
+            }
+            return pick >= 0 ? pick : ChooseNext(edge);
+        }
+
         int ChooseNext(int edge)
         {
             int to = edgeTo[edge], isl = island[to];
@@ -504,6 +524,7 @@ namespace Quarantine
         /// runs out), else <see cref="ChooseNext(int)"/>, so Calm consumes the same random sequence as before.</summary>
         int NextFor(Car c, int e)
         {
+            if (c.jobTarget && hasJobBox) return NextInJobBox(e);
             if (!Profile.routePlanning) return ChooseNext(e);
             for (int i = c.routeAt; i + 1 < c.route.Count; i++)
                 if (c.route[i] == e) { c.routeAt = i; return c.route[i + 1]; }
@@ -903,7 +924,7 @@ namespace Quarantine
         /// <summary>A job target from a MISSIL actor line: ENEMY.ENC kind and variant at <paramref name="pos"/>, facing
         /// <paramref name="yawDeg"/>, with the line's hit points. shortcut: targets stand still; the original's attack mode 6 (wander
         /// inside the job box) isn't ported. Null if the kind has no sprite bank here or the pool is full.</summary>
-        public Car SpawnJobTarget(Vector3 pos, float yawDeg, int kind, int variant, float hp)
+        public Car SpawnJobTarget(Vector3 pos, float yawDeg, int kind, int variant, float hp, bool drives = true)
         {
             if (enemy == null || districtIndex >= EnemyTables.Districts || eligible.Length == 0) return null;
             kind = Mathf.Clamp(kind, 0, 6);
@@ -925,7 +946,8 @@ namespace Quarantine
             SetSpeeds(car, kind, variant);
             RollWeapons(car, kind, variant);
             car.hp = hp > 0 ? hp : car.hp;
-            car.speed = 0; car.parked = true; car.markerCell = -1; car.flyer = false; car.jobTarget = true;
+            // Targets drive (attack mode 6: they wander inside the job box, see SetJobBox); a flyer-free lane edge is needed for that.
+            car.speed = 0; car.parked = !drives || cell < 0 || cellEdges[cell].Length == 0; car.markerCell = -1; car.flyer = false; car.jobTarget = true;
             var fwd = Quaternion.Euler(0, yawDeg, 0) * Vector3.forward;
             car.pos = car.prevPos = pos; car.fwd = car.prevFwd = fwd;
             car.active = true;
@@ -937,7 +959,7 @@ namespace Quarantine
         }
 
         /// <summary>The job is over: its remaining targets go.</summary>
-        public void ReleaseJobTargets() { for (int i = 0; i < cars.Count; i++) if (cars[i].jobTarget) Release(cars[i], true); }
+        public void ReleaseJobTargets() { ClearJobBox(); for (int i = 0; i < cars.Count; i++) if (cars[i].jobTarget) Release(cars[i], true); }
 
         /// <summary>Markers 38/48: an ENEMY.ENC flyer hovering over the cell centre (38: DS:B4EC kind, 220 units up; 48: kind 5,
         /// 120 up). shortcut: only cells with a lane edge (for the floor height); marker 48's road patrol (selector 1) and the

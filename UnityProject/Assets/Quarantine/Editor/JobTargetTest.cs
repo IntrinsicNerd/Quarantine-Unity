@@ -1,0 +1,47 @@
+using System;
+using System.Text;
+using Quarantine.Formats;
+using UnityEngine;
+using NVec3 = System.Numerics.Vector3;
+
+namespace Quarantine.Editor
+{
+    /// <summary>
+    /// Follow-up 3: a job target drives (attack mode 6) and stays within its job box grown by 2 cells; a lump (drives: false) stays put.
+    /// -executeMethod Quarantine.Editor.JobTargetTest.RunBatch -dataPath dir [-out log]. Prints JOB TARGET TEST PASS.
+    /// </summary>
+    public static class JobTargetTest
+    {
+        public static void RunBatch()
+        {
+            var log = new StringBuilder();
+            bool pass;
+            try
+            {
+                var t = TrafficTest.Open("KCITY", TrafficTest.Data(), out var rig);
+                // A box of 3 × 3 cells round the first road cell that has a lane.
+                var at = rig.cab.position; // the spawn is on a road
+                t.IsRoadCell(at, out int bx, out int by);
+                t.SetJobBox(bx - 1, bx + 1, by - 1, by + 1);
+                var car = t.SpawnJobTarget(at, 0, 1, 0, 50);
+                var lump = t.SpawnJobTarget(at + Vector3.right * 4, 0, 0, 0, 1, drives: false);
+                var start = car.pos; var lumpAt = lump.pos;
+                float far = 0; int outside = 0;
+                for (int i = 0; i < 20 * 35; i++)
+                {
+                    t.Tick(1f / 35f, rig.cam);
+                    far = Mathf.Max(far, (car.pos - start).magnitude);
+                    t.IsRoadCell(car.pos, out int cx, out int cy);
+                    if (cx < bx - 3 || cx > bx + 3 || cy < by - 3 || cy > by + 3) outside++;
+                }
+                bool drives = !car.parked && far > 10f, stays = outside == 0, still = (lump.pos - lumpAt).magnitude < 0.01f && car.active && lump.active;
+                pass = drives && stays && still;
+                log.AppendLine($"parked {car.parked}, speed {car.speed:0.0}, edge {car.edge}; box ({bx},{by}) ±1: target drove up to {far:0.0} m {drives}, frames outside box+2: {outside} {stays}; lump still {still}");
+                t.ReleaseJobTargets();
+            }
+            catch (Exception e) { log.AppendLine("EXCEPTION " + e); pass = false; }
+            log.AppendLine(pass ? "JOB TARGET TEST PASS" : "JOB TARGET TEST FAIL");
+            TrafficTest.Finish(log, pass);
+        }
+    }
+}

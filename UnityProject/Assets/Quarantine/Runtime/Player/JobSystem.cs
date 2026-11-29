@@ -88,6 +88,7 @@ namespace Quarantine
             killsAtStart = traffic != null && traffic.peds != null ? traffic.peds.JobKills : 0;
             if (traffic == null) return;
             var centre = CellCentre(rec.BoxCentre.X, rec.BoxCentre.Y);
+            traffic.SetJobBox(rec.X0, rec.X1, rec.Y0, rec.Y1);
             switch (job.Kind)
             {
                 case 1: // one target vehicle from the first actor line, at the destination
@@ -103,7 +104,7 @@ namespace Quarantine
                     break;
                 case 9: // DUMP A LUMP: 15 objects, 1 hp, at the fixed grid (DS:C6C2). shortcut: drawn as parked kind-0 vehicles.
                     foreach (var (x, y) in JobRules.LumpPositions())
-                        if (traffic.SpawnJobTarget(Ground(QuarantineWorld.Position(new System.Numerics.Vector3(x, y, 0))), 0, 0, 0, 1) != null) Spawned++;
+                        if (traffic.SpawnJobTarget(Ground(QuarantineWorld.Position(new System.Numerics.Vector3(x, y, 0))), 0, 0, 0, 1, drives: false) != null) Spawned++;
                     break;
             }
             startHp = traffic.JobTargetHp;
