@@ -25,9 +25,14 @@ namespace Quarantine
         /// <summary>The aim point in camera viewport coordinates (0..1, y up), kept inside the window.</summary>
         public Vector2 Aim { get; set; } = new Vector2(0.5f, 0.5f);
         public bool Loaded => door != null;
-        /// <summary>Showing: cockpit view, cab mode, looking out of a side window.</summary>
-        public bool Active => Loaded && rig != null && rig.mode == PlayerRig.Mode.Cab && rig.SideLook != 0 && !rig.LookingBack
-            && rig.Settings != null && rig.Settings.view == CameraView.Cockpit && !rig.MenuOpen && SideArm;
+        /// <summary>Looking out of a side window from the cockpit (F1 / F3), cab mode, no menu.</summary>
+        public bool SideView => rig != null && rig.mode == PlayerRig.Mode.Cab && rig.SideLook != 0 && !rig.LookingBack
+            && rig.Settings != null && rig.Settings.view == CameraView.Cockpit && !rig.MenuOpen;
+        /// <summary>The original's side view: the door frame (LDOOR35, mirrored on the right; 0x31E08 shows it for views 0 and 1
+        /// whatever is fitted). With the Original HUD only; the Clean HUD keeps its own side views (H switches, as for the dash).</summary>
+        public bool DoorShown => Loaded && SideView && rig.Settings.hud == HudMode.Original;
+        /// <summary>The drive-by screen: a side view with the side arm (the 33 / 50 cal; 0x27258 draws the Uzi only then).</summary>
+        public bool Active => Loaded && SideView && SideArm;
         /// <summary>The cab has the side arm (WeaponSystem.HasSideArm); without it a side view is just a look out of the window.</summary>
         bool SideArm { get { if (weaponsRef == null && rig != null) weaponsRef = rig.GetComponent<WeaponSystem>(); return weaponsRef == null || weaponsRef.HasSideArm; } }
         WeaponSystem weaponsRef;
@@ -117,9 +122,11 @@ namespace Quarantine
             if (uziRight != null) foreach (var t in uziRight) if (t != null) Destroy(t);
         }
 
-        /// <summary>The 4:3 box the frame is drawn in (pillarboxed like the dash), in GUI pixels (y down).</summary>
-        static Rect Box()
+        /// <summary>The box the frame is drawn in, in GUI pixels (y down): 4:3 pillarboxed like the dash, or the full screen with
+        /// "Stretch dashboard to screen width".</summary>
+        Rect Box()
         {
+            if (rig != null && rig.Settings != null && rig.Settings.hudStretch) return new Rect(0, 0, Screen.width, Screen.height);
             float h = Mathf.Min(Screen.height, Screen.width * 3f / 4f), w = h * 4f / 3f;
             return new Rect((Screen.width - w) / 2, (Screen.height - h) / 2, w, h);
         }
@@ -127,11 +134,12 @@ namespace Quarantine
         /// <summary>The window (mirrored on the right) as a camera viewport rect (y up).</summary>
         public Rect WindowViewport()
         {
-            var b = Box(); float s = b.width / 320f;
+            var b = Box(); float s = b.width / 320f, sy = b.height / 200f;
             var r = Window;
             float x = rig != null && rig.SideLook > 0 ? 320 - r.xMax : r.xMin;
-            float left = b.x + x * s, top = b.y + r.yMin * s;
-            return new Rect(left / Screen.width, 1f - (top + r.height * s) / Screen.height, r.width * s / Screen.width, r.height * s / Screen.height);
+            float left = b.x + x * s, top = b.y + r.yMin * sy;
+            if (!DoorShown) return new Rect(0.1f, 0.1f, 0.8f, 0.8f); // Clean HUD: no frame, aim over most of the screen
+            return new Rect(left / Screen.width, 1f - (top + r.height * sy) / Screen.height, r.width * s / Screen.width, r.height * sy / Screen.height);
         }
 
         void Update()
@@ -147,16 +155,20 @@ namespace Quarantine
 
         void OnGUI()
         {
-            if (!Active || Event.current.type != EventType.Repaint) return;
-            var b = Box(); float s = b.width / 320f;
-            if (Screen.width > b.width) // pillarbox bars, like the dash
+            if ((!Active && !DoorShown) || Event.current.type != EventType.Repaint) return;
+            var b = Box(); float s = b.width / 320f, sy = b.height / 200f;
+            if (DoorShown)
             {
-                GUI.color = Color.black;
-                GUI.DrawTexture(new Rect(0, 0, b.x, Screen.height), Texture2D.whiteTexture);
-                GUI.DrawTexture(new Rect(b.xMax, 0, Screen.width - b.xMax, Screen.height), Texture2D.whiteTexture);
-                GUI.color = Color.white;
+                if (Screen.width > b.width) // pillarbox bars, like the dash
+                {
+                    GUI.color = Color.black;
+                    GUI.DrawTexture(new Rect(0, 0, b.x, Screen.height), Texture2D.whiteTexture);
+                    GUI.DrawTexture(new Rect(b.xMax, 0, Screen.width - b.xMax, Screen.height), Texture2D.whiteTexture);
+                    GUI.color = Color.white;
+                }
+                GUI.DrawTexture(b, rig.SideLook > 0 ? doorRight : door);
             }
-            GUI.DrawTexture(b, rig.SideLook > 0 ? doorRight : door);
+            if (!Active) return; // no side arm: just the window
             float ax = Aim.x * Screen.width, ay = (1 - Aim.y) * Screen.height;
             if (weapons == null) weapons = rig.GetComponent<WeaponSystem>();
             bool firing = weapons != null && weapons.UziFlashing, right = rig.SideLook > 0;
@@ -166,7 +178,7 @@ namespace Quarantine
                 if (uzi == null || frame >= uzi.Length) return;
                 var size = uziSize[frame];
                 float cx = right ? 321 - at.x : at.x;
-                GUI.DrawTexture(new Rect(b.x + (cx - size.x / 2f) * s, b.y + (at.y - size.y / 2f) * s, size.x * s, size.y * s), (right ? uziRight : uzi)[frame]);
+                GUI.DrawTexture(new Rect(b.x + (cx - size.x / 2f) * s, b.y + (at.y - size.y / 2f) * sy, size.x * s, size.y * sy), (right ? uziRight : uzi)[frame]);
             }
             Put(k, GunAt[k]);
             if (firing && k == 0) { int j = weapons.ShotsFired / 3 % 3; Put(3 + j, FlashAt[j]); }

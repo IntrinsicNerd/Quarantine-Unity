@@ -245,6 +245,7 @@ namespace Quarantine
         public int SideLook { get; set; }
         /// <summary>The Original dash is showing this frame (cockpit view, looking ahead).</summary>
         public bool DashShown { get; private set; }
+        DriveBy driveBy;
 
         /// <summary>Step 19: B held. The camera turns round (the dash and the rear inset hide meanwhile).</summary>
         public bool LookingBack { get; set; }
@@ -293,12 +294,14 @@ namespace Quarantine
                     cam.transform.rotation * Quaternion.Euler(ny * 6f * k, nx * 6f * k, nr * 6f * k));
             }
             bool dash = mode == Mode.Cab && !chase && !LookingBack && SideLook == 0 && Settings.hud == HudMode.Original && cockpit.Loaded;
+            if (driveBy == null) TryGetComponent(out driveBy);
+            bool door = driveBy != null && driveBy.DoorShown; // the original's side view: LDOOR35 framing, the same DOS projection
             cockpit.stretch = Settings.hudStretch;
             cockpit.SetVisible(dash);
             DashShown = dash;
             cockpit.UpdateBox(cam.aspect);
             cam.ResetProjectionMatrix();
-            if (dash)
+            if (dash || door)
             {
                 // The DOS framing under the dash: 64° across the dash width and 2·atan(100/256) ≈ 42.7° across the screen height,
                 // so the window shows what the original showed (including its 1.2:1 pixel stretch).

@@ -1,5 +1,9 @@
 # Progress
 
+## Original side views (2026-11-29, user request)
+- With the Original HUD, F1 / F3 now always show the original's door frame (LDOOR35, mirrored on the right; 0x31E08 shows it for views 0 and 1 whatever is fitted) with the dash's DOS camera framing; the Uzi and crosshair only with the side arm (33 / 50 cal). With the Clean HUD the side views keep the clean HUD (and the Uzi with the side arm). H switches, as for the dash. "Stretch dashboard to screen width" stretches the frame too.
+- New debug option `-look left|right` with `-screenshot`. Checked in the build: Original left / right (mirrored) and Clean left, 0 exceptions.
+
 ## Dashboard motion blur (2026-11-29, user request)
 - Settings ▸ Enhanced ▸ "Dashboard motion blur" (0–1, default 0.3): with Enhanced motion blur on, `CockpitOverlay` enqueues a pass after post-processing (`DashSharpPass`, RenderGraph raster pass, the dash shader's new "Sharp" pass) that redraws the dash at 1 − that opacity, so the blur shows on the dash only that much (0 = a sharp dash). The Display filter still runs after it.
 - Checked in the build: Enhanced + motion blur during the benchmark spin, dash blur 1 vs 0: the sharp copy lines up exactly and the wayfinder reads cleanly; 0 exceptions.

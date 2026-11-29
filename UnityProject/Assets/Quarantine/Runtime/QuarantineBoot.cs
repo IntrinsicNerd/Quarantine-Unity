@@ -113,11 +113,14 @@ namespace Quarantine
         }
 
         /// <summary>Debug: <c>-screenshot file.png</c> saves one frame 5 s after the district loads (the player's own settings), then quits.
-        /// For checking what a build draws against the editor. <c>-menu title|pause|settings</c> captures that menu instead.</summary>
+        /// For checking what a build draws against the editor. <c>-menu title|pause|settings</c> captures that menu instead;
+        /// <c>-look left|right</c> a side view.</summary>
         static IEnumerator Screenshot(string path, PlayerUI ui = null)
         {
             yield return new WaitForSecondsRealtime(5f);
             string menu = Arg("-menu");
+            string look = Arg("-look"); // left / right: a side view (F1 / F3)
+            if (ui != null && look != null) { ui.rig.SideLook = look == "left" ? -1 : look == "right" ? 1 : 0; yield return new WaitForSecondsRealtime(0.5f); }
             if (ui != null && (menu == "pause" || menu == "settings"))
             {
                 ui.rig.MenuOpen = true;
