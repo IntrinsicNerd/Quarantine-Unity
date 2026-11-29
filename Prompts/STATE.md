@@ -146,6 +146,7 @@ Wait for the user: step 29 (Phase D) is done except S29-T06 texture upscaling (p
 - 2026-11-27 main (desktop): pulled steps 20, 25-27 and the step 28 plan. Step 28 split into two lanes: cutscene (T02) and story (T01, T03-T05), with the Cutscene stub as the contract
 - 2026-11-27 main (desktop): **Step 28 DONE** (16800ac cutscenes, db86298 saves/game over/passwords). Main re-ran: 657 xUnit, StoryBatch 7/7, CutsceneTest, FoundationBatch PASS, cockpit byte-identical; ending text frame looked at. Behaviour change: the numeric international exit codes now also need the alternate-passwords setting (default off)
 - 2026-11-27 user: keep the numeric international exit codes behind the alternate-passwords setting (default off)
+- 2026-11-28 user: optional dynamic passwords (a toggle, off by default): generated per campaign, handed over by the special jobs; with it on, only those open the gates.
 - 2026-11-28 user: first launch uses the original game's settings (AI Original, handling Original); users change away from them.
 - 2026-11-28 user: in-game shortcuts are Ctrl+F1–F5 (plain F1–F7 are the shops'); the key-hint line can be hidden.
 - 2026-11-28 user: no toggle: the alternate spellings and the numeric codes always open the exit gate (supersedes the line above; setting removed)

@@ -335,6 +335,7 @@ namespace Quarantine
             panel.Add(Enum("Ammo", s.ammo, v => { s.ammo = v; Changed(); }));
 
             panel.Add(Toggle("Campaign: passwords must be earned", s.requireEarnedPasswords, v => { s.requireEarnedPasswords = v; Changed(); }));
+            panel.Add(Toggle("Campaign: new passwords every playthrough (applies to new campaigns)", s.dynamicPasswords, v => { s.dynamicPasswords = v; Changed(); }));
 
             Section("World");
             panel.Add(Toggle("Traffic", s.traffic, v => { s.traffic = v; Changed(); }));

@@ -29,6 +29,9 @@ namespace Quarantine
         public int[] weaponItem = new int[6], weaponAmmo = new int[6], repairStock = new int[4];
         /// <summary>The armour fitted (0 none, 1 steel, 2 titanium, 3 plastisteel); its points are <c>repairStock[2]</c>.</summary>
         public int armourType;
+        /// <summary>This campaign's generated exit passwords (GameSettings.dynamicPasswords at its start), else empty: the EXE's.</summary>
+        public string[] passwords = new string[0];
+        public bool Dynamic => passwords != null && passwords.Length == Campaign.Districts;
         /// <summary>DS:3884: the weapon row Ctrl fires (0–4; row 5 is the roof gun on Space).</summary>
         public int selectedWeapon;
         /// <summary>True between the exit gate and the tunnel's far end (the cab is in SCITY).</summary>
@@ -59,6 +62,7 @@ namespace Quarantine
             }
             catch (Exception e) { Debug.LogWarning("Quarantine campaign: shop tables not read, 250 hood-gun rounds: " + e.Message); }
             Current.weaponItem[ShopTables.RoofGunRow] = 1; Current.weaponAmmo[ShopTables.RoofGunRow] = rounds;
+            if (GameSettings.Load().dynamicPasswords) Current.passwords = PasswordGenerator.Generate(Environment.TickCount);
             Current.Save();
             return Current;
         }

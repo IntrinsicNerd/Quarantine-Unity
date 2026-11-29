@@ -434,6 +434,8 @@ namespace Quarantine
         {
             ScreenLine = line;
             ScreenText = ActiveJob != null ? ActiveJob.Line(jobB, line) : Speaker.Lines[(int)line]; // step 27: job text without its code digits
+            if (ActiveJob != null && CampaignState.Active && CampaignState.Current.Dynamic) // the job hands over this campaign's own password
+                ScreenText = PasswordGenerator.SwapInto(ScreenText, CampaignState.Current.passwords[District]);
             if (line == FareLine.Offer) OfferText = ScreenText;
             AwaitingAnswer = line == FareLine.Offer; // the prompt is drawn on its own bar (OnGUI): the passenger box only fits 4 lines
             map = map != null ? map : GetComponent<MapScreen>();

@@ -140,7 +140,10 @@ namespace Quarantine
         public bool markerActors = true;
         /// <summary>Step 24 (our design, user request): the exit gate refuses every code until the district's password has
         /// been unlocked in play (its last job won, step 27). Off = any code works, as in the original.</summary>
-        public bool requireEarnedPasswords = false;        // roadmap B2: MAP-marker cars and pedestrians in the Original car profile
+        public bool requireEarnedPasswords = false;
+        /// <summary>New campaigns get their own generated exit passwords (PasswordGenerator; user request 2026-11-28): the special
+        /// jobs hand them over in place of the original ones, and the original passwords and codes don't open the gates.</summary>
+        public bool dynamicPasswords = false;        // roadmap B2: MAP-marker cars and pedestrians in the Original car profile
         public Hazards EffectiveHazards => hazards != Hazards.Auto ? hazards : carAi == AiProfile.Original || carAi == AiProfile.Smart ? Hazards.MinesAndGuns : Hazards.Off;
         // AI profiles (step 22): "Traffic aggression" became Car AI.
         public AiProfile carAi = AiProfile.Original, pedAi = AiProfile.Original; // first launch = the original game (2026-11-28 user)

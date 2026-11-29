@@ -1,5 +1,9 @@
 # Progress
 
+## Dynamic passwords (2026-11-28, user request)
+- Settings ▸ Gameplay ▸ "Campaign: new passwords every playthrough" (off by default; applies to new campaigns). A new campaign then gets five generated passwords (`PasswordGenerator`, Formats: themed word lists and sentence shapes of our own, upper case, at most 32 characters, distinct, seeded per campaign, saved with it). Each district's last special job hands over its own password: the quoted phrase after "PASSWORD" in the job's success text (every shipped FARE*.ENC password line has that shape) is swapped for the generated one. The gate then accepts only that password (no original passwords, alternate spellings or numeric codes).
+- Verified: `PasswordGeneratorTests` (deterministic, distinct, typeable, the swap); `CampaignTest.JobsBatch`, `FaresBatch`, `FareTest` PASS with the change. Not checked in play: a full dynamic campaign.
+
 ## Campaign gaps from the manual (2026-11-28, part 2)
 **Done**
 - **Armour** (`CabDamage.Armour`, decoded 0x31F88): while the armour's points last they take a hit's points and the integrity loses points >> shift, the shift per type from DS:8C34 (0/1/2/3, read from the EXE). The type is stored when armour is bought (`CampaignState.armourType`). That the armour loses the full points is our reading (Likely).

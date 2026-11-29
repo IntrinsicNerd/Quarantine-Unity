@@ -186,6 +186,8 @@ namespace Quarantine
         {
             var s = rig != null ? rig.Settings : null;
             bool locked = s != null && s.requireEarnedPasswords && !State.passwordKnown[district];
+            // Dynamic passwords: only this campaign's own (district -1: no alternate spellings or numeric codes).
+            if (State.Dynamic) return new ExitGate(State.passwords[district], -1, null, locked);
             return new ExitGate(Campaign.Password(exe, district), district, null, locked);
         }
 
@@ -352,7 +354,7 @@ namespace Quarantine
             GUILayout.Label($"cash {s.cash}   job {(s.district < 5 ? s.jobProgress[s.district] & 0x7F : 0)}/{(s.district < 5 ? Campaign.JobCount[s.district] : 0)}   cooldown {s.fareCooldown}");
             GUILayout.Label($"bay faces {bayFaces.Count}   tunnel count {tunnel.Count}/{Campaign.TunnelExitCount + 1}   cab block {CabBlock()}");
             if (GUILayout.Button(InTunnel ? "Leave the tunnel" : "Next district (enter the tunnel)")) { if (InTunnel) LeaveTunnel(); else EnterTunnel(); }
-            if (!InTunnel && GUILayout.Button("Give password")) { s.passwordKnown[District] = true; s.Save(); if (Gate != null) typed = Campaign.Password(exe, District); }
+            if (!InTunnel && GUILayout.Button("Give password")) { s.passwordKnown[District] = true; s.Save(); if (Gate != null) typed = s.Dynamic ? s.passwords[District] : Campaign.Password(exe, District); }
             if (GUILayout.Button("+1000 cash")) { s.cash += 1000; s.Save(); }
             GUILayout.EndArea();
         }
