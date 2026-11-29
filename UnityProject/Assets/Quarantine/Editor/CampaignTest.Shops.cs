@@ -105,6 +105,49 @@ namespace Quarantine.Editor
             if (stem == "KCITY") File.WriteAllBytes(Path.Combine(outDir, "shop_repair_KCITY.png"), shop.Frame.EncodeToPNG());
             shop.Close();
 
+            // Follow-up 3: the photon spinner fires on release with the charge (×3 after a second: 3 rounds); spike mines come
+            // three for a round; bumper bombs toggle once per press.
+            if (stem == "KCITY")
+            {
+                void Hold(int ticks, bool on) { ws.trigger = on; for (int k = 0; k < ticks; k++) ws.Tick(dt); }
+                Hold(35, false);
+                st.weaponItem[1] = 4; st.weaponAmmo[1] = 50; st.selectedWeapon = 1;
+                int shots0 = ws.ShotsFired;
+                Hold(35, true);
+                bool held = ws.ShotsFired == shots0 && ws.PhotonCharge == 8;
+                Hold(1, false);
+                bool photon = held && ws.ShotsFired == shots0 + 1 && st.weaponAmmo[1] == 47;
+                st.weaponItem[3] = 3; st.weaponAmmo[3] = 30; st.selectedWeapon = 3;
+                shots0 = ws.ShotsFired; Hold(1, true); Hold(35, false);
+                bool spikes = ws.ShotsFired == shots0 + 3 && st.weaponAmmo[3] == 29;
+                st.weaponItem[4] = 2; st.weaponAmmo[4] = 3; st.selectedWeapon = 4;
+                Hold(10, true); bool armed = ws.BumperArmed;
+                Hold(1, false); Hold(1, true); bool disarmed = !ws.BumperArmed && st.weaponAmmo[4] == 3;
+                Hold(1, false);
+                // The map's arrows pick bays by direction from the last pick (follow-up 3 ▸ 5).
+                var way = Ensure<Wayfinder>(rig); way.rig = rig;
+                int picks = 0, inSector = 0;
+                foreach (var arrow in new[] { Vector2Int.right, Vector2Int.up, Vector2Int.left, Vector2Int.down })
+                {
+                    var from = way.Picked != Campaign.BayType.None ? way.PickedAt : rig.cab.position;
+                    if (!way.PickToward(arrow)) continue;
+                    picks++;
+                    var d = way.PickedAt - from;
+                    float a = Mathf.Repeat(Mathf.Atan2(-d.z, d.x) * Mathf.Rad2Deg, 360f), want = arrow.x > 0 ? 0 : arrow.x < 0 ? 180 : arrow.y > 0 ? 270 : 90;
+                    if (Mathf.Abs(Mathf.DeltaAngle(a, want)) < 45f) inSector++;
+                }
+                bool picking = picks >= 2 && inSector == picks && way.Resolve(out _, out int lbl) && lbl == (way.Picked == Campaign.BayType.Exit ? Wayfinder.Exit : way.Picked == Campaign.BayType.Repair ? Wayfinder.Repair : Wayfinder.Weapon);
+                sb.Append($", map picks {picks} ({inSector} in sector) {picking}");
+                // The Shocker destroys the cars in its box ahead (0x1A5E8) for one charge.
+                st.weaponItem[0] = 4; st.weaponAmmo[0] = 5; st.selectedWeapon = 0;
+                int hits0 = ws.TargetHits; Hold(1, true); Hold(35, false);
+                bool shocker = st.weaponAmmo[0] == 4 && ws.ShotsFired > shots0;
+                sb.Append($", shocker charge used {shocker} (cars in its box: {ws.TargetHits - hits0})");
+                bool extras = photon && spikes && armed && disarmed && picking && shocker;
+                ok &= extras;
+                sb.Append($"; photon held {held} fired ×3 {photon}, spikes {spikes}, bumper arm/disarm {armed}/{disarmed}");
+            }
+
             log.AppendLine((ok ? "  " : "FAIL ") + sb);
             CampaignState.End();
             return ok;

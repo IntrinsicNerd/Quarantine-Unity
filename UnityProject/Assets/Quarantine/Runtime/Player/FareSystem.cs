@@ -465,6 +465,14 @@ namespace Quarantine
         /// <summary>Seconds left on the fare timer (negative when late); only meaningful with the timer on.</summary>
         public float SecondsLeft => LimitSeconds - Elapsed;
 
+        /// <summary>The riding passenger's text line (job text without its code digits), or null.</summary>
+        public string RideLine(FareLine line)
+        {
+            if (!Riding) return null;
+            if (ActiveJob != null) return ActiveJob.Line(jobB, line);
+            return Speaker != null && (int)line < Speaker.Lines.Count ? Speaker.Lines[(int)line] : null;
+        }
+
         // ---------- Passenger screen ----------
         void OpenScreen(FareLine line)
         {

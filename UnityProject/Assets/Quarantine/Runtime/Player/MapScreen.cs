@@ -35,9 +35,15 @@ namespace Quarantine
         Color32[] rgba;
         byte[] lastPx;
 
+        /// <summary>draw_city_map_status_panel (follow-up 3 ▸ 5, Verified): opening the map mid-ride shows the passenger's line 3
+        /// at the top (the fare text roles: 0 offer, 1 refused, 2 accepted, 3 the map opened mid-ride, 4 on time, 5 late).</summary>
+        public string RideText { get; private set; }
+
         public void Open()
         {
             if (!Load()) return;
+            var fares = rig != null ? rig.GetComponent<FareSystem>() : null;
+            RideText = CampaignState.Active && fares != null ? fares.RideLine(FareLine.Hurry) : null;
             IsOpen = true; pan = Vector2.zero;
             Time.timeScale = 0f;
             Render();
@@ -207,15 +213,17 @@ namespace Quarantine
             {
                 zoomIn |= kb.equalsKey.wasPressedThisFrame || kb.numpadPlusKey.wasPressedThisFrame;
                 zoomOut |= kb.minusKey.wasPressedThisFrame || kb.numpadMinusKey.wasPressedThisFrame;
-                // Campaign, no passenger: Left / Right pick the wayfinder's bay, as the original's arrows move the waypoint
-                // (select_directional_map_waypoint; DECOMP_LOG follow-up 2 ▸ 7). They pan otherwise; A / D always pan.
+                // Campaign, no passenger: the arrows pick the wayfinder's bay by direction, as the original's (select_directional_map_waypoint;
+                // DECOMP_LOG follow-up 3 ▸ 5). They pan otherwise; WASD always pan.
                 var way = rig != null ? rig.GetComponent<Wayfinder>() : null;
                 var fs = rig != null ? rig.GetComponent<FareSystem>() : null;
                 bool pick = way != null && CampaignState.Active && (fs == null || !fs.Riding);
-                if (pick && kb.rightArrowKey.wasPressedThisFrame) way.CycleBay(1);
-                if (pick && kb.leftArrowKey.wasPressedThisFrame) way.CycleBay(-1);
+                if (pick && kb.rightArrowKey.wasPressedThisFrame) way.PickToward(Vector2Int.right);
+                if (pick && kb.leftArrowKey.wasPressedThisFrame) way.PickToward(Vector2Int.left);
+                if (pick && kb.upArrowKey.wasPressedThisFrame) way.PickToward(Vector2Int.up);
+                if (pick && kb.downArrowKey.wasPressedThisFrame) way.PickToward(Vector2Int.down);
                 move += new Vector2((!pick && kb.rightArrowKey.isPressed || kb.dKey.isPressed ? 1 : 0) - (!pick && kb.leftArrowKey.isPressed || kb.aKey.isPressed ? 1 : 0),
-                                    (kb.downArrowKey.isPressed || kb.sKey.isPressed ? 1 : 0) - (kb.upArrowKey.isPressed || kb.wKey.isPressed ? 1 : 0));
+                                    (!pick && kb.downArrowKey.isPressed || kb.sKey.isPressed ? 1 : 0) - (!pick && kb.upArrowKey.isPressed || kb.wKey.isPressed ? 1 : 0));
             }
             if (zoomIn) zoom = Mathf.Min(4, zoom * 2);
             if (zoomOut) zoom = Mathf.Max(1, zoom / 2);
@@ -232,6 +240,13 @@ namespace Quarantine
             GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), Texture2D.whiteTexture);
             GUI.color = c;
             GUI.DrawTexture(new Rect((Screen.width - w) / 2, (Screen.height - h) / 2, w, h), Frame, ScaleMode.StretchToFill, false);
+            if (!string.IsNullOrEmpty(RideText)) // the original types it at (52, 5) of its status panel; our style
+            {
+                float s = w / 320f;
+                var style = new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(7 * s), wordWrap = true };
+                style.normal.textColor = new Color(1f, 0.85f, 0.3f);
+                GUI.Label(new Rect((Screen.width - w) / 2 + 52 * s, (Screen.height - h) / 2 + 5 * s, 210 * s, 40 * s), RideText, style);
+            }
         }
     }
 }

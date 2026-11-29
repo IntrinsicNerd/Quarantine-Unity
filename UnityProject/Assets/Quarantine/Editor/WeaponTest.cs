@@ -42,6 +42,8 @@ namespace Quarantine.Editor
                 pass &= GunsAndBlimps(g);
                 pass &= OffAndAmmo();
                 pass &= ReturnFire(g);
+                pass &= Lobbed(g);
+                pass &= Homing(g);
                 string outDir = BatchArgs.Get("-outDir");
                 if (!string.IsNullOrEmpty(outDir)) Stills(outDir);
                 pass &= Soak(minutes);
@@ -88,6 +90,72 @@ namespace Quarantine.Editor
             for (int i = 0; i < seconds / Dt; i++) { ws.Tick(Dt); h.Tick(Dt); if (done()) { ws.trigger = false; return true; } }
             ws.trigger = false;
             return false;
+        }
+
+        /// <summary>Follow-up 3: the mortar climbs and bursts at the top of its arc (about 0.6 s); the gel lobber comes down and lands.</summary>
+        static bool Lobbed(GameData g)
+        {
+            var shop = ShopTables.Read(System.IO.File.ReadAllBytes(g.PathOf("GAME.ENC")), System.IO.File.ReadAllBytes(g.PathOf("BSTOCK.ENC")));
+            var launch = typeof(WeaponSystem).GetMethod("Launch", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+            bool ok = true;
+            foreach (var (col, name, burst) in new[] { (2, "mortar", true), (0, "gel", false) })
+            {
+                var w = WeaponSystem.CampaignWeapon(1, col, shop.Weapon(1, col), out int look);
+                Settle(2);
+                int blasts = ws.Blasts, live = ws.LiveShots;
+                launch.Invoke(ws, new object[] { w, look, rig.cab.position + Vector3.up * 2, rig.cab.Forward });
+                float tEnd = -1, peak = float.MinValue, y0 = float.NaN;
+                for (float s = 0; s < 6 && tEnd < 0; s += Dt)
+                {
+                    ws.Tick(Dt);
+                    foreach (var p in ws.shots) if (p.active && p.vy != 0 || p.active && p.gravity != 0) { if (float.IsNaN(y0)) y0 = p.pos.y; peak = Mathf.Max(peak, p.pos.y); }
+                    if (ws.LiveShots <= live) tEnd = s;
+                }
+                bool good = tEnd > 0 && peak > y0 && (burst ? ws.Blasts > blasts && tEnd > 0.4f && tEnd < 0.8f : tEnd < 6);
+                log.AppendLine($"  lobbed {name}: up {w.Up:0.0} m/s, gravity {w.Gravity}, ended after {tEnd:0.00} s, rose {peak - y0:0.00} m, blasts +{ws.Blasts - blasts} → {(good ? "PASS" : "FAIL")}");
+                ok &= good;
+            }
+            return ok;
+        }
+
+        /// <summary>Follow-up 3: the targeted missile, fired 20° off a car 15 m away, locks and hits it; a straight ballistic one misses.</summary>
+        static bool Homing(GameData g)
+        {
+            var shop = ShopTables.Read(System.IO.File.ReadAllBytes(g.PathOf("GAME.ENC")), System.IO.File.ReadAllBytes(g.PathOf("BSTOCK.ENC")));
+            var launch = typeof(WeaponSystem).GetMethod("Launch", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+            TrafficSystem.Car car = null;
+            foreach (var c in t.cars) if (c.active && !c.parked) { car = c; break; }
+            if (car == null) { log.AppendLine("  homing: no car → FAIL"); return false; }
+            bool Shoot(int col)
+            {
+                Settle(1);
+                var w = WeaponSystem.CampaignWeapon(2, col, shop.Weapon(2, col), out int look);
+                w.Damage = 0; // aim test only: keep the car
+                var target = car.pos + Vector3.up * 1f;
+                var lane = new Vector3(car.fwd.x, 0, car.fwd.z).normalized;
+                var from = target - lane * 15f;                          // 15 m behind it in its lane
+                var dir = Quaternion.Euler(0, 20, 0) * lane;             // aimed 20° off
+                int hits = ws.TargetHits;
+                launch.Invoke(ws, new object[] { w, look, from, dir });
+                for (float s = 0; s < 2 && ws.TargetHits == hits; s += Dt) ws.Tick(Dt);
+                return ws.TargetHits > hits;
+            }
+            bool homed = Shoot(1), straight = Shoot(0);
+            // The roller mine (row 3 item 4) follows the lanes: it takes several lane edges.
+            Settle(1);
+            var rw = WeaponSystem.CampaignWeapon(3, 3, shop.Weapon(3, 3), out int rlook);
+            rw.Damage = 0; rw.LockRange = 0;
+            int before = ws.shots.Count;
+            var lane0 = new Vector3(car.fwd.x, 0, car.fwd.z).normalized;
+            launch.Invoke(ws, new object[] { rw, rlook, car.pos + lane0 * 10f + Vector3.up, lane0 });
+            WeaponSystem.Shot roller = null;
+            foreach (var p in ws.shots) if (p.active && p.lane >= 0) roller = p;
+            var lanes = new System.Collections.Generic.HashSet<int>();
+            for (float s = 0; s < 3 && roller != null && roller.active; s += Dt) { ws.Tick(Dt); if (roller.lane >= 0) lanes.Add(roller.lane); }
+            bool follows = roller != null && lanes.Count >= 3;
+            bool ok = homed && !straight && follows;
+            log.AppendLine($"  homing: targeted missile hit {homed}, straight ballistic hit {straight}; roller took {lanes.Count} lane edges → {(ok ? "PASS" : "FAIL")}");
+            return ok;
         }
 
         static void Settle(float seconds) { for (int i = 0; i < seconds / Dt; i++) ws.Tick(Dt); }

@@ -86,6 +86,10 @@ namespace Quarantine
             public float hp;
             /// <summary>Step 27: a special job's target: persistent (only weapons remove it, as the original's +0x70 = 2), parked.</summary>
             public bool jobTarget;
+            /// <summary>Attack mode 6's goal kind (0x46AE0): 0 a random cell in the box, 1 the destination, 2 the cab.</summary>
+            public int jobGoal;
+            /// <summary>The HOVER BOY job's rival (type 11, 0x13614): flies to goals instead of driving.</summary>
+            public bool hoverboy; public Vector3 goal; public float goalTimer, bob;
             /// <summary>Step 22: the hostile roll (hostile while it is under the share in effect, so rising heat only adds
             /// hostiles), seconds left aggro'd from a decoded attack, clock of the last heat this car gave, the Gentle
             /// tailgate timer, and the Smart route (lane edges from the current one) with the index of the current edge.</summary>
@@ -426,6 +430,24 @@ namespace Quarantine
             return map.IsRoad(cx, cy);
         }
 
+        // ---------- Road-following shots (follow-up 3: the remote bomber, multi-target and roller mine use the cars' lane routines) ----------
+        /// <summary>The outgoing lane edge of the node nearest p that best matches fwd, or -1.</summary>
+        public int LaneEdgeAlong(Vector3 p, Vector3 fwd)
+        {
+            int n = Ready ? NearestNode(p) : -1;
+            if (n < 0) return -1;
+            int best = -1; float bd = -2;
+            for (int k = outStart[n]; k < outStart[n + 1]; k++)
+            {
+                var d = nodePos[edgeTo[outList[k]]] - nodePos[n]; d.y = 0;
+                float dot = Vector3.Dot(d.normalized, new Vector3(fwd.x, 0, fwd.z).normalized);
+                if (dot > bd) { bd = dot; best = outList[k]; }
+            }
+            return best;
+        }
+        /// <summary>Where lane edge e ends.</summary>
+        public Vector3 LaneEnd(int e) => nodePos[edgeTo[e]];
+
         // ---------- Fare destinations (step 17) ----------
         /// <summary>The lane node nearest to p (horizontal) in an island big enough for cars, or -1.</summary>
         public int NearestNode(Vector3 p)
@@ -487,6 +509,26 @@ namespace Quarantine
             return false;
         }
 
+        // ---------- Job targets wander the job box (attack mode 6, 0x46E48; DECOMP_LOG follow-up 3) ----------
+        RectInt jobBox; bool hasJobBox;
+        /// <summary>The job's box in cells (MISSIL v0–v3); targets then only take lanes that end inside it, grown by 2 cells so a
+        /// one-cell destination still has a loop to drive. shortcut: the original walks toward goals inside the box (0x46AE0:
+        /// a random cell, the destination, the cab, a point near the cab) and fires when its goal is the cab; here they wander.</summary>
+        public void SetJobBox(int x0, int x1, int y0, int y1) { jobBox = new RectInt(x0 - 2, y0 - 2, x1 - x0 + 5, y1 - y0 + 5); hasJobBox = true; }
+        public void ClearJobBox() => hasJobBox = false;
+
+        int NextInJobBox(int edge)
+        {
+            int to = edgeTo[edge], a = outStart[to], b = outStart[to + 1], n = 0, pick = -1;
+            for (int k = a; k < b; k++)
+            {
+                IsRoadCell(nodePos[edgeTo[outList[k]]], out int cx, out int cy);
+                if (!jobBox.Contains(new Vector2Int(cx, cy))) continue;
+                if (rng.Next(++n) == 0) pick = outList[k]; // uniform among the lanes that stay in the box
+            }
+            return pick >= 0 ? pick : ChooseNext(edge);
+        }
+
         int ChooseNext(int edge)
         {
             int to = edgeTo[edge], isl = island[to];
@@ -504,6 +546,7 @@ namespace Quarantine
         /// runs out), else <see cref="ChooseNext(int)"/>, so Calm consumes the same random sequence as before.</summary>
         int NextFor(Car c, int e)
         {
+            if (c.jobTarget && hasJobBox) return NextInJobBox(e);
             if (!Profile.routePlanning) return ChooseNext(e);
             for (int i = c.routeAt; i + 1 < c.route.Count; i++)
                 if (c.route[i] == e) { c.routeAt = i; return c.route[i + 1]; }
@@ -903,7 +946,7 @@ namespace Quarantine
         /// <summary>A job target from a MISSIL actor line: ENEMY.ENC kind and variant at <paramref name="pos"/>, facing
         /// <paramref name="yawDeg"/>, with the line's hit points. shortcut: targets stand still; the original's attack mode 6 (wander
         /// inside the job box) isn't ported. Null if the kind has no sprite bank here or the pool is full.</summary>
-        public Car SpawnJobTarget(Vector3 pos, float yawDeg, int kind, int variant, float hp)
+        public Car SpawnJobTarget(Vector3 pos, float yawDeg, int kind, int variant, float hp, bool drives = true, int frontGun = -1, int rearWeapon = -1)
         {
             if (enemy == null || districtIndex >= EnemyTables.Districts || eligible.Length == 0) return null;
             kind = Mathf.Clamp(kind, 0, 6);
@@ -924,8 +967,13 @@ namespace Quarantine
             car.stopCell = -1; car.stopping = false; car.hostile = false; car.backoff = 0;
             SetSpeeds(car, kind, variant);
             RollWeapons(car, kind, variant);
+            // The MISSIL actor line's own weapons (start_special_job copies them to +0x7C / +0x7E, the same codes as ENEMY.ENC's).
+            if (frontGun >= 0) car.front = (OriginalAi.FrontGun)frontGun;
+            if (rearWeapon >= 0) car.rear = (OriginalAi.RearWeapon)rearWeapon;
+            car.jobGoal = 0; car.hoverboy = false;
             car.hp = hp > 0 ? hp : car.hp;
-            car.speed = 0; car.parked = true; car.markerCell = -1; car.flyer = false; car.jobTarget = true;
+            // Targets drive (attack mode 6: they wander inside the job box, see SetJobBox); a flyer-free lane edge is needed for that.
+            car.speed = 0; car.parked = !drives || cell < 0 || cellEdges[cell].Length == 0; car.markerCell = -1; car.flyer = false; car.jobTarget = true;
             var fwd = Quaternion.Euler(0, yawDeg, 0) * Vector3.forward;
             car.pos = car.prevPos = pos; car.fwd = car.prevFwd = fwd;
             car.active = true;
@@ -936,8 +984,63 @@ namespace Quarantine
             return car;
         }
 
+        // ---------- The hoverboy rival (follow-up 3 ▸ 3: 0x13614, 0x13D6C, 0x46DAC) ----------
+        public const float HoverboySpeedValue = 32, HoverboyHeight = 3f, HoverboyBob = 1.2f, HoverboyMissileSeconds = 4f;
+
+        /// <summary>Kind 8's rival: a job target that flies (0x13614). Our stand-in look is the record's vehicle (the HOVRSET boarder
+        /// sprite isn't used yet).</summary>
+        public Car SpawnHoverboy(Vector3 pos, int kind, int variant, float hp)
+        {
+            var c = SpawnJobTarget(pos, 0, kind, variant, hp, drives: false);
+            if (c == null) return null;
+            c.hoverboy = true; c.goal = pos; c.goalTimer = 0; c.bob = 0; c.flyCool = HoverboyMissileSeconds;
+            c.front = 0; c.rear = 0;
+            c.pos += Vector3.up * HoverboyHeight; c.prevPos = c.pos;
+            return c;
+        }
+
+        /// <summary>The rival's flight (Verified structure, our numbers where noted): at a goal, or every 30 frames (+0x54 = 0x1E), it
+        /// picks again: ½ the cab (state 5), ¼ a point in the job box (the dodge 0x13F9C, Likely), ¼ stay and bob (state 1); it flies
+        /// at speed 32 (0x46AE0's +0x6E = 0x20), turning toward the goal (our 144°/s) and bobbing (state 1: ±4–5 units a frame; our
+        /// ±1.2 m sine); in JCITY it fires a homing missile every F7F0 (4 s, 0x22258(0, 1)). Bumper bombs kill it on contact
+        /// (WeaponSystem); weapons wear its hit points down.</summary>
+        void HoverboyTick(Car c, float dt)
+        {
+            var cab = rig != null ? rig.cab : null;
+            c.goalTimer -= dt; c.flyCool -= dt; c.bob += dt;
+            var flat = c.goal - c.pos; flat.y = 0;
+            if (flat.magnitude < 2f || c.goalTimer <= 0)
+            {
+                int r = hostileRng.Next(4);
+                if (r < 2 && cab != null) c.goal = cab.position;
+                else if (r == 2 && hasJobBox)
+                {
+                    float x = (jobBox.xMin + (float)hostileRng.NextDouble() * jobBox.width) * DistrictLayout.CellSize;
+                    float y = (jobBox.yMin + (float)hostileRng.NextDouble() * jobBox.height) * DistrictLayout.CellSize;
+                    c.goal = QuarantineWorld.Position(new NVec3(x, y, 0));
+                }
+                else c.goal = c.pos;
+                c.goalTimer = 30f / tuning.originalFrameRate;
+                flat = c.goal - c.pos; flat.y = 0;
+            }
+            if (flat.magnitude > 2f)
+            {
+                c.fwd = Vector3.RotateTowards(new Vector3(c.fwd.x, 0, c.fwd.z).normalized, flat.normalized, 144f * Mathf.Deg2Rad * dt, 0);
+                c.pos += c.fwd * QuarantineWorld.Metres(HoverboySpeedValue * OriginalAi.UnitsPerSecondPerSpeed) * dt;
+            }
+            float floor = SurfaceY(c.pos);
+            c.pos.y = (float.IsNaN(floor) ? c.pos.y : floor) + HoverboyHeight + HoverboyBob * Mathf.Sin(c.bob * 5f) - tuning.hover;
+            if (districtIndex == 3 && cab != null && c.flyCool <= 0 && WeaponsOn)
+            {
+                var to = cab.position - c.pos;
+                HazardSystem.FireEnemy(HazardSystem.ShotKind.Homing, c.pos, to.normalized, OriginalAi.HomingSpeed, EnemyDamage(EnemyTables.MissileDamage));
+                c.flyCool = HoverboyMissileSeconds;
+                FrontShots++;
+            }
+        }
+
         /// <summary>The job is over: its remaining targets go.</summary>
-        public void ReleaseJobTargets() { for (int i = 0; i < cars.Count; i++) if (cars[i].jobTarget) Release(cars[i], true); }
+        public void ReleaseJobTargets() { ClearJobBox(); for (int i = 0; i < cars.Count; i++) if (cars[i].jobTarget) Release(cars[i], true); }
 
         /// <summary>Markers 38/48: an ENEMY.ENC flyer hovering over the cell centre (38: DS:B4EC kind, 220 units up; 48: kind 5,
         /// 120 up). shortcut: only cells with a lane edge (for the floor height); marker 48's road patrol (selector 1) and the
@@ -1002,6 +1105,7 @@ namespace Quarantine
 
         void ParkedTick(Car c, float dt)
         {
+            if (c.hoverboy) { c.prevPos = c.pos; c.prevFwd = c.fwd; HoverboyTick(c, dt); return; }
             if (c.flyer) { c.prevPos = c.pos; c.prevFwd = c.fwd; FlyerTick(c, dt); return; }
             float cruise = 0;
             if (Profile.originalAttack) OriginalAttack(c, dt, ref cruise);
@@ -1179,7 +1283,8 @@ namespace Quarantine
             float cruise = c.cruise, sideWant = 0, sideRate = t.hostileSideSpeed.x;
             bool chasing = c.hostile && Hostile(c, dt, ref cruise, ref sideWant, ref sideRate);
             // Reactive: the decoded attacks too only for cars the heat made hostile.
-            if (c.kind >= 0 && Profile.originalAttack && (c.hostile || !AggressionHeat.Reactive(Settings)) && OriginalAttack(c, dt, ref cruise) && !c.hostile) chasing = true;
+            if (c.jobTarget) JobTargetAttack(c, dt);
+            else if (c.kind >= 0 && Profile.originalAttack && (c.hostile || !AggressionHeat.Reactive(Settings)) && OriginalAttack(c, dt, ref cruise) && !c.hostile) chasing = true;
             float target = Mathf.Min(cruise, MaxSpeed(c.edge));
             if (c.next >= 0)
             {
@@ -1320,6 +1425,15 @@ namespace Quarantine
         /// <summary>The original's cab damage from a car (vehicle_hits_cab 0x14A6C; DECOMP_LOG "follow-up 1–5"): false when
         /// <paramref name="other"/> is not a live car. Only a side hit hurts: (mass / 10) × (the car's speed value / 4) points of 400;
         /// the cab hitting a car's back, head-on hits and a car rear-ending the cab cost nothing.</summary>
+        /// <summary>The live car behind a collider, with its position; false for anything else.</summary>
+        public bool CarAt(Collider other, out Vector3 pos)
+        {
+            pos = default;
+            if (other == null) return false;
+            for (int i = 0; i < cars.Count; i++) if (cars[i].active && cars[i].go == other.gameObject) { pos = cars[i].pos; return true; }
+            return false;
+        }
+
         public bool CabCarDamage(Collider other, Vector3 cabForward, out int points)
         {
             points = 0;
@@ -1534,6 +1648,20 @@ namespace Quarantine
             if (flat && !c.hostile) { cruise = Mathf.Max(cruise, tuning.chaseSpeed); FlatOutTicks++; }
             if (shot != OriginalAi.Shot.None && c.fireCool <= 0 && c.burstLeft == 0 && WeaponsOn) Fire(c, shot == OriginalAi.Shot.Front);
             return flat && depth < 0;
+        }
+
+        /// <summary>Attack mode 6 (0x46E48, follow-up 3, Verified): inside the box the goal is re-picked at random among 0–2 with a
+        /// 1 in 32 chance per frame; with the cab as its goal and facing it, the target fires its front weapon (0x227D8). shortcut: the
+        /// target drives the lanes instead of steering at the goal, so "facing" is within 15° of the cab.</summary>
+        void JobTargetAttack(Car c, float dt)
+        {
+            c.fireCool -= dt;
+            if (c.burstLeft > 0) TickBurst(c, dt);
+            if (hostileRng.NextDouble() < dt * tuning.originalFrameRate / 32f) c.jobGoal = hostileRng.Next(3);
+            var cab = rig != null ? rig.cab : null;
+            if (c.jobGoal != 2 || cab == null || c.fireCool > 0 || c.burstLeft > 0 || !WeaponsOn) return;
+            var to = cab.position - c.pos; to.y = 0;
+            if (to.sqrMagnitude > 0.01f && Vector3.Angle(new Vector3(c.fwd.x, 0, c.fwd.z), to) < 15f) Fire(c, true);
         }
 
         float Roll(float a, float b) => Mathf.Lerp(a, b, (float)hostileRng.NextDouble());

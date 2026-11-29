@@ -53,6 +53,7 @@ namespace Quarantine
             if (g.Has(UziFile)) uziGlyphs = g.GetSprite(UziFile).Frames.ConvertAll(f => (f.Width, f.Height, f.Pixels)).ToArray();
             if (g.Has("BFONT1.SPR")) labelGlyphs = g.GetSprite("BFONT1.SPR").Frames.ConvertAll(f => (f.Width, f.Height, f.Deplanarize())).ToArray();
             Wayfinder.LoadLabels(g);
+            if (g.Has("WHEELSPR.SPR")) wheelGlyphs = g.GetSprite("WHEELSPR.SPR").Frames.ConvertAll(f => (f.Width, f.Height, f.Width % 4 == 0 ? f.Deplanarize() : f.Pixels)).ToArray();
             if (g.Has("RADAR2.SPR")) radarSprites = g.GetSprite("RADAR2.SPR").Frames.ConvertAll(f => (f.Width, f.Height, f.Width % 4 == 0 ? f.Deplanarize() : f.Pixels)).ToArray();
             if (g.Has(FareFile)) fareGlyphs = g.GetSprite(FareFile).Frames.ConvertAll(f => (f.Width, f.Height, f.Deplanarize())).ToArray();
             // 2026-11-28: the weapon screen's icons (CWICON1-4.SPR, planar, the weapons shop's WEAPKING.IMG palette) and the vidcom.
@@ -81,6 +82,14 @@ namespace Quarantine
         public int ArmourPoints;
         /// <summary>The "TRK" digit: the CD track playing (C changes it; DECOMP_LOG follow-up 2 ▸ 7), 0 for none or your own music.</summary>
         public int CdTrack;
+        /// <summary>Follow-up 3 ▸ 4 (Verified: each sprite's resting frame matches CAB.IMG there). The steering wheel: WHEELSPR frame
+        /// by DS:137FC (−350..350, 7 frames, 0x2F828) at (89, 153); the armour icon: RADAR2 frame = armour type at (240, 5) (0x2F9A8;
+        /// shortcut: its hit flash, frame + 4, isn't drawn); the nitro count: WAYP2 frame 0x21 + count at (66, 181), 0x22 + count on
+        /// alternate frames while a nitro runs (0x2E424). Steering is the cab's −1..1 × 400 (Likely the scale).</summary>
+        public int ArmourType, NitroCount = -1, Steering;
+        public bool NitroBlink;
+        (int w, int h, byte[] px)[] wheelGlyphs;
+        public static int WheelFrame(int v) => v < -350 ? 0 : v < -210 ? 1 : v < -70 ? 2 : v < 351 ? (v < 211 ? (v > 70 ? 4 : 3) : 5) : 6;
         /// <summary>The passenger on the vidcom (portrait indices and their colours), null = empty screen.</summary>
         public (int W, int H, byte[] Px, Func<int, Color32> Colour)? Vidcom;
         public int VidcomId;
@@ -148,7 +157,12 @@ namespace Quarantine
                     int sx = (int)((x - vidcomRect.xMin) * scale) + (w - size) / 2, sy = (int)((y - vidcomRect.yMin) * scale);
                     if (sx < 0 || sy < 0 || sx >= w || sy >= h) continue;
                     int i = src[sy * w + sx];
-                    if (i != 0) px[k] = colour(i);
+                    if (i == 0) continue;
+                    // The original's vidcom is black and white (0x4F734, follow-up 3 ▸ 4, Verified): each pixel becomes grey level
+                    // (R + G + B) / 6 of its 0–63 DAC colour (at most 31), drawn as palette index 79 − level.
+                    var c = colour(i);
+                    int level = Mathf.Min(31, (c.r / 4 + c.g / 4 + c.b / 4) / 6), gi = 79 - level;
+                    px[k] = palette != null ? new Color32(palette[gi * 4], palette[gi * 4 + 1], palette[gi * 4 + 2], 255) : c;
                 }
         }
 
@@ -209,11 +223,12 @@ namespace Quarantine
             int centiKm = fare.HasValue ? Mathf.Clamp(Mathf.RoundToInt(fare.Value.km * 100), 0, 9999) : 0;
             int left = fare.HasValue ? Mathf.Clamp(fare.Value.secondsLeft, 0, 99 * 60 + 59) : 0;
             hoodAmmo = Mathf.Clamp(hoodAmmo, 0, 999); specialAmmo = Mathf.Clamp(specialAmmo, 0, 999); battery = Mathf.Clamp(battery, 0, 99);
-            string key = $"{ArmourPoints} {CdTrack} {WeaponIcon} {(Vidcom.HasValue ? VidcomId : -1)} {hoodAmmo} {specialAmmo} {battery} {hp} {kmh} {money} {minutes} {heading} {blinkOff} {radar?.Count ?? 0} {radarHash} {fare.HasValue} {centiKm} {fare?.arrow} {fare?.timer} {fare?.label} {left} {uziFlash}";
+            string key = $"{ArmourType} {NitroCount} {NitroBlink} {WheelFrame(Steering)} {ArmourPoints} {CdTrack} {WeaponIcon} {(Vidcom.HasValue ? VidcomId : -1)} {hoodAmmo} {specialAmmo} {battery} {hp} {kmh} {money} {minutes} {heading} {blinkOff} {radar?.Count ?? 0} {radarHash} {fare.HasValue} {centiKm} {fare?.arrow} {fare?.timer} {fare?.label} {left} {uziFlash}";
             if (key == lastReadouts) return;
             lastReadouts = key;
 
             var px = (Color32[])basePx.Clone();
+            PutFrom(radarSprites, Mathf.Clamp(ArmourType, 0, 3), 240, 5); // under the integrity digits, which sit in its screen
             void Put(int frame, int x, int y)
             {
                 var (w, h, src) = glyphs[frame];
@@ -287,6 +302,19 @@ namespace Quarantine
             // Constant in all 8 shots, meaning unknown: drawn as seen.
             Digits(Cyan, Mathf.Clamp(ArmourPoints, 0, 999), 3, 272, 28, 4);                 // armour points
             Put(Cyan + Mathf.Clamp(CdTrack, 0, 99) % 10, 34, 180);                         // "TRK n": the CD track
+            void PutFrom((int w, int h, byte[] px)[] bank, int frame, int x, int y)
+            {
+                if (bank == null || frame < 0 || frame >= bank.Length) return;
+                var (w, h, src) = bank[frame];
+                for (int gy = 0; gy < h; gy++)
+                    for (int gx = 0; gx < w; gx++)
+                    {
+                        int i = src[gy * w + gx], X = x + gx, Y = y + gy;
+                        if (i != 0 && X < Texture.width && Y < Texture.height) px[(Texture.height - 1 - Y) * Texture.width + X] = new Color32(palette[i * 4], palette[i * 4 + 1], palette[i * 4 + 2], 255);
+                    }
+            }
+            PutFrom(wheelGlyphs, WheelFrame(Steering), 89, 153);
+            if (NitroCount >= 0) PutFrom(fareGlyphs, (NitroBlink ? 0x22 : 0x21) + Mathf.Clamp(NitroCount, 0, 3), 66, 181);
             if (radar != null)
             {
                 // 2×2 dots, only over the radar screen's own colour (clips to its rounded corners, keeps the cab dot of the art).
@@ -389,6 +417,10 @@ namespace Quarantine
             if (battery == null && rig != null) battery = rig.GetComponent<Battery>();
             WeaponIcon = weapons != null ? weapons.SpecialIcon : -1;
             ArmourPoints = CampaignState.Active ? CampaignState.Current.repairStock[2] : 0;
+            ArmourType = CampaignState.Active ? CampaignState.Current.armourType : 0;
+            NitroCount = CampaignState.Active ? CampaignState.Current.repairStock[3] : -1;
+            NitroBlink = cab != null && cab.NitroActive && Time.frameCount % 2 == 0;
+            Steering = cab != null ? Mathf.RoundToInt(cab.steering * 400f) : 0;
             if (music == null && rig != null) music = rig.GetComponent<MusicPlayer>();
             var playing = music != null && music.Library != null ? music.Library.Current : null;
             CdTrack = playing != null && playing.Cd != null ? playing.Cd.Number : 0;

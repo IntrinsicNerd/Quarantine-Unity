@@ -4,6 +4,47 @@
 - With the Original HUD, F1 / F3 now always show the original's door frame (LDOOR35, mirrored on the right; 0x31E08 shows it for views 0 and 1 whatever is fitted) with the dash's DOS camera framing; the Uzi and crosshair only with the side arm (33 / 50 cal). With the Clean HUD the side views keep the clean HUD (and the Uzi with the side arm). H switches, as for the dash. "Stretch dashboard to screen width" stretches the frame too.
 - New debug option `-look left|right` with `-screenshot`. Checked in the build: Original left / right (mirrored) and Clean left, 0 exceptions.
 
+## Decomp follow-up 3, second pass: more ports (2026-11-29)
+- **Bumper bombs:** Ctrl arms and disarms them. Armed, ramming a car in front destroys it, uses one charge and disarms them (the hoverboy too).
+- **Spike mines:** three per round, in a fan.
+- **Photon spinner:** hold to charge, release to fire (×1–×3).
+- **Dash:** the steering wheel turns with the steering (WHEELSPR), the armour icon (RADAR2) sits under the integrity digits, and the nitro count shows in the NITRO window. Each spot is verified against CAB.IMG.
+- **Vidcom:** the passenger is grey, as the original.
+- **Map:** opening it mid-ride shows the passenger's line 3, and the arrows pick bays and exits by direction (the wayfinder follows).
+- **Verified:** CampaignTest ShopsBatch (new checks: photon, spikes, bumper toggle, map picks), JobsBatch, FaresBatch; MapTest MapBatch; FareTest; DriveTest.CockpitRenderBatch renders the new readouts.
+- **Not checked in play:** the ramming kill (it needs a collision), the vidcom in a real ride, and the wheel's steering scale (cab steering × 400, Likely).
+- **Missile homing:** the targeted missile and the remote bomber re-aim straight at a car they lock onto. The multi-target turns toward its lock at 144°/s.
+- **Shocker:** destroys every car in a ±25 m box ahead (decoded: the wave flings cars away within ±400 units). WeaponTest has a homing check; CampaignTest checks the Shocker uses a charge.
+- **Road-following:** the remote bomber, multi-target and roller mine follow the lanes until they lock. WeaponTest: the roller takes 7 lane edges in 3 s.
+- **Job targets** drive inside their job box (attack mode 6) instead of standing parked; DUMP A LUMP's objects stay put. JobTargetTest (new): PASS.
+- **Job targets** carry their MISSIL weapons, re-pick goals as the original and fire the front gun at the cab when it is their goal.
+- **The hoverboy flies** after the cab or around the box, bobbing, with JCITY homing missiles every 4 s. JobTargetTest checks both.
+- **Still not ported:** the hoverboy's boarder sprite and its wall collisions in flight.
+
+## Decomp follow-up 3: weapons, enemies, dash details (2026-11-29)
+Prompt: `Prompts/DECOMP_FOLLOWUP3.md`. Decoded in DECOMP_LOG "follow-up 3"; the actor handlers were decompiled headless (method there).
+
+**Done (ported)**
+- **Special weapons** (`WeaponSystem.CampaignWeapon`): every row 0–4 item now uses its decoded speed, life, arc and damage. Shots can climb and fall (`Weapon.Up`, `Gravity`), and the mortar bursts at the top of its arc. Still stand-ins: homing, road-following (bomber, multi, roller), the photon charge, the three spike mines and the Shocker's push.
+- **Headlight guns / Uzi:** a 60 m hit every 0.1 s, damage 1/2/3 by calibre. The Uzi is the same guns firing out of a side window.
+- **Wayfinder labels per job kind** (`Wayfinder.JobLabel`): 10 FOOTBALL, 11 PACKAGE, 12 ZOMBIES! (were guessed by name).
+
+**Verified**
+- WeaponTest PASS, with a new lobbed check: the mortar bursts at 0.57 s and the gel lands.
+- CampaignTest Jobs and Shops PASS. MapTest RadarBatch PASS.
+
+**Decoded, not ported**
+- The hoverboy: its states, a JCITY homing missile every 4 s, and bumper bombs kill it on contact.
+- The steering-wheel indicator (WHEELSPR), the armour icon (RADAR2) and the nitro count (WAYP2).
+- The map's arrow-key waypoint picking.
+- The integrity digits: the decomp's "speed" label was wrong; the port already shows integrity.
+- DS:7158 is not a shift table (the shift is effectively 0).
+
+**Unknown / not attempted**
+- The vidcom, the fare reply lines, WAVE.SPR's drawing, class 17, the volley patterns, the bumper bombs on cars, and the Shocker's effect.
+- This EXE has no cheat flags.
+- The DOSBox checks at the end of DECOMP_LOG "follow-up 3".
+
 ## Dashboard motion blur (2026-11-29, user request)
 - Settings ▸ Enhanced ▸ "Dashboard motion blur" (0–1, default 0.3): with Enhanced motion blur on, `CockpitOverlay` enqueues a pass after post-processing (`DashSharpPass`, RenderGraph raster pass, the dash shader's new "Sharp" pass) that redraws the dash at 1 − that opacity, so the blur shows on the dash only that much (0 = a sharp dash). The Display filter still runs after it.
 - Checked in the build: Enhanced + motion blur during the benchmark spin, dash blur 1 vs 0: the sharp copy lines up exactly and the wayfinder reads cleanly; 0 exceptions.

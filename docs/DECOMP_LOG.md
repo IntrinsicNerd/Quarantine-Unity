@@ -1158,7 +1158,7 @@ Prompt: `Prompts/DECOMP_FOLLOWUP2.md`. Addresses are linear (DS:xxxx = 0x80000 +
   | Weapon icon | (76, 18) | redrawn when the selection changes |
   | Armour icon | (240, 5) | the armour type; flashes when hit |
   | Cyan 3 digits | (272/276/280, 28) | the armour points DS:1259C, shifted per type (DS:7158) |
-  | Speed | (265/273/282, 6) | DS:1391E >> 18; coloured by integrity (< 120, < 240, else) |
+  | ~~Speed~~ Integrity % (corrected in follow-up 3 ▸ 4) | (265/273/282, 6) | DS:1391E >> 18 = integrity / 4; coloured by integrity (< 120, < 240, else) |
   | Compass | (138, 11) | DS:70D2 by heading |
   | CD track | one digit at (34, 30) | C changes the track (`advance_cd_track`) |
 
@@ -1239,6 +1239,234 @@ Prompt: `Prompts/DECOMP_FOLLOWUP2.md`. Addresses are linear (DS:xxxx = 0x80000 +
 5. **Shop:** in a weapons shop, the first row should be the roof cannons (rail guns, shotgun, Shocker) and the last row the headlight machine guns.
 6. **Drive-by:** with the 33 or 50 cal guns, press F1 then F3. Is the right view a mirror of the left? Does the Uzi fire straight ahead with no aiming?
 7. **Offer keys:** when a passenger gets in, press Esc at the offer. We expect it to accept (Y, Space and Esc all accept; only N declines).
+
+## 2026-11-29: follow-up 3 (weapons, enemies, the last dash details)
+Prompt: `Prompts/DECOMP_FOLLOWUP3.md`. Addresses are linear (DS:xxxx = 0x80000 + xxxx). Row names are the corrected ones (follow-up 2 ▸ 5).
+
+**Method.** Most weapon and enemy handlers are actor callbacks that Ghidra never made into functions, so the MCP tools can't decompile them. They were decompiled headless:
+- `analyzeHeadless` imports SKIPIT.EXE into a scratch project, outside the repo, with `ApplyQuarantineLabels.java`;
+- a small post-script (`DumpAt.java`, kept in the session scratchpad) creates functions at given addresses and prints their C.
+- To repeat it, use the same `analyzeHeadless` call as `tools\ghidra_project.ps1`, with `-postScript DumpAt.java <out> <addresses>`.
+
+**Shared rules** (Verified):
+- `0x2E1F8(target, kind)`: the target loses word 1 of the fitted item in row kind − 1. Hit kind 1 = row 0 … 6 = row 5.
+- Movement `0x2D67C` / `0x2D50C(heading, speed)` goes through F9A0, so a speed value v moves 12·v units per second (0.75·v m/s).
+- Vertical steps (+0x24) are raw units per frame.
+- Hit test: `cab_projectile_hit_test` `0x2DD18` → the actor overlap `0x26ADC` first, then the wall trace.
+- Reload: `cab_start_weapon_reload` (DS:7038 + 0x18 × row + 4 × item, F790 twelfths).
+
+### 1. Special weapons, rows 0–4 (Verified unless marked; ported, `WeaponSystem.CampaignWeapon`)
+**Row 0, roof cannons** (`0x28D40`):
+- **20 mm and 60 mm rail guns** (items 1 and 3):
+  - an actor `0x28F08` runs while Ctrl is held, with sound 19 every F794;
+  - every F792 frames it adds a visual tracer (`0x292B4` for the 20 mm, ±1° spread; `0x293AC` for the 60 mm, its speed from DS:6480[rand % 6]);
+  - the hit is the hitscan `0x29044`: 20 steps of 56 units (70 m) along the heading, where the first actor takes hit kind 1 and a spark is left at the hit or the wall;
+  - 1 round per hitscan. The 60 mm hitscans every frame, the 20 mm every F792 + 2 frames.
+- **10 gauge shotgun** (item 2, `0x294F8`):
+  - one per press, with a reload, sound 29;
+  - on its 2nd step it becomes a shot at speed 112, 16 below the cab, hit box 32, for F808 (5 s), sinking 1 unit a frame;
+  - it damages (kind 1) whatever it overlaps and keeps going; only a wall ends it.
+- **Shocker** (item 4, `0x297BC` → `0x296AC`): damage word 0.
+  - a 512-unit box, carried with the cab (`0x2DC4C`);
+  - it steps the animation table DS:423E; at step 7, `0x354B4` sets the whole palette white (a flash) and restores it;
+  - it moves at speed 240 along the look heading and throws sparks (`0x243AC`, 12 slots DS:E7A0).
+  - **How it pushes or hurts cars is Unknown** (nothing in it hit-tests).
+
+**Row 1, hood** (`0x29840`, jump table `0x29830`):
+- **Gel lobber** (`0x29B94` → `0x299B8`):
+  - launched at speed 48, 3 below the cab, starting 4 units/frame upward;
+  - the drop speed grows by 1 per tick up to 17;
+  - an actor hit (kind 2) → the blast `0x3DA4C`; the floor → a splat `0x3DACC` (×2 size);
+  - bank DS:8F73C, sound 7, one per press.
+- **Flamethrower** (`0x2A5A4` → `0x2A1E8`), held:
+  - a stream of up to 6 segments that grows while Ctrl is held and shrinks after;
+  - 1 fuel per frame, sound 8 every 6 frames;
+  - the first actor at its end loses DS:25E2 (the flamethrower's word 1) every frame.
+  - The cockpit flame sprite is DS:8F714 at (276, 106).
+- **Mortar** (`0x29EC4` → `0x29CC8`):
+  - speed 50, starting 7 units/frame upward;
+  - at the top of the arc it bursts: a big blast (`0x2A63C`, ×8), plus 4 bomblets per frame for 6 frames (`0x29FE8` → `0x2A0EC`: random heading, speed 16–23, falling, splat on the floor);
+  - the kill flag DS:13894 is on for frames 3–5 at the blast point (DS:1344C); what reads it is Likely the box kill decoded before;
+  - a wall ends it early. Sound 4.
+- **Photon spinner** (`0x2A6F4`):
+  - hold Ctrl to charge, up to 8 ticks; the size and hit box come from DS:64A4 / DS:64AA by charge >> 2;
+  - release to fire: sound 31, ammo −(charge >> 2) − 1, speed 64;
+  - damage = word 1 × (charge >> 2 + 1) (×1–×3); blast on a hit or a wall.
+
+**Row 2, missiles** (`0x277C0`, jump table `0x277B0`; set up by `0x27F50`: 4 below the cab, hit box 20, sound 7; each lives F844 = 7.5 s):
+- **Ballistic** (`0x27A08` → `0x278B8`): speed 100, straight, on the height profile DS:640C (frames DS:6430). Kind 3 hit → blast.
+- **Targeted** (`0x28558` → `0x282D0`):
+  - it climbs on the profile DS:6458 at speed 32, then cruises at 48 (or the cab's speed once that is over 0x1C0);
+  - it scans for cars within ±24 (`0x2817C` → `0x285E0`), Likely a lock-on;
+  - after F858 (8 s) it sinks 2 a frame, and blows at F880.
+- **Remote bomber** (`0x27E60`) and **multi-target** (`0x27EE8`) → `0x27A80`:
+  - both follow the roads with the traffic AI's own corner and junction routines, at speed 96, drawn in 8 directions (DS:6344 / DS:63E8);
+  - the bomber (+0x48 = 0), on a straight, looks for a car in a box ahead (`0x28050`), calls `0x288BC` (Likely the 8 bombs) and blows up;
+  - the multi-target (+0x48 = 1) homes on its target (DS:1386C = 1, the atan to the target actor).
+  - **The split into 3 is not read.**
+
+**Row 3, mines** (`0x238B0`, jump table `0x238A0`):
+- **Hover mine** (`0x23B10` → `0x23A08`): speed 90 along the heading, 18 below the cab, box 24 × 32, following the floor (`0x24C34`) for up to 90 frames; on a hit (kind 4) or at the end → blast.
+- **Matter disruptor** (`0x24014` → `0x23DF0`):
+  - speed 80, 12 below the cab, box 256;
+  - armed for 60 ticks (5 s), following the floor, then it sinks and is retired;
+  - contact **kills outright**: cars get hit kind 7 and hit points 0, people kind 2 and 0. Sound 6.
+- **Spike mine** (`0x23D04` → `0x23BD0`): **three** at headings 0, +16 and −16 (one round), speed 90 for 24 frames, then they wait 45 ticks (3.75 s) and blow. Contact (kind 4) blows them.
+- **Roller mine** (`0x24934` → `0x2452C`): follows the roads with the traffic AI at speed 80 for 7.5 s (and homes when DS:1386C = 1); contact (kind 4) → blast.
+
+**Row 4:**
+- **Power saw** (item 1, `0x2DE50` + `0x2E240`), held:
+  - 1 fuel per 9 frames;
+  - a probe 0x60 (6 m) ahead with box 0x28;
+  - people (class 4) die at once (hit kind 100, three blood bursts), except the hoverboy, who loses 1;
+  - cars lose **DS:2652 per frame**. DS:2652 is the saw's own word 1 (entry 20 + 2), which is 1.
+  - The cockpit saw is DS:8F720, frames 1–5 at (95, 104).
+- **Bumper bombs** (item 2, `0x2DEA0`): one charge per press while DS:7010[charges] ≠ 0, drawn alternately left and right (DS:1388A low word toggles; DS:8F720 frames 0x481 / 0x581), sound 5. See 3 for the hoverboy. Their effect on cars is Unknown.
+
+**Damage words** (word 1 of the GAME.ENC entry; the rows are corrected):
+
+| Row | Item 1 | Item 2 | Item 3 | Item 4 |
+|---|---|---|---|---|
+| 0 | 20 mm 3 | 10 gauge 10 | 60 mm 6 | Shocker 0 |
+| 1 | gel 10 | flame 1 | mortar 0 (bomblets + box) | photon 8 (×1–3) |
+| 2 | ballistic 20 | targeted 30 | bomber 50 | multi 30 |
+| 3 | hover 10 | disruptor 0 (kills) | spike 10 | roller 20 |
+| 4 | saw 1 | bumper 0 | – | – |
+
+Word 2 is the maximum ammo, word 3 the ammo price.
+
+### 2. Headlight guns and the Uzi (Verified; ported)
+- **The burst:** Space (`0x26D40`, while rounds are left and no burst is running) starts the actor `0x26F28` → `0x26D88`: a burst of 4–6 frames, renewed while Space is held, with sound 14.
+- **Each frame:**
+  - in the cockpit, the left and right gun flashes alternate;
+  - in a side view with DS:15E0 > 1, the Uzi recoil flag DS:138C4 is set;
+  - every F794 a tracer / casing visual (`0x274AC`);
+  - every F792 + 1 frames the hit `0x26F78` and 1 round.
+- **The hit:** 20 steps of 48 units (60 m) along:
+  - the cab's heading for the 22 cal;
+  - for the 33 and 50 cal, the look heading DS:1388A, offset ∓8° in the side views.
+  - The first actor of any class (cars and people) takes hit kind 6 (22 cal 1, 33 cal 2, 50 cal 3).
+- **So the Uzi is not a separate gun.** In a side view, the 33/50 cal's shots go out of the window and spend the row-5 rounds.
+- **UZISPR2:** loaded by the planar loader `0x32C10` and drawn with frame k / k + 3 at (54, 156) / (182, 156) (follow-up 2 ▸ 6). Likely the arm; not checked by eye.
+
+### 3. Enemies
+- **The hoverboy rival** (type 11, `0x13614`, Verified):
+  - **at 0 hit points:** state 99, it explodes within 2 frames (`0x3DB4C`, ×4) and DS:1390C = 0, so the job is won;
+  - **job dropped:** state 8, it climbs 4 a frame and is retired 200 up;
+  - **steering:** it heads for goal points (`0x46DAC`). At a goal: state 6, speed 32, and a new goal toward the cab (`0x46AE0(0)`);
+  - **sub-states:**
+    - 1: bobs ±4–5 a frame; in JCITY it fires a homing missile (`0x22258(0, 1)`) every F7F0 (4 s);
+    - 3: at its height, picks at random: ½ state 5 (chase the cab), ¼ the dodge `0x13F9C`, ¼ state 1;
+    - 7: drops in when within 0x300 of the cab (`0x269C8`).
+  - **Cab contact** (`0x142C8`): if DS:1388A's low word is 1 (the bumper-bomb side flag) and `0x15070` says so, the bumper bomb blows (`0x2DF1C`), the cab is jolted and the hoverboy's hit points go to 0. **So bumper bombs kill it on contact.** Otherwise a mass-weighted bounce stops the cab.
+  - **Not ported** (the port's stand-in is a parked car).
+- **Volley and bomb-trail patterns:** not attempted (follow-up 1 ▸ 5 stands).
+- **Pedestrian types** (from "Pedestrian and small-actor AI"):
+
+  | Manual's description | Type | Spawned by |
+  |---|---|---|
+  | people standing in the road | 4 | m43 and ambient |
+  | jaywalkers | 7 (walkers that cross) | the 1/128 crossing chance |
+  | armed "psychos" | 8 (thugs, guns) and 9 (the grenade/molotov thrower, m44) | markers |
+  | people jumping off buildings | 6 (dropped from above, then a type-8 thug) | markers 37/40 and the job droppers |
+
+  The port has walkers, hailers, fleers, marker gunners and the grenadier. Types 4 and 6 (outside jobs) and wandering type-8 thugs are not ported.
+
+### 4. Dashboard
+- **DS:1391E:** a dword whose high word is the integrity DS:13920. `>> 18` = integrity / 4, so **the big top-right digits are the integrity in percent** (100 at full). The decomp's "speed" label in follow-up 2 was wrong. The shop's repair readout uses the same dword.
+- **The coordinate frame** (Likely):
+  - `FUN_23690` writes all three VGA pages at 0xA0FA0 + y × 80 (50 rows into each page);
+  - `blit_opaque_planar_sprite` writes at the caller's base (EBX);
+  - the readouts that only line up 150 px lower in the reference shots (the TRK digit, the nitro count, the wayfinder digits, the ticker) are all drawn with `blit_opaque_planar_sprite`. So that routine targets the 50-line dash panel shown from screen row 150.
+  - The ticker at (4, 42) is then at screen (4, 192): the bottom of the screen, as the manual says.
+  - The VGA split setup that proves it was not read.
+- **Sprite banks** (`load_shared_sprite_assets` `0x2C328`): WHEELSPR (DS:13360), CABFONT (DS:13354), FONT (DS:13364), WAYP2 (DS:8F5D8), RADAR2 (DS:13348), UZISPR (DS:8F760, linear), UZISPR2 (DS:8F764, planar), DAMAGE (DS:8F990), SHAD8DK (DS:8F5DC), EFFECTS, EPLASMA, EMISSILE, ETRACERS, EMINES, MINEWALK, CITYOBJ, CITYGUN, MFLASH, SPIKE.
+- **Not yet drawn by the port:**
+  - the steering indicator: WHEELSPR, 7 frames by DS:137FC, at (89, 3);
+  - the armour icon: RADAR2 frame = armour type, frame + 4 while flashing (DS:8EC22 counts down; the flash is every other 2 frames), at (240, 5);
+  - the nitro count: WAYP2 frame 0x21 + count, alternating with 0x22 + count while the nitro runs, at (66, 31).
+- **DS:7158 is not a table.** It is the wayfinder's last-label cache (DS:7156/7158), read at the byte offset of the armour type. So the shift is effectively 0, and the cyan digits show the raw armour points (as the port does). Likely an original bug.
+- **The vidcom:** not read (Unknown).
+
+### 5. Fares and the wayfinder (Verified unless marked; ported, `Wayfinder.JobLabel`)
+- **The refused / accepted lines:** not read (Unknown).
+- **Labels:**
+  - `start_special_job`: kind 1 → 6 HIT CAR, 5 → 8 BOMB JOB, 7 → 7 PACKAGE, 11 → 7 PACKAGE;
+  - `show_city_map`: kind 3 → 5 GANG JOB, an ordinary fare → 9 DROP OFF;
+  - the spawners: 8 → 10 FLY BOSS, 10 → 14 FOOTBALL, 12 → 12 ZOMBIES!, 13 → 15 ZOO MOB!;
+  - 9 → 13 TOILETS! and 6 → 11 MAD MOB! are Likely (their values sit in registers set earlier).
+- **`select_directional_map_waypoint`** (`0x517D4`): from the current pick (or the cab), the nearest map marker (the list DS:1331C, 40-byte entries, count DS:C724) whose bearing lies in the arrow's 90° sector. Its type becomes the wayfinder mode (1 REPAIR, 3 WEAPON, 4 EXIT; type 2 → 4). So the exits can be picked.
+- **PICK UP:** confirmed. Every waiting fare's handler (`0x1FA7C`) writes its position each frame, and the last one updated wins.
+
+### 6. Water and class 17
+- **WAVE.SPR** (DS:8ED40) is read only near `0x411EC`, in the sprite renderer (not a defined function). Likely the splash under the cab; not traced further.
+- **Class 17:** no other use found beyond block 113's fast recharge (Unknown).
+
+### 7. Cheats
+- **This SKIPIT.EXE has no `-cheater`, `-invince`, `-infinite` or `-nocar` strings.** `game_main` only reads `sassy version` and `noengine`. The cheats belong to another build (or to Q.EXE); not checked.
+
+### Follow-up 3, second pass (2026-11-29)
+- **Bumper bombs** (Verified; ported, `WeaponSystem.OnCabImpact`):
+  - `cab_fire_shell_gun` (`0x2DEA0`) toggles DS:1388A's low word on each Ctrl press, which arms or disarms the charges ("REMOTE ARM/DISARM"; sound 5 = CLICKER.VOC);
+  - in `vehicle_hits_cab` (`0x14A6C`), armed and with the car in front (`0x15070` = 1), `0x2DF1C` disarms them, uses one charge (DS:15DC) and spawns a blast (`0x3E4D8`); the car is jolted and destroyed (`0x20F44`, sub-state 3);
+  - the hoverboy's contact `0x142C8` does the same.
+  - The port's front test is a 90° sector (the exact bounds of `0x15070` are Unknown).
+- **Spike mines** (three per round) and the **photon charge** (release fires, × charge / 4 + 1): ported.
+- **Dash placement:** each spot was checked by matching the sprite's resting frame against CAB.IMG (a scratch tool on the user's data):
+
+  | Readout | Where | Match |
+  |---|---|---|
+  | WHEELSPR frame 3 | (89, 153) | 4130 of 6580 pixels (3% at (89, 3)) |
+  | RADAR2 frame 0 (the armour icon) | (240, 5) | 1380 of 1776 |
+  | WAYP2 frame 0x21 (nitro 0) | (66, 181) | 63 of 63 |
+
+  - So the blit base (EBX) differs per call: some readouts go 150 rows down into the dash panel, others don't.
+  - Ported: the steering wheel by DS:137FC, the armour icon by type, and the nitro count (blinking while a nitro runs).
+- **The vidcom** (`0x4F734`, Verified): 40 × 45 pixels of the composed passenger, each turned into grey level (R + G + B) / 6 of its 0–63 DAC colour (max 31) and stored as palette index 79 − level (CAB.IMG 48–79 runs white to black). Ported as a grey portrait; the crop stays ours.
+- **Fare text lines** (`draw_city_map_status_panel` `0x523AC`, Verified): the map's status panel types a line at (52, 5):
+
+  | Line | When |
+  |---|---|
+  | 0 | the offer |
+  | 1 | declined |
+  | 2 | accepted |
+  | 3 | the map opened mid-ride (ported) |
+  | 4 | on time |
+  | 5 | late |
+
+  Bomb and box-drop jobs show 4 or 5 by the result.
+- **Map arrows:** ported as decoded in ▸ 5 (any bay or exit, by sector, from the last pick).
+
+- **Missile homing** (Verified; ported, `WeaponSystem.Home`):
+  - **Targeted:** the scan `0x2817C` → `0x28250` puts cars into the missile's frame (>> 5). A car within ±24 (about 48 m) gets `0x285E0`: a new shot aimed straight at it, its speed set from the distance (× DS:1968).
+  - **Remote bomber:** a car in the box ahead (`0x28050`: −6..6 across, 2..10 ahead, in 32-unit steps) gets 3 bombs (`0x288BC`: ±8 scatter, speed 80–95).
+  - **Multi-target:** locks a car in the same box (DS:1386C = 1, the target at +0x34), then turns toward it with `0x169AC(12)`: F9A0[12] = 144°/s. Road corners use rates 6 and 9 (72 and 108°/s).
+  - **Port:** shots lock a car within LockRange in a 30° cone and turn toward it (720°/s = straight for the targeted missile and the bomber, 144°/s for the multi).
+- **The Shocker** (Verified; ported, `WeaponSystem.FireCampaign`): every car's handler runs `0x1A5E8`.
+  - While the Shocker's wave is active (DS:13890 = 1), a car within an 800 × 800 box round the wave (DS:13470 / DS:1346C) goes to state 99: thrown along the wave's heading at speed 0x3000 + rand, and destroyed.
+  - While the mortar's kill flag DS:13894 is set, a car within a 1024 × 1024 box round DS:1344C / DS:13450 is destroyed (`0x48694`). That settles the mortar's box kill.
+  - **Port:** one ±25 m box 25 m ahead of the cab destroys every car in it (shortcut: the wave doesn't sweep forward).
+- **Road-following** (ported, `WeaponSystem.FollowLane`): the remote bomber, multi-target and roller mine head for the end of their lane edge and take the traffic's next edge (shortcut: node to node). Once they lock a car, they home.
+- **Job targets drive** (attack mode 6, `0x46E48`; ported, `TrafficSystem.SetJobBox`): they drive the lanes inside the job box grown by 2 cells. Shortcut: no goal kinds and no firing at the cab.
+- **Job targets' goals and fire** (attack mode 6, `0x46E48`, Verified; ported, `TrafficSystem.JobTargetAttack`):
+  - outside the box the goal is the destination;
+  - inside, a 1 in 32 chance per frame re-picks it among 0 (a random cell), 1 (the destination) and 2 (the cab);
+  - with the cab as its goal and facing it, the target fires its front weapon (`0x227D8`).
+  - The MISSIL actor line's own front gun and rear weapon (`+0x7C` / `+0x7E`, the ENEMY.ENC codes) are now used.
+- **The hoverboy flies** (ported, `TrafficSystem.HoverboyTick`):
+  - it picks its goals as in ▸ 3 and flies at speed 32, bobbing;
+  - in JCITY it fires a homing missile every 4 s;
+  - our numbers: a 144°/s turn, a ±1.2 m bob and a 3 m height;
+  - not ported: the HOVRSET sprite and wall collisions in flight.
+
+### User checks (follow-up 3, in the running original)
+1. **Mortar:** fire it on a straight road. It should burst in the air at the top of its arc into a spray of bomblets, not on impact.
+2. **Photon spinner:** hold Ctrl a second before letting go. The shot should be bigger and hit harder than a tap.
+3. **Spike mines:** one press should drop three spikes in a fan.
+4. **Hoverboy (HOVER BOY job):** fit bumper bombs and ram it. We expect it to blow up at once.
+5. **Uzi:** with the 33 or 50 cal, look out of the side (F1) and fire at a car. The row-5 bullet count should drop and the car should take hits.
+6. **The big top-right digits:** take some damage. They should drop with the integrity bar (they are integrity, not speed).
+7. **Ticker position:** confirm the ticker runs along the very bottom of the screen.
 
 ## How to close the unknowns
 | Unknown | Method | Who | Cost |
