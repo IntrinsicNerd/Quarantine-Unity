@@ -248,6 +248,7 @@ namespace Quarantine
             enhancedBox.Add(Toggle("Vignette", e.vignette, v => { e.vignette = v; Changed(); }));
             enhancedBox.Add(Toggle("Film grain", e.filmGrain, v => { e.filmGrain = v; Changed(); }));
             enhancedBox.Add(Toggle("Motion blur", e.motionBlur, v => { e.motionBlur = v; Changed(); }));
+            enhancedBox.Add(Slider("Dashboard motion blur (0 = sharp dash)", e.dashMotionBlur, 0, 1, v => { e.dashMotionBlur = v; Changed(); }));
             enhancedBox.Add(Toggle("Chromatic aberration", e.chromaticAberration, v => { e.chromaticAberration = v; Changed(); }));
             enhancedBox.Add(Toggle("STP upscaler (render scale < 1)", e.upscaler, v => { e.upscaler = v; Changed(); }));
             Sub("Materials");

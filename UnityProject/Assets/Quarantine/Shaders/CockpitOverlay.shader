@@ -27,6 +27,7 @@ Shader "Quarantine/CockpitOverlay"
                 float4 _MainTex_ST;
                 half4 _Fill;
                 float4 _Box; // set per frame by CockpitOverlay on its runtime material
+                float _Sharp; // pass 1 only: the opacity of the sharp copy drawn after motion blur
             CBUFFER_END
 
             struct Attributes { float3 positionOS : POSITION; };
@@ -48,6 +49,49 @@ Shader "Quarantine/CockpitOverlay"
                 half4 c = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, uv);
                 clip(c.a - 0.5);
                 return half4(c.rgb, 1);
+            }
+            ENDHLSL
+        }
+        // Pass 1 "Sharp": the same dash drawn again after post-processing (CockpitOverlay's DashSharpPass) at _Sharp opacity, so motion
+        // blur shows on the dash only as much as Settings ▸ Enhanced ▸ Dashboard motion blur allows.
+        Pass
+        {
+            Name "Sharp"
+            Cull Off ZWrite Off ZTest Always
+            Blend SrcAlpha OneMinusSrcAlpha
+
+            HLSLPROGRAM
+            #pragma vertex vert
+            #pragma fragment frag
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+
+            TEXTURE2D(_MainTex);
+            SAMPLER(sampler_MainTex);
+            CBUFFER_START(UnityPerMaterial)
+                float4 _MainTex_ST;
+                half4 _Fill;
+                float4 _Box;
+                float _Sharp;
+            CBUFFER_END
+
+            struct Attributes { float3 positionOS : POSITION; };
+            struct Varyings { float4 positionCS : SV_POSITION; float2 ndc : TEXCOORD0; };
+
+            Varyings vert(Attributes i)
+            {
+                Varyings o;
+                o.positionCS = float4(i.positionOS.x, i.positionOS.y * _ProjectionParams.x, 0.5, 1);
+                o.ndc = i.positionOS.xy;
+                return o;
+            }
+
+            half4 frag(Varyings i) : SV_Target
+            {
+                float2 uv = (i.ndc / _Box.xy + 1) * 0.5;
+                if (uv.x < 0 || uv.x > 1) return half4(_Fill.rgb, _Sharp);
+                half4 c = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, uv);
+                clip(c.a - 0.5);
+                return half4(c.rgb, _Sharp);
             }
             ENDHLSL
         }

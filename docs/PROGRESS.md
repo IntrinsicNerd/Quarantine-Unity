@@ -1,5 +1,9 @@
 # Progress
 
+## Dashboard motion blur (2026-11-29, user request)
+- Settings ▸ Enhanced ▸ "Dashboard motion blur" (0–1, default 0.3): with Enhanced motion blur on, `CockpitOverlay` enqueues a pass after post-processing (`DashSharpPass`, RenderGraph raster pass, the dash shader's new "Sharp" pass) that redraws the dash at 1 − that opacity, so the blur shows on the dash only that much (0 = a sharp dash). The Display filter still runs after it.
+- Checked in the build: Enhanced + motion blur during the benchmark spin, dash blur 1 vs 0: the sharp copy lines up exactly and the wayfinder reads cleanly; 0 exceptions.
+
 ## Decomp follow-up 2 ports: wayfinder, dash, radar, ticker (2026-11-29)
 **Done** (DECOMP_LOG follow-up 2 ▸ 4 and ▸ 7):
 - **Wayfinder** (`Wayfinder.cs`): the label is the EXE's DS:7114 string (FOR HIRE, REPAIR, WEAPON, PICK UP, EXIT, GANG JOB, HIT CAR, PACKAGE, BOMB JOB, DROP OFF, FLY BOSS, MAD MOB!, ZOMBIES!, TOILETS!, FOOTBALL, ZOO MOB!) drawn in BFONT1 (planar 4×5 glyphs, the 32-px label slot). Targets: a fare's destination (DROP OFF), a job's destination or its live target (job label by kind: our matching by name), with no passenger the bay picked on the map (REPAIR / WEAPON), EXIT once the district's last job is won, else the nearest waiting fare (PICK UP; the original takes the last fare updated). **T** steps a destroy-targets job's wayfinder through its live targets. **Map:** in the campaign with no passenger, Left / Right pick the bay (automatic → REPAIR → WEAPON; the original picks by direction); A / D and Up / Down still pan.

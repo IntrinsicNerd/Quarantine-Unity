@@ -46,6 +46,9 @@ namespace Quarantine
         public Tonemap tonemap = Tonemap.Neutral;
         public ColorGrade grade = ColorGrade.OriginalIsh;
         public bool bloom = true, ssao = true, vignette = true, filmGrain, motionBlur, chromaticAberration;
+        /// <summary>How much of the motion blur reaches the Original dash (0 = none, 1 = as the scene; user: full blur made the
+        /// wayfinder unreadable).</summary>
+        [Range(0, 1)] public float dashMotionBlur = 0.3f;
         public bool upscaler = true;            // STP when render scale < 1
         // Materials (import-time derived maps)
         public bool emissive = true;

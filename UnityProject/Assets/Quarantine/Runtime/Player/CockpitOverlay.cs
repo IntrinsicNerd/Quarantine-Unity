@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using Quarantine.Formats;
 using UnityEngine;
 using UnityEngine.Rendering;
+using UnityEngine.Rendering.RenderGraphModule;
+using UnityEngine.Rendering.Universal;
 
 namespace Quarantine
 {
@@ -460,6 +462,45 @@ namespace Quarantine
             if (material == null) return;
             material.SetVector("_Box", new Vector4(BoxHalfWidth(aspect), 1, 0, 0));
             material.SetColor("_Fill", fill);
+        }
+
+        // ---------- Motion blur on the dash (2026-11-29, user: full blur made the wayfinder unreadable) ----------
+        /// <summary>Redraws the dash after post-processing at (1 − Dashboard motion blur) opacity, so the blur shows through only
+        /// that much. Runs before the Display filter pass (same event, enqueued first), so CRT / VGA still cover the dash.</summary>
+        sealed class DashSharpPass : ScriptableRenderPass
+        {
+            public Material material; public Mesh mesh;
+            sealed class Data { public Material m; public Mesh mesh; }
+            public DashSharpPass() { renderPassEvent = RenderPassEvent.AfterRenderingPostProcessing; }
+
+            public override void RecordRenderGraph(RenderGraph graph, ContextContainer frame)
+            {
+                var res = frame.Get<UniversalResourceData>();
+                using var b = graph.AddRasterRenderPass<Data>("Quarantine dash (sharp)", out var d);
+                d.m = material; d.mesh = mesh;
+                b.SetRenderAttachment(res.activeColorTexture, 0);
+                b.AllowPassCulling(false);
+                b.SetRenderFunc((Data data, RasterGraphContext ctx) => ctx.cmd.DrawMesh(data.mesh, Matrix4x4.identity, data.m, 0, 1));
+            }
+        }
+        DashSharpPass sharpPass;
+
+        void OnEnable() => RenderPipelineManager.beginCameraRendering += QueueSharp;
+        void OnDisable() => RenderPipelineManager.beginCameraRendering -= QueueSharp;
+
+        void QueueSharp(ScriptableRenderContext ctx, Camera cam)
+        {
+            if (quad == null || !quad.activeInHierarchy || material == null) return;
+            if (rig == null) rig = GetComponentInParent<PlayerRig>();
+            if (rig == null || cam != rig.cam || rig.Settings == null) return;
+            var s = rig.Settings;
+            if (!s.IsEnhanced || !s.enhanced.motionBlur) return; // no blur: nothing to undo
+            float sharp = 1f - Mathf.Clamp01(s.enhanced.dashMotionBlur);
+            if (sharp <= 0.001f) return;
+            material.SetFloat("_Sharp", sharp);
+            sharpPass ??= new DashSharpPass();
+            sharpPass.material = material; sharpPass.mesh = quad.GetComponent<MeshFilter>().sharedMesh;
+            cam.GetUniversalAdditionalCameraData().scriptableRenderer.EnqueuePass(sharpPass);
         }
 
         void OnDestroy()
