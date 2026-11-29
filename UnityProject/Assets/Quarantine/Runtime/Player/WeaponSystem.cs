@@ -214,12 +214,12 @@ namespace Quarantine
         /// Thrasher shows a saw, Hood Guns .22/.33/.50; the rest follow the shop order within their row (Likely).</summary>
         static readonly int[] IconOfSlot =
         {
-            4, 5, 6, 16, -1,     // gel lobber (Fire Belcher), flamethrower (Charbroiler), mortar (Can Man), photon spinner (Fission Boy)
-            7, 8, 9, 10, -1,     // missile racks: Reaper, Obliterater, Snakebite, Wide n'Shriek
-            11, 12, 13, 20, -1,  // mines: Widowmaker, Devastater, Backjack, Ground Round
-            15, 14, -1, -1, -1,  // power saw (Thrasher), bumper bombs (Backstabber)
-            0, 3, 1, 2, -1,      // row 4 (its text is the roof cannons': FORMATS open question 33): Punisher, Mr. Mulch, Banshee, Shocker
-            17, 18, 19, -1, -1,  // the hood guns on Space: .22, .33 + Uzi, .50 + Uzi
+            0, 3, 1, 2, -1,      // row 0 roof cannons: Punisher (20 mm), Mr. Mulch (10 gauge), Banshee (60 mm), Shocker
+            4, 5, 6, 16, -1,     // row 1 hood: gel lobber (Fire Belcher), flamethrower (Charbroiler), mortar (Can Man), photon spinner (Fission Boy)
+            7, 8, 9, 10, -1,     // row 2 missile racks: Reaper, Obliterater, Snakebite, Wide n'Shriek
+            11, 12, 13, 20, -1,  // row 3 mines: Widowmaker, Devastater, Backjack, Ground Round
+            15, 14, -1, -1, -1,  // row 4: power saw (Thrasher), bumper bombs (Backstabber)
+            17, 18, 19, -1, -1,  // row 5 headlight guns on Space: .22, .33 + Uzi, .50 + Uzi
         };
 
         /// <summary>The weapon screen's icon frame for the selected special weapon (CockpitOverlay), -1 none.</summary>
@@ -352,24 +352,26 @@ namespace Quarantine
             }
             const float Frame = 1f / 20f, Twelfth = 1f / 12f;
             Weapon w;
+            // Slot = row × 5 + column. The behaviours were decoded per slot from the fire code; the names are the shop's (DS:3CA4,
+            // DECOMP_LOG "follow-up 2 ▸ 5"). Until 2026-11-28 these comments carried the names one row late (from DS:3CB8).
             switch (row * 5 + col)
             {
-                case 0: w = Like(Kind.HoodGun, Frame); break;                                   // gel lobber: 1 ammo per frame
-                case 1: w = Like(Kind.Flamethrower, 6 * Twelfth); break;                        // flamethrower 0.5 s
-                case 2: w = Like(Kind.Missile, 4 * Frame); break;                               // mortar (arc not ported)
-                case 3: w = Like(Kind.Plasma, 0.6f, damage: 15); break;                         // photon spinner: damage Unknown, plasma stand-in
-                case 5: w = Like(Kind.Missile, 5 * Twelfth); break;                             // ballistic 0.42 s
-                case 6: w = Like(Kind.Missile, 0.5f); break;                                    // targeted: one at a time (stand-in 0.5 s)
-                case 7: w = Like(Kind.Missile, 20 * Twelfth, damage: 999, splash: 32); break;   // remote bomber: 1024-unit box kill
-                case 8: w = Like(Kind.Missile, Twelfth); break;                                 // multi-target (charge not ported)
-                case 10: case 11: case 12: case 13: w = Like(Kind.Mine, 10 * Twelfth); break;   // mines 0.83 s (all dropped behind)
-                case 15: w = Like(Kind.HoodGun, 10 * Twelfth, life: 0.1f); break;               // power saw: 90-unit reach
-                case 16: w = Like(Kind.Mine, 40 * Twelfth, damage: 999, radius: 8); break;      // bumper bombs: instant kill, 256-unit box
-                case 17: w = Like(Kind.HoodGun, 10 * Twelfth, life: 0.1f); break;               // slot 17: 3-way short shots (single here)
-                case 18: w = Like(Kind.HoodGun, 10 * Twelfth); break;                           // slot 18
-                case 20: w = Like(Kind.HoodGun, 8 * Frame); break;                              // 22 cal: 1 ammo per 8 frames
-                case 21: case 22: w = Like(Kind.HoodGun, 8 * Frame, damage: Math.Max(1, e.W1)); break; // 33 / 50 cal (stand-in)
-                default: w = Like(Kind.Uzi, 0.12f, damage: Math.Max(1, e.W1)); break;          // row 5 roof gun shells (burst of 4-6 not ported)
+                case 0: w = Like(Kind.HoodGun, Frame); break;                                   // 20 mm rail gun (Punisher): a stream, 1 ammo per frame
+                case 1: w = Like(Kind.Flamethrower, 6 * Twelfth); break;                        // 10 gauge roof shotgun: a short blast (0x294F8), 0.5 s
+                case 2: w = Like(Kind.Missile, 4 * Frame); break;                               // 60 mm rail gun (Banshee): shells on a random arc
+                case 3: w = Like(Kind.Plasma, 0.6f, damage: 15); break;                         // Shocker hover-wave amp: 512-unit box round the cab; stand-in
+                case 5: w = Like(Kind.Missile, 5 * Twelfth); break;                             // gel lobber: lobbed (launch 8, fall to 17), 0.42 s
+                case 6: w = Like(Kind.Missile, 0.5f); break;                                    // flamethrower: one at a time, hit box 80 (stand-in 0.5 s)
+                case 7: w = Like(Kind.Missile, 20 * Twelfth, damage: 999, splash: 32); break;   // mortar (scatterbomb): drops bombs, 1024-unit box kill
+                case 8: w = Like(Kind.Missile, Twelfth); break;                                 // photon spinner: charges up (charge not ported)
+                case 10: case 11: case 12: case 13: w = Like(Kind.Mine, 10 * Twelfth); break;   // missiles: ballistic, targeted, remote bomber, multi (0.83 s; mine stand-in)
+                case 15: w = Like(Kind.HoodGun, 10 * Twelfth, life: 0.1f); break;               // hover mine: 90-unit reach
+                case 16: w = Like(Kind.Mine, 40 * Twelfth, damage: 999, radius: 8); break;      // matter disruptor: instant kill, 256-unit box
+                case 17: w = Like(Kind.HoodGun, 10 * Twelfth, life: 0.1f); break;               // spike mine: 3 shots at -16/0/+16° (single here)
+                case 18: w = Like(Kind.HoodGun, 10 * Twelfth); break;                           // roller mine: moves along the heading
+                case 20: w = Like(Kind.HoodGun, 8 * Frame); break;                              // power saw: 1 fuel per 8 frames, 96-unit probe ahead
+                case 21: case 22: w = Like(Kind.HoodGun, 8 * Frame, damage: Math.Max(1, e.W1)); break; // bumper bombs, left/right (stand-in)
+                default: w = Like(Kind.Uzi, 0.12f, damage: Math.Max(1, e.W1)); break;          // row 5 headlight machine guns (Space)
             }
             look = (int)w.Kind;
             return w;

@@ -12,8 +12,11 @@ namespace Quarantine.Formats
     public sealed class ShopTables
     {
         public const int WeaponRows = 6, WeaponCols = 5, RepairRows = 4, RepairCols = 3, RepairStockCols = 5;
+        /// <summary>Row 5: the headlight machine guns (Space), the one row that is never the selected special (DECOMP_LOG
+        /// "follow-up 2 ▸ 5": rows 0 roof cannons, 1 hood weapons, 2 missiles, 3 mines, 4 saw and bumper bombs, 5 these guns).</summary>
         public const int RoofGunRow = 5;
-        const int DataObject = 0x7D600, WeaponText = 0x3CB8, RepairText = 0x3D94;
+        // Item text DS:3CA4 and ammo text DS:3D1C (0x11548; until 2026-11-28 the port read DS:3CB8, five entries late), repair DS:3D94.
+        const int DataObject = 0x7D600, WeaponText = 0x3CA4, AmmoText = 0x3D1C, RepairText = 0x3D94;
 
         public struct Entry
         {
@@ -76,11 +79,16 @@ namespace Quarantine.Formats
         public int RepairCost(int quantity) => Math.Max(0, quantity) * Repair[0].W3;
 
         // ---------- Item text (SKIPIT.EXE, runtime only) ----------
-        /// <summary>The 30 weapons-shop or 12 repair-shop descriptions: DS-relative offsets at DS:3CB8 / DS:3D94 to NUL-terminated
+        /// <summary>The 30 weapons-shop or 12 repair-shop descriptions: DS-relative offsets at DS:3CA4 / DS:3D94 to NUL-terminated
         /// strings, '#' = line break (up to 5 lines of about 30 characters). "EMPTY" slots share one string.</summary>
-        public static string[] ReadItemText(byte[] exe, bool weapons)
+        public static string[] ReadItemText(byte[] exe, bool weapons) => ReadText(exe, weapons ? WeaponText : RepairText, weapons ? WeaponRows * WeaponCols : RepairRows * RepairCols);
+
+        /// <summary>The 30 weapons-shop ammo descriptions (DS:3D1C), shown while the fitted item is selected.</summary>
+        public static string[] ReadAmmoText(byte[] exe) => ReadText(exe, AmmoText, WeaponRows * WeaponCols);
+
+        static string[] ReadText(byte[] exe, int offset, int n)
         {
-            int n = weapons ? WeaponRows * WeaponCols : RepairRows * RepairCols, table = DataObject + (weapons ? WeaponText : RepairText);
+            int table = DataObject + offset;
             var r = new string[n];
             for (int i = 0; i < n; i++)
             {

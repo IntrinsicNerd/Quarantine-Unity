@@ -32,7 +32,7 @@ namespace Quarantine
         const int W = 320, H = 200;
 
         static ShopTables tables;
-        static string[] weaponText, repairText;
+        static string[] weaponText, ammoText, repairText;
         static MaskFont font;
         static ImgFile weaponImg, repairImg;
         Color32[] rgba;
@@ -54,6 +54,7 @@ namespace Quarantine
                 var exe = File.ReadAllBytes(g.PathOf("SKIPIT.EXE"));
                 tables = ShopTables.Read(File.ReadAllBytes(g.PathOf("GAME.ENC")), File.ReadAllBytes(g.PathOf("BSTOCK.ENC")));
                 weaponText = ShopTables.ReadItemText(exe, true);
+                ammoText = ShopTables.ReadAmmoText(exe);
                 repairText = ShopTables.ReadItemText(exe, false);
                 font = new MaskFont(g.GetSprite("FONT.SPR"));
                 weaponImg = g.GetImg("WEAPKING.IMG");
@@ -215,7 +216,7 @@ namespace Quarantine
             }
 
             // The item's text (up to 5 lines) in the box, then the price after the "$".
-            string desc = Weapons ? weaponText[Row * 5 + Col] : Row == 0 ? FirstLine(repairText[0]) + $"\n\nREPAIR {Quantity * Shop.RepairPerUnit}% ({Quantity} UNITS)" : repairText[Row * 3 + Col];
+            string desc = Weapons ? (s.weaponItem[Row] == Col + 1 ? ammoText : weaponText)[Row * 5 + Col] : Row == 0 ? FirstLine(repairText[0]) + $"\n\nREPAIR {Quantity * Shop.RepairPerUnit}% ({Quantity} UNITS)" : repairText[Row * 3 + Col];
             var lines = desc.Split('\n');
             for (int i = 0; i < Math.Min(5, lines.Length); i++) font.Draw(px, W, H, lines[i], 22, 131 + 8 * i, ink);
             Clear(px, 84, 170, 160, 7);
