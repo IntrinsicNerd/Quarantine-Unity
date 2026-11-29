@@ -878,7 +878,7 @@ Prompt: `Prompts/DECOMP_FOLLOWUP.md`. Confidence per line.
 - **Kind 12** (`0x209E8`): a **crowd** at the destination, quota **30**, message 12, mission state 8. **Spawner** `0x20AC8`: up to 50 type-7 walkers that count for the job, placed from the tables `DS:5994`/`59A0`/`59A6`.
 - **Win rule:** mission states 8–11 win when the counter `DS:390C` reaches 0. A kill lowers it only for actors that counted for the job (see follow-up 3).
 - **The hoverboy rival:**
-  - **Spawn** (`job_spawn_hoverboy_rival` `0x13460`): one type-11 actor, collision class 4, hp from `DS:314C` (filled at run time, value Unknown); mission state 5, counter 1, clock 5:00, message 10.
+  - **Spawn** (`job_spawn_hoverboy_rival` `0x13460`): one type-11 actor, collision class 4, hp from `DS:1314C` = the record's value after the count (Values[7]: PCITY 350, JCITY 250; Verified, follow-up 4); mission state 5, counter 1, clock 5:00, message 10.
   - **Behaviour** (`0x13614`):
     - it bobs up and down and steers to goal points (`0x46DAC`);
     - in JCITY it fires a homing missile (`0x22258(0, 1)`) every `F7F0`;
@@ -1462,6 +1462,9 @@ Word 2 is the maximum ammo, word 3 the ammo price.
 - **Volley and bomb-trail patterns** (Verified; ported, `TrafficSystem.TickBurst`): both step a table one entry per frame (99 = no shot, 999 = the end).
   - **Volley** (`attack_mode4_volley` `0x22894`, DS:5B60 = 99, 99, 0, 99, 99, 99, 0, 99, 999): bullets on frames 2 and 6, at heading offset 0 (+180 for the rear mode). They come from the muzzle table DS:5B74 / DS:5B78, indexed by (step & 1) + 2 × DS:1386A: ±20° at 20 units (other rows: 25 and 10 units). The end sets the cooldown F880 (10 s).
   - **Bomb trail** (`attack_mode5_bomb_trail` `0x229CC`, DS:5C34 every 4 bytes = 0, 99, 99, 99, 99, 2, 99, 99, 99, 99, 0, 999): bullets on frames 0, 5 and 10, fired backwards from 40 units behind. The end sets F7A8[rand % 24] = F790[12..35] (1–2.9 s).
+
+### Follow-up 4 (2026-11-29)
+- **Hoverboy hit points** (Verified; ported, `JobSystem` case 8): `job_spawn_hoverboy_rival` (`0x13460`) sets hp = `DS:1314C`, which `load_missil_job_record` fills with the MISSIL record's value after the target count. The kind-8 records: PCITY record 6 = 60, 41, 47, 21, 25, 500, 10, **350**; JCITY record 2 = 60, 29, 33, 57, 61, 500, 10, **250**. The spawn also sets message 11, map label 10 (FLY BOSS), state 5, a 5:00 clock, a 0x18 × 0x20 box and scale 0x200.
 
 ### User checks (follow-up 3, in the running original)
 1. **Mortar:** fire it on a straight road. It should burst in the air at the top of its arc into a spray of bomblets, not on impact.

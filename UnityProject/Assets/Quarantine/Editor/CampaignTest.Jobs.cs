@@ -90,6 +90,13 @@ namespace Quarantine.Editor
                 File.WriteAllBytes(Path.Combine(outDir, "job_briefing_CITY.png"), ms.Frame.EncodeToPNG());
             }
             log.AppendLine("    HUD: " + js.HudText.Split('\n')[0]);
+            if (job.Kind == 8) // the hoverboy's hit points are the record's value after the count (DS:1314C)
+            {
+                var boy = t.cars.FirstOrDefault(c => c.active && c.hoverboy);
+                bool hp = boy != null && rec.Values.Length > 7 && boy.hp == rec.Values[7];
+                ok &= hp;
+                sb.Append($"hoverboy hp {boy?.hp} (record {(rec.Values.Length > 7 ? rec.Values[7] : -1)}) {hp}; ");
+            }
 
             if (failFirst)
             {

@@ -98,9 +98,9 @@ namespace Quarantine
                     foreach (var a in rec.Actors) SpawnActor(a, CellCentre(a[0] + 0.5f, a[1] + 0.5f));
                     break;
                 case 8: // the rival hover-boarder (type 11, job_spawn_hoverboy_rival, behaviour 0x13614: DECOMP_LOG follow-up 3 ▸ 3).
-                    // Look: the record's first actor line's vehicle (else ENEMY.ENC kind 0). It flies (TrafficSystem.HoverboyTick); its hit points come from DS:314C at run time (Unknown): the actor
-                    // line's, else 20.
-                    { var a = rec.Actors.Count > 0 ? rec.Actors[0] : null; if (traffic.SpawnHoverboy(centre, a != null ? a[2] : 0, a != null ? a[3] : 0, a != null ? a[7] : 20) != null) Spawned++; }
+                    // Look: the record's first actor line's vehicle (else ENEMY.ENC kind 0). It flies (TrafficSystem.HoverboyTick). Hit points: DS:1314C = the record's
+                    // value after the count (Values[7]; PCITY 350, JCITY 250; DECOMP_LOG follow-up 4), else 20.
+                    { var a = rec.Actors.Count > 0 ? rec.Actors[0] : null; if (traffic.SpawnHoverboy(centre, a != null ? a[2] : 0, a != null ? a[3] : 0, rec.Values.Length > 7 ? rec.Values[7] : 20) != null) Spawned++; }
                     break;
                 case 9: // DUMP A LUMP: 15 objects, 1 hp, at the fixed grid (DS:C6C2). shortcut: drawn as parked kind-0 vehicles.
                     foreach (var (x, y) in JobRules.LumpPositions())

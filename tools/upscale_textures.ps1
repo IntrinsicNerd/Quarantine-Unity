@@ -11,6 +11,7 @@ param([string]$Model = 'realesrgan-x4plus-anime', [switch]$Force)
 $ErrorActionPreference = 'Stop'
 
 $repo = Split-Path (git -C $PSScriptRoot rev-parse --path-format=absolute --git-common-dir)
+$here = Split-Path $PSScriptRoot   # this checkout (a worktree has its own src; the tool downloads stay in the main one)
 $game = $env:QUARANTINE_DOS_DIR
 if (-not $game) { $game = 'C:\Games\Quarantine\Q' }
 if (-not (Test-Path (Join-Path $game 'SKIPIT.EXE'))) { throw "SKIPIT.EXE not found in '$game'. Set QUARANTINE_DOS_DIR to the game folder." }
@@ -35,7 +36,7 @@ if (-not (Test-Path (Join-Path $exe.DirectoryName "models\$Model.param"))) { thr
 # 2. The surfaces
 $src = Join-Path $repo 'extracted\upscale_src'
 Write-Host "Exporting surfaces from $game ..."
-dotnet run --project (Join-Path $repo 'src\Quarantine.Cli') -c Release -- export-surfaces --out $src --data $game
+dotnet run --project (Join-Path $here 'src\Quarantine.Cli') -c Release -- export-surfaces --out $src --data $game
 if ($LASTEXITCODE) { throw 'export-surfaces failed' }
 
 # 3. Upscale per district
