@@ -134,24 +134,37 @@ namespace Quarantine
             }
         }
 
-        /// <summary>Someone nearby hails a cab: "PASSENGER PICKUP" on the ticker and a TAXI*.VOC call (manual; the original's
-        /// fare_waiting_hail_update shows the ticker). Our trigger: a hailer within <see cref="HailNoticeRange"/>, once per 20 s.</summary>
+        /// <summary>"PASSENGER PICKUP" on the ticker and a hail call. Campaign (the original's fare_waiting_hail_update 0x1F918,
+        /// DECOMP_LOG "follow-up 2 ▸ 4", Verified): the moment the cab enters a waiting fare's map cell, queued (0x2FBDC(8)), with one of
+        /// sounds 24–26 or 42 (0x4AB7A; our TAXI*.VOC set). Free Roam (our design): a hailer within <see cref="HailNoticeRange"/>,
+        /// once per 20 s.</summary>
         void HailNotice()
         {
-            if (Riding || Time.time < nextHailNotice || traffic == null || traffic.peds == null) return;
+            if (Riding || traffic == null || traffic.peds == null) return;
+            if (CampaignState.Active)
+            {
+                int cell = CellOf(rig.cab.position, out _, out _);
+                if (cell == hailCell) return;
+                hailCell = cell;
+                foreach (var p in traffic.peds.peds)
+                    if (p.active && p.fareMarker && p.markerCell == cell) { if (Ticker.Queue(Ticker.PassengerPickup)) Sfx.Play(HailCalls[rng.Next(HailCalls.Length)]); return; }
+                return;
+            }
+            if (Time.time < nextHailNotice) return;
             foreach (var p in traffic.peds.peds)
             {
                 if (!p.active || (p.state != PedestrianSystem.State.Hail && !p.fareMarker)) continue;
                 var d = p.pos - rig.cab.position; d.y = 0;
                 if (d.sqrMagnitude > HailNoticeRange * HailNoticeRange) continue;
                 nextHailNotice = Time.time + 20f;
-                if (Ticker.Show(Ticker.PassengerPickup)) Sfx.Play(HailCalls[rng.Next(HailCalls.Length)]);
+                if (Ticker.Queue(Ticker.PassengerPickup)) Sfx.Play(HailCalls[rng.Next(HailCalls.Length)]);
                 return;
             }
         }
         public const float HailNoticeRange = 40f;
         static readonly string[] HailCalls = { "TAXI1.VOC", "TAXI2.VOC", "TAXI3.VOC", "TAXI4.VOC" };
         float nextHailNotice;
+        int hailCell = -1;
 
         bool Board(PedestrianSystem.Ped p)
         {

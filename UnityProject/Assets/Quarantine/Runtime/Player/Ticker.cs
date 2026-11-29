@@ -6,11 +6,13 @@ using UnityEngine;
 namespace Quarantine
 {
     /// <summary>
-    /// The HUD ticker (DECOMP_LOG "follow-up 1": <c>0x2FBDC(n)</c> queues message n if none is showing, <c>0x2FC04</c> scrolls it;
-    /// manual: "PASSENGER PICKUP" scrolls across the bottom of the screen). The texts come from the player's SKIPIT.EXE at run time:
-    /// the pointer table at DS:7164 (file 0x7D600 + 0x7164), drawn in FONT.SPR. "..." in a text is replaced by a number.
-    /// Our design: where it scrolls (the bottom of the windscreen), its colour and speed. Which event shows which text is matched by
-    /// meaning (FORMATS open question 32: the decomp's clock-out call passes 3, while text 4 is the time-up one).
+    /// The HUD ticker (DECOMP_LOG "follow-up 2 ▸ 4", Verified): message n is entry n of the pointer table at DS:7164 (0 = none),
+    /// read from the player's SKIPIT.EXE at run time (file 0x7D600 + 0x7164) and drawn in FONT.SPR. <c>0x2FBBC(n)</c> replaces
+    /// whatever is showing (<see cref="Show"/>); <c>0x2FBDC(n)</c> only starts n when nothing is showing (<see cref="Queue"/>).
+    /// <c>0x2FC04</c> scrolls it in once and off; the counts (10 ENEMIES LEFT, 11 BOSS STRENGTH, 13 TOILETS LEFT) stop once fully in
+    /// and stay, their "..." updated live by <c>0x2FD88</c> (<see cref="SetNumber"/>).
+    /// Our design: where it scrolls (the bottom of the windscreen), its colour and speed (the original steps one 19-cell character
+    /// per 1/12 s tick; the cell size on screen is Unknown).
     /// </summary>
     public sealed class Ticker : MonoBehaviour
     {
@@ -21,10 +23,14 @@ namespace Quarantine
             PassengerPickup = 8, PackageEjectedExit = 9, EnemiesLeft = 10, BossStrength = 11, KillingNotNice = 12, ToiletsLeft = 13;
         /// <summary>Dash pixels per second the text moves left (our design).</summary>
         public const float Speed = 60f;
+        /// <summary>Where a count message stops (dash pixels from the left; the original's first cell is at x 4).</summary>
+        public const float StayX = 4f;
 
         public static string[] Messages { get; private set; }
         public string Current { get; private set; }
+        public int CurrentIndex { get; private set; }
         public bool Showing => Current != null;
+        public static bool Stays(int n) => n == EnemiesLeft || n == BossStrength || n == ToiletsLeft;
         public int Shown { get; private set; }
 
         static MaskFont font;
@@ -59,18 +65,33 @@ namespace Quarantine
             Messages = list.ToArray();
         }
 
-        /// <summary>Shows message <paramref name="n"/> unless one is already scrolling (as the original). "..." takes <paramref name="number"/>.</summary>
-        public static bool Show(int n, int? number = null)
+        /// <summary>Shows message <paramref name="n"/> in place of whatever is showing (0x2FBBC). "..." takes <paramref name="number"/>.</summary>
+        public static bool Show(int n, int? number = null) => Put(n, number, true);
+
+        /// <summary>Shows message <paramref name="n"/> only if nothing is showing (0x2FBDC).</summary>
+        public static bool Queue(int n, int? number = null) => Put(n, number, false);
+
+        static bool Put(int n, int? number, bool replace)
         {
             var t = Instance;
-            if (t == null || Messages == null || n < 0 || n >= Messages.Length || t.Showing) return false;
-            string s = Messages[n];
-            if (number.HasValue) s = s.Replace("...", number.Value.ToString());
+            if (t == null || Messages == null || n < 0 || n >= Messages.Length || (!replace && t.Showing)) return false;
+            string s = Text(n, number);
             if (s.Length == 0) return false;
-            t.Current = s; t.Shown++;
+            t.Current = s; t.CurrentIndex = n; t.Shown++;
             t.x = 320;
             t.Render(s);
             return true;
+        }
+
+        static string Text(int n, int? number) => number.HasValue ? Messages[n].Replace("...", number.Value.ToString()) : Messages[n];
+
+        /// <summary>Updates the number of a count message that is showing (0x2FD88).</summary>
+        public static void SetNumber(int n, int number)
+        {
+            var t = Instance;
+            if (t == null || !t.Showing || t.CurrentIndex != n) return;
+            string s = Text(n, number);
+            if (s != t.Current) { t.Current = s; t.Render(s); }
         }
 
         void Render(string s)
@@ -99,6 +120,7 @@ namespace Quarantine
         {
             if (!Showing) return;
             x -= Speed * Time.deltaTime; // stops while paused, like the game
+            if (Stays(CurrentIndex) && x < StayX) x = StayX; // the counts stay once fully in
             if (text == null || x < -text.width) Current = null;
         }
 

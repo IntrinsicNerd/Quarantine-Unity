@@ -78,7 +78,6 @@ namespace Quarantine
 
         // ---------- Start ----------
         /// <summary>start_special_job 0x45B9C: the job clock and the kind's setup.</summary>
-        int lastLeft = -1;
 
         public void Begin(int district, SpecialJob job, MissilRecord rec, bool useB)
         {
@@ -87,8 +86,6 @@ namespace Quarantine
             ClockLeft = JobRules.ClockSeconds(job.Kind); clockAcc = 0;
             Spawned = 0; Drops = 0; dropTimer = 0; LastResult = Result.None; LastReason = "";
             killsAtStart = traffic != null && traffic.peds != null ? traffic.peds.JobKills : 0;
-            lastLeft = -1;
-            Ticker.Show(Ticker.MissionCommencing);
             if (traffic == null) return;
             var centre = CellCentre(rec.BoxCentre.X, rec.BoxCentre.Y);
             switch (job.Kind)
@@ -109,6 +106,23 @@ namespace Quarantine
                         if (traffic.SpawnJobTarget(Ground(QuarantineWorld.Position(new System.Numerics.Vector3(x, y, 0))), 0, 0, 0, 1) != null) Spawned++;
                     break;
             }
+            startHp = traffic.JobTargetHp;
+            int msg = CountMessage(job.Kind);
+            if (msg > 0) Ticker.Show(msg, CountLeft()); // the job's spawner shows its count with 0x2FBBC; it stays (follow-up 2 ▸ 4)
+        }
+
+        float startHp;
+
+        /// <summary>The ticker count a job kind keeps on screen (0x2FBBC from its spawner, 0x2FD88 each frame): BOSS STRENGTH for the
+        /// one-target kinds 1 and 8, TOILETS LEFT for DUMP A LUMP (9), ENEMIES LEFT for the other counting kinds; 0 = none.</summary>
+        public static int CountMessage(int kind) => kind == 1 || kind == 8 ? Ticker.BossStrength : kind == 9 ? Ticker.ToiletsLeft
+            : kind == 3 || KillJob(kind) ? Ticker.EnemiesLeft : 0;
+
+        /// <summary>The number in the count message: the boss's hit points in percent, or what is left to destroy.</summary>
+        int CountLeft()
+        {
+            if (Job.Kind == 1 || Job.Kind == 8) return startHp > 0 ? Mathf.CeilToInt(traffic.JobTargetHp * 100f / startHp) : 0;
+            return KillJob(Job.Kind) ? Mathf.Max(0, JobRules.KillQuota(Job.Kind) - Kills) : traffic.JobTargetsAlive;
         }
 
         void SpawnActor(int[] a, Vector3 at)
@@ -149,10 +163,7 @@ namespace Quarantine
                 if (--ClockLeft <= 0) { Fail(Job.Kind == 5 ? "the bomb went off in the cab" : "time up", Job.Kind == 5); return; }
             }
             if (TargetJob(Job.Kind) && Spawned > 0 && traffic != null && traffic.JobTargetsAlive == 0) { Win("targets destroyed"); return; }
-            // "ENEMIES LEFT =..." each time one goes (our trigger; the original's isn't decoded).
-            int left = TargetJob(Job.Kind) && traffic != null ? traffic.JobTargetsAlive : KillJob(Job.Kind) ? Mathf.Max(0, JobRules.KillQuota(Job.Kind) - Kills) : -1;
-            if (left >= 0 && lastLeft >= 0 && left < lastLeft) Ticker.Show(Ticker.EnemiesLeft, left);
-            if (left >= 0) lastLeft = left;
+            if (CountMessage(Job.Kind) > 0 && traffic != null) Ticker.SetNumber(CountMessage(Job.Kind), CountLeft());
             if (KillJob(Job.Kind))
             {
                 if (Kills >= JobRules.KillQuota(Job.Kind)) { Win($"{Kills} kills"); return; }
@@ -229,9 +240,10 @@ namespace Quarantine
             st.jobProgress[District] = JobRules.Failed(st.jobProgress[District]);
             // 100 damage in the cab's 400-point scale (HazardSystem.CabHealthPoints).
             if (bombInCab && rig != null && rig.damage != null) rig.damage.ApplyDamage(JobRules.BombInCabDamage * 100f / HazardSystem.CabHealthPoints, 1f);
-            // shortcut: the original runs its game-over path (0x2FBDC(3)) when the job clock runs out; here the job just fails.
             End(Result.Failed, reason, 0);
-            if (reason == "time up") Ticker.Show(Ticker.TimeUp);
+            // The original queues text 3, MISSION COMMENCING, when the clock runs out (0x2FBDC(3); "TIME UP...MISSION FAILURE" is never
+            // shown: Likely a slip in the original). Queued, so a count message still on screen keeps it away.
+            if (reason == "time up") Ticker.Queue(Ticker.MissionCommencing);
         }
 
         void End(Result r, string reason, int pay)

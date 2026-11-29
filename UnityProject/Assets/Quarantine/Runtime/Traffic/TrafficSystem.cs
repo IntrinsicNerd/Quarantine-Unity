@@ -896,6 +896,8 @@ namespace Quarantine
 
         // ---------- Special job targets (step 27) ----------
         /// <summary>Live job targets (each destroyed one is released, which clears the flag).</summary>
+        /// <summary>The live job targets' hit points summed (the BOSS STRENGTH percentage).</summary>
+        public float JobTargetHp { get { float h = 0; for (int i = 0; i < cars.Count; i++) if (cars[i].active && cars[i].jobTarget) h += cars[i].hp; return h; } }
         public int JobTargetsAlive { get { int n = 0; for (int i = 0; i < cars.Count; i++) if (cars[i].active && cars[i].jobTarget) n++; return n; } }
 
         /// <summary>A job target from a MISSIL actor line: ENEMY.ENC kind and variant at <paramref name="pos"/>, facing
