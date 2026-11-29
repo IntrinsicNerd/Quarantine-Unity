@@ -1446,7 +1446,9 @@ Word 2 is the maximum ammo, word 3 the ammo price.
   - While the Shocker's wave is active (DS:13890 = 1), a car within an 800 × 800 box round the wave (DS:13470 / DS:1346C) goes to state 99: thrown along the wave's heading at speed 0x3000 + rand, and destroyed.
   - While the mortar's kill flag DS:13894 is set, a car within a 1024 × 1024 box round DS:1344C / DS:13450 is destroyed (`0x48694`). That settles the mortar's box kill.
   - **Port:** one ±25 m box 25 m ahead of the cab destroys every car in it (shortcut: the wave doesn't sweep forward).
-- **The hoverboy's movement:** decoded in ▸ 3, **not ported**. Its stand-in is a parked car, and the job-target cars don't move yet.
+- **Road-following** (ported, `WeaponSystem.FollowLane`): the remote bomber, multi-target and roller mine head for the end of their lane edge and take the traffic's next edge (shortcut: node to node). Once they lock a car, they home.
+- **Job targets drive** (attack mode 6, `0x46E48`; ported, `TrafficSystem.SetJobBox`): they drive the lanes inside the job box grown by 2 cells. Shortcut: no goal kinds and no firing at the cab.
+- **The hoverboy's movement:** decoded in ▸ 3, **not ported**. Its stand-in is now a car that drives in the job box.
 
 ### User checks (follow-up 3, in the running original)
 1. **Mortar:** fire it on a straight road. It should burst in the air at the top of its arc into a spray of bomblets, not on impact.

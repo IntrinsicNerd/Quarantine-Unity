@@ -11,7 +11,9 @@
 - **Not checked in play:** the ramming kill (it needs a collision), the vidcom in a real ride, and the wheel's steering scale (cab steering × 400, Likely).
 - **Missile homing:** the targeted missile and the remote bomber re-aim straight at a car they lock onto. The multi-target turns toward its lock at 144°/s.
 - **Shocker:** destroys every car in a ±25 m box ahead (decoded: the wave flings cars away within ±400 units). WeaponTest has a homing check; CampaignTest checks the Shocker uses a charge.
-- **Still not ported:** road-following (bomber, multi, roller) and the hoverboy's flight.
+- **Road-following:** the remote bomber, multi-target and roller mine follow the lanes until they lock. WeaponTest: the roller takes 7 lane edges in 3 s.
+- **Job targets** drive inside their job box (attack mode 6) instead of standing parked; DUMP A LUMP's objects stay put. JobTargetTest (new): PASS.
+- **Still not ported:** the hoverboy's own flight (its stand-in drives in the box), and the targets' goals and firing.
 
 ## Decomp follow-up 3: weapons, enemies, dash details (2026-11-29)
 Prompt: `Prompts/DECOMP_FOLLOWUP3.md`. Decoded in DECOMP_LOG "follow-up 3"; the actor handlers were decompiled headless (method there).
