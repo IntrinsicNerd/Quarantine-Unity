@@ -13,7 +13,9 @@
 - **Shocker:** destroys every car in a ±25 m box ahead (decoded: the wave flings cars away within ±400 units). WeaponTest has a homing check; CampaignTest checks the Shocker uses a charge.
 - **Road-following:** the remote bomber, multi-target and roller mine follow the lanes until they lock. WeaponTest: the roller takes 7 lane edges in 3 s.
 - **Job targets** drive inside their job box (attack mode 6) instead of standing parked; DUMP A LUMP's objects stay put. JobTargetTest (new): PASS.
-- **Still not ported:** the hoverboy's own flight (its stand-in drives in the box), and the targets' goals and firing.
+- **Job targets** carry their MISSIL weapons, re-pick goals as the original and fire the front gun at the cab when it is their goal.
+- **The hoverboy flies** after the cab or around the box, bobbing, with JCITY homing missiles every 4 s. JobTargetTest checks both.
+- **Still not ported:** the hoverboy's boarder sprite and its wall collisions in flight.
 
 ## Decomp follow-up 3: weapons, enemies, dash details (2026-11-29)
 Prompt: `Prompts/DECOMP_FOLLOWUP3.md`. Decoded in DECOMP_LOG "follow-up 3"; the actor handlers were decompiled headless (method there).

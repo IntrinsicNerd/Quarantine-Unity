@@ -1448,7 +1448,16 @@ Word 2 is the maximum ammo, word 3 the ammo price.
   - **Port:** one ±25 m box 25 m ahead of the cab destroys every car in it (shortcut: the wave doesn't sweep forward).
 - **Road-following** (ported, `WeaponSystem.FollowLane`): the remote bomber, multi-target and roller mine head for the end of their lane edge and take the traffic's next edge (shortcut: node to node). Once they lock a car, they home.
 - **Job targets drive** (attack mode 6, `0x46E48`; ported, `TrafficSystem.SetJobBox`): they drive the lanes inside the job box grown by 2 cells. Shortcut: no goal kinds and no firing at the cab.
-- **The hoverboy's movement:** decoded in ▸ 3, **not ported**. Its stand-in is now a car that drives in the job box.
+- **Job targets' goals and fire** (attack mode 6, `0x46E48`, Verified; ported, `TrafficSystem.JobTargetAttack`):
+  - outside the box the goal is the destination;
+  - inside, a 1 in 32 chance per frame re-picks it among 0 (a random cell), 1 (the destination) and 2 (the cab);
+  - with the cab as its goal and facing it, the target fires its front weapon (`0x227D8`).
+  - The MISSIL actor line's own front gun and rear weapon (`+0x7C` / `+0x7E`, the ENEMY.ENC codes) are now used.
+- **The hoverboy flies** (ported, `TrafficSystem.HoverboyTick`):
+  - it picks its goals as in ▸ 3 and flies at speed 32, bobbing;
+  - in JCITY it fires a homing missile every 4 s;
+  - our numbers: a 144°/s turn, a ±1.2 m bob and a 3 m height;
+  - not ported: the HOVRSET sprite and wall collisions in flight.
 
 ### User checks (follow-up 3, in the running original)
 1. **Mortar:** fire it on a straight road. It should burst in the air at the top of its arc into a spray of bomblets, not on impact.
