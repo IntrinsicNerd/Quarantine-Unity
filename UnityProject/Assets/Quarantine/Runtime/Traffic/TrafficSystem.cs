@@ -426,6 +426,24 @@ namespace Quarantine
             return map.IsRoad(cx, cy);
         }
 
+        // ---------- Road-following shots (follow-up 3: the remote bomber, multi-target and roller mine use the cars' lane routines) ----------
+        /// <summary>The outgoing lane edge of the node nearest p that best matches fwd, or -1.</summary>
+        public int LaneEdgeAlong(Vector3 p, Vector3 fwd)
+        {
+            int n = Ready ? NearestNode(p) : -1;
+            if (n < 0) return -1;
+            int best = -1; float bd = -2;
+            for (int k = outStart[n]; k < outStart[n + 1]; k++)
+            {
+                var d = nodePos[edgeTo[outList[k]]] - nodePos[n]; d.y = 0;
+                float dot = Vector3.Dot(d.normalized, new Vector3(fwd.x, 0, fwd.z).normalized);
+                if (dot > bd) { bd = dot; best = outList[k]; }
+            }
+            return best;
+        }
+        /// <summary>Where lane edge e ends.</summary>
+        public Vector3 LaneEnd(int e) => nodePos[edgeTo[e]];
+
         // ---------- Fare destinations (step 17) ----------
         /// <summary>The lane node nearest to p (horizontal) in an island big enough for cars, or -1.</summary>
         public int NearestNode(Vector3 p)

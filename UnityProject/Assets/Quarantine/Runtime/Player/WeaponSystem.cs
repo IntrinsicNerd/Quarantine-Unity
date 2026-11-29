@@ -32,6 +32,8 @@ namespace Quarantine
             /// <summary>Follow-up 3: homing. A car within LockRange inside a 30° cone ahead becomes the target; then the shot turns toward
             /// it at Turn degrees per second (≥ 720 = straight at it). 0 = flies straight.</summary>
             public float Turn, LockRange;
+            /// <summary>Follows the lanes (the cars' corner and junction routines) until it locks a target.</summary>
+            public bool FollowRoad;
             public int MaxAmmo;
             public string Sound;
         }
@@ -76,6 +78,7 @@ namespace Quarantine
             public Kind kind; public float radius, splash;
             public float vy, gravity; public bool burst;
             public float turn, lockRange; public TrafficSystem.Car target;
+            public int lane = -1;
         }
         public sealed class Fx { public GameObject go; public DirectionalBillboard bb; public bool active; public float age, life; }
 
@@ -350,6 +353,7 @@ namespace Quarantine
             var p = Take(weaponAnim[look]);
             p.enemy = false; p.weapon = look; p.damage = w.Damage; p.life = w.Life; p.age = 0; p.speed = w.Speed; p.dir = f;
             p.kind = w.Kind; p.radius = w.Radius; p.splash = w.Splash; p.vy = w.Up; p.gravity = w.Gravity; p.burst = w.Burst; p.turn = w.Turn; p.lockRange = w.LockRange; p.target = null;
+            p.lane = w.FollowRoad && traffic != null ? traffic.LaneEdgeAlong(p.pos, p.dir) : -1;
             if (from.HasValue) p.pos = from.Value;
             else if (w.Kind == Kind.Mine) p.pos = cab.position - f * (cab.tuning.bodySize.z / 2 + 1.5f) - Vector3.up * cab.tuning.rideHeight;
             else p.pos = cab.position + f * (cab.tuning.bodySize.z / 2 + 0.5f) - Vector3.up * 0.3f;
@@ -368,8 +372,8 @@ namespace Quarantine
         /// <summary>
         /// The campaign item in a row: decoded damage (GAME.ENC word 1), max ammo (word 2) and reload (DS:7038, twelfths of a second)
         /// on one of step 18's six stand-in looks; <paramref name="look"/> is that stand-in's index (sprite, sound). Follow-up 3 ▸ 1
-        /// decoded each item's speed, life, arc and hit; the switch below uses them. shortcut: road-following and the Shocker's push
-        /// aren't ported (the photon charge, spike fan and missile homing are handled outside this table).
+        /// decoded each item's speed, life, arc and hit; the switch below uses them. The photon charge, spike fan, Shocker, homing and
+        /// road-following are handled outside this table.
         /// </summary>
         public static Weapon CampaignWeapon(int row, int col, ShopTables.Entry e, out int look)
         {
@@ -383,8 +387,8 @@ namespace Quarantine
             Weapon w;
             // Slot = row × 5 + column, decoded in DECOMP_LOG "follow-up 3 ▸ 1" (Verified unless noted). Speeds are the EXE's speed values
             // × 0.75 m/s (12 v units/s, 16 units/m); climbs and drops are raw units per frame at 20 fps × 1.25 m/s; the arc's +1 per
-            // 1/12 s tick is 15 m/s². Damage is word 1 of the fitted item (0x2E1F8, by row) unless noted. shortcut: road-following isn't
-            // ported (the bomber, multi and roller fly straight until they lock); hitscans are fast bullets.
+            // 1/12 s tick is 15 m/s². Damage is word 1 of the fitted item (0x2E1F8, by row) unless noted. The bomber, multi and roller follow the
+            // lanes until they lock (FollowLane); hitscans are fast bullets.
             const float Ms = 0.75f, Climb = 1.25f, Arc = 15f;
             switch (row * 5 + col)
             {
@@ -415,9 +419,9 @@ namespace Quarantine
                 // Targeted: once a car is within ±24 cells·32 units (48 m) it fires straight at it (0x2817C → 0x285E0).
                 case 11: w = Like(Kind.Missile, 10 * Twelfth, splash: 0, life: 11.3f); w.Speed = 48 * Ms; w.Turn = 720; w.LockRange = 48; break;
                 // Remote bomber: a car in the box ahead (0x28050: ±6, 2–10 × 32 units) gets its 3 bombs (0x288BC): a hit there.
-                case 12: w = Like(Kind.Missile, 10 * Twelfth, splash: 0, life: 7.5f); w.Speed = 96 * Ms; w.Turn = 720; w.LockRange = 20; break;
+                case 12: w = Like(Kind.Missile, 10 * Twelfth, splash: 0, life: 7.5f); w.Speed = 96 * Ms; w.Turn = 720; w.LockRange = 20; w.FollowRoad = true; break;
                 // Multi-target: locks a car in the same box, then turns toward it at F9A0[12] (144°/s, 0x169AC(12)).
-                case 13: w = Like(Kind.Missile, 10 * Twelfth, splash: 0, life: 7.5f); w.Speed = 96 * Ms; w.Turn = 144; w.LockRange = 20; break;
+                case 13: w = Like(Kind.Missile, 10 * Twelfth, splash: 0, life: 7.5f); w.Speed = 96 * Ms; w.Turn = 144; w.LockRange = 20; w.FollowRoad = true; break;
                 // Row 3, mines (0x238B0). Hover mine (0x23B10 → 0x23A08): speed 90 for up to 90 frames, follows the floor, blows on contact.
                 case 15: w = Like(Kind.Missile, 10 * Twelfth, splash: 0, life: 90 * Frame); w.Speed = 90 * Ms; break;
                 // Matter disruptor (0x24014 → 0x23DF0): speed 80, armed 5 s; contact kills outright (0x23DF0 sets hit points 0).
@@ -425,7 +429,7 @@ namespace Quarantine
                 // Spike mine (0x23D04 → 0x23BD0): three at −16°, 0°, +16°, speed 90 for 24 frames, then they wait 3.75 s (single here).
                 case 17: w = Like(Kind.Mine, 10 * Twelfth, splash: 0, life: 3.75f); break;
                 // Roller mine (0x24934 → 0x2452C): follows the roads with the traffic AI at 80 for 7.5 s (straight here).
-                case 18: w = Like(Kind.Missile, 10 * Twelfth, splash: 0, life: 7.5f); w.Speed = 80 * Ms; break;
+                case 18: w = Like(Kind.Missile, 10 * Twelfth, splash: 0, life: 7.5f); w.Speed = 80 * Ms; w.FollowRoad = true; break;
                 // Row 4. Power saw (0x2DE50 + 0x2E240): held; 1 fuel per 9 frames; a 0x60-unit probe ahead (box 0x28): people die,
                 // cars lose DS:2652 (= the saw's own word 1) per frame.
                 case 20: w = Like(Kind.HoodGun, Frame, life: 6f / 96f); break;
@@ -584,6 +588,7 @@ namespace Quarantine
                 return;
             }
             if (p.turn > 0 && traffic != null) Home(p, dt);
+            if (p.lane >= 0 && p.target == null && traffic != null) FollowLane(p);
             var a = p.pos;
             float full = p.speed * dt, len = full;
             bool wall = WallHit(a, p.dir, len, out float wallDist);
@@ -625,6 +630,21 @@ namespace Quarantine
             p.pos = b;
             if (p.life <= 0) { if (p.splash > 0) Detonate(p, b); else Release(p); return; }
             Place(p);
+        }
+
+        /// <summary>Heads for the end of the current lane edge; near it, takes the traffic's next edge there (a random turn at a
+        /// junction, as the cars). Height is kept. shortcut: aims node to node instead of the original's lane offsets and turn rates.</summary>
+        void FollowLane(Shot p)
+        {
+            var end = traffic.LaneEnd(p.lane);
+            var d = end - p.pos; d.y = 0;
+            if (d.magnitude < Mathf.Max(2f, p.speed * 0.06f))
+            {
+                p.lane = traffic.NextLaneEdge(p.lane);
+                if (p.lane < 0) return;
+                d = traffic.LaneEnd(p.lane) - p.pos; d.y = 0;
+            }
+            if (d.sqrMagnitude > 1e-4f) p.dir = new Vector3(d.normalized.x, p.dir.y, d.normalized.z).normalized;
         }
 
         void Home(Shot p, float dt)

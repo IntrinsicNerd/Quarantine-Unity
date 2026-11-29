@@ -141,8 +141,20 @@ namespace Quarantine.Editor
                 return ws.TargetHits > hits;
             }
             bool homed = Shoot(1), straight = Shoot(0);
-            bool ok = homed && !straight;
-            log.AppendLine($"  homing: targeted missile hit {homed}, straight ballistic hit {straight} → {(ok ? "PASS" : "FAIL")}");
+            // The roller mine (row 3 item 4) follows the lanes: it takes several lane edges.
+            Settle(1);
+            var rw = WeaponSystem.CampaignWeapon(3, 3, shop.Weapon(3, 3), out int rlook);
+            rw.Damage = 0; rw.LockRange = 0;
+            int before = ws.shots.Count;
+            var lane0 = new Vector3(car.fwd.x, 0, car.fwd.z).normalized;
+            launch.Invoke(ws, new object[] { rw, rlook, car.pos + lane0 * 10f + Vector3.up, lane0 });
+            WeaponSystem.Shot roller = null;
+            foreach (var p in ws.shots) if (p.active && p.lane >= 0) roller = p;
+            var lanes = new System.Collections.Generic.HashSet<int>();
+            for (float s = 0; s < 3 && roller != null && roller.active; s += Dt) { ws.Tick(Dt); if (roller.lane >= 0) lanes.Add(roller.lane); }
+            bool follows = roller != null && lanes.Count >= 3;
+            bool ok = homed && !straight && follows;
+            log.AppendLine($"  homing: targeted missile hit {homed}, straight ballistic hit {straight}; roller took {lanes.Count} lane edges → {(ok ? "PASS" : "FAIL")}");
             return ok;
         }
 
