@@ -55,7 +55,8 @@ namespace Quarantine
             Wayfinder.LoadLabels(g);
             if (g.Has("WHEELSPR.SPR")) wheelGlyphs = g.GetSprite("WHEELSPR.SPR").Frames.ConvertAll(f => (f.Width, f.Height, f.Width % 4 == 0 ? f.Deplanarize() : f.Pixels)).ToArray();
             if (g.Has("RADAR2.SPR")) radarSprites = g.GetSprite("RADAR2.SPR").Frames.ConvertAll(f => (f.Width, f.Height, f.Width % 4 == 0 ? f.Deplanarize() : f.Pixels)).ToArray();
-            if (g.Has(FareFile)) fareGlyphs = g.GetSprite(FareFile).Frames.ConvertAll(f => (f.Width, f.Height, f.Deplanarize())).ToArray();
+            if (g.Has("WAVE.SPR")) waveGlyphs = g.GetSprite("WAVE.SPR").Frames.ConvertAll(f => (f.Width, f.Height, f.Width % 4 == 0 ? f.Deplanarize() : f.Pixels)).ToArray();
+            if (g.Has(FareFile)) fareGlyphs =g.GetSprite(FareFile).Frames.ConvertAll(f => (f.Width, f.Height, f.Deplanarize())).ToArray();
             // 2026-11-28: the weapon screen's icons (CWICON1-4.SPR, planar, the weapons shop's WEAPKING.IMG palette) and the vidcom.
             try
             {
@@ -88,7 +89,13 @@ namespace Quarantine
         /// alternate frames while a nitro runs (0x2E424). Steering is the cab's −1..1 × 400 (Likely the scale).</summary>
         public int ArmourType, NitroCount = -1, Steering;
         public bool NitroBlink;
-        (int w, int h, byte[] px)[] wheelGlyphs;
+        (int w, int h, byte[] px)[] wheelGlyphs, waveGlyphs;
+        /// <summary>Drowning (DECOMP_LOG follow-up 4, Verified): while DS:8A6C = 1 the renderer (0x41176) blits WAVE.SPR (3 planar frames
+        /// of 160×20) at x 160 (frame t % 3) and x 0 (frame (t + 1) % 3), top y = 100 + 2 × (floor − cab z), i.e. 100 − 2 × the units
+        /// sunk, while 0 &lt; y &lt; 180. t is the timer word DS:937D4 (its rate Unknown). -1 = no waves. Drawn only over the windscreen:
+        /// the dash on top is Likely.</summary>
+        public int WaveTop = -1, WaveTick;
+        public static int WaveTopFor(float unitsSunk) { int y = 100 - Mathf.RoundToInt(2 * unitsSunk); return y > 0 && y < 180 ? y : -1; }
         public static int WheelFrame(int v) => v < -350 ? 0 : v < -210 ? 1 : v < -70 ? 2 : v < 351 ? (v < 211 ? (v > 70 ? 4 : 3) : 5) : 6;
         /// <summary>The passenger on the vidcom (portrait indices and their colours), null = empty screen.</summary>
         public (int W, int H, byte[] Px, Func<int, Color32> Colour)? Vidcom;
@@ -223,11 +230,25 @@ namespace Quarantine
             int centiKm = fare.HasValue ? Mathf.Clamp(Mathf.RoundToInt(fare.Value.km * 100), 0, 9999) : 0;
             int left = fare.HasValue ? Mathf.Clamp(fare.Value.secondsLeft, 0, 99 * 60 + 59) : 0;
             hoodAmmo = Mathf.Clamp(hoodAmmo, 0, 999); specialAmmo = Mathf.Clamp(specialAmmo, 0, 999); battery = Mathf.Clamp(battery, 0, 99);
-            string key = $"{ArmourType} {NitroCount} {NitroBlink} {WheelFrame(Steering)} {ArmourPoints} {CdTrack} {WeaponIcon} {(Vidcom.HasValue ? VidcomId : -1)} {hoodAmmo} {specialAmmo} {battery} {hp} {kmh} {money} {minutes} {heading} {blinkOff} {radar?.Count ?? 0} {radarHash} {fare.HasValue} {centiKm} {fare?.arrow} {fare?.timer} {fare?.label} {left} {uziFlash}";
+            string key = $"{WaveTop} {WaveTick % 3} {ArmourType}{NitroCount} {NitroBlink} {WheelFrame(Steering)} {ArmourPoints} {CdTrack} {WeaponIcon} {(Vidcom.HasValue ? VidcomId : -1)} {hoodAmmo} {specialAmmo} {battery} {hp} {kmh} {money} {minutes} {heading} {blinkOff} {radar?.Count ?? 0} {radarHash} {fare.HasValue} {centiKm} {fare?.arrow} {fare?.timer} {fare?.label} {left} {uziFlash}";
             if (key == lastReadouts) return;
             lastReadouts = key;
 
             var px = (Color32[])basePx.Clone();
+            if (WaveTop > 0 && waveGlyphs != null && waveGlyphs.Length >= 3)
+                for (int s = 0; s < 2; s++)
+                {
+                    var (w, h, src) = waveGlyphs[(WaveTick + s) % 3];
+                    int x0 = s == 0 ? 160 : 0;
+                    for (int gy = 0; gy < h; gy++)
+                        for (int gx = 0; gx < w; gx++)
+                        {
+                            int i = src[gy * w + gx], X = x0 + gx, Y = WaveTop + gy;
+                            if (i == 0 || X >= Texture.width || Y >= Texture.height) continue;
+                            int k = (Texture.height - 1 - Y) * Texture.width + X;
+                            if (basePx[k].a == 0) px[k] = new Color32(palette[i * 4], palette[i * 4 + 1], palette[i * 4 + 2], 255);
+                        }
+                }
             PutFrom(radarSprites, Mathf.Clamp(ArmourType, 0, 3), 240, 5); // under the integrity digits, which sit in its screen
             void Put(int frame, int x, int y)
             {
@@ -421,6 +442,8 @@ namespace Quarantine
             NitroCount = CampaignState.Active ? CampaignState.Current.repairStock[3] : -1;
             NitroBlink = cab != null && cab.NitroActive && Time.frameCount % 2 == 0;
             Steering = cab != null ? Mathf.RoundToInt(cab.steering * 400f) : 0;
+            WaveTop = cab != null && rig.damage != null && rig.damage.Sinking ? WaveTopFor(cab.sinkOffset * QuarantineWorld.EngineUnitsPerMetre) : -1;
+            WaveTick = Mathf.FloorToInt(Time.time * 20f); // shortcut: the timer word's rate is Unknown; 20 Hz (tuning.originalFrameRate)
             if (music == null && rig != null) music = rig.GetComponent<MusicPlayer>();
             var playing = music != null && music.Library != null ? music.Library.Current : null;
             CdTrack = playing != null && playing.Cd != null ? playing.Cd.Number : 0;

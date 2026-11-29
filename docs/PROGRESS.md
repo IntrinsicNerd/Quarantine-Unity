@@ -1,5 +1,13 @@
 # Progress
 
+## Decomp follow-up 4: hoverboy hit points, drowning waves (2026-11-29)
+- **Hoverboy hit points:** they come from the job record (350 in PCITY, 250 in JCITY), not 20. `JobSystem` case 8; `CampaignTest.JobsBatch` checks it (PASS).
+- **Drowning waves:** WAVE.SPR is the water rising over the windscreen while the cab sinks: two 160×20 strips, animated over 3 frames, rising from mid-screen to the top (`CockpitOverlay.WaveTop`). `CrashTest.DrownBatch` checks it in PCITY and WCITY (PASS).
+- **Unverified:**
+  - the waves' animation rate (20 Hz, ours);
+  - whether the dash covers them (we draw them on the windscreen only).
+- **Also:** the reload table DS:7038 was already decoded and ported. `upscale_textures.ps1` now works from a worktree.
+
 ## Enemy volleys and bomb trails decoded (2026-11-29)
 - **Volley:** 2 bullets on frames 2 and 6, from alternating ±20° muzzles, then 10 s before the next.
 - **Bomb trail:** 3 backward bullets on frames 0, 5 and 10, then 1–2.9 s.
@@ -19,7 +27,7 @@
   - Original stays the default.
 - **Not covered:** sprites (cars, people, objects, the dash) stay original.
 - **Verified:** `UpscaleTest` (new) PASS, using hand-made PNGs: the layers are 256×256, the centre thirds are used the right way up, and the ×4 fallback works. The CLI export writes 1,062 surfaces (KCITY 195).
-- **Not run yet:** the script itself (it needs the download) and the look in play.
+- **Run (2026-11-29):** the script upscaled every district (KCITY 195 surfaces, PCITY 87, 768×768 each). The look in play is not checked yet.
 
 ## Original side views (2026-11-29, user request)
 - With the Original HUD, F1 / F3 now always show the original's door frame (LDOOR35, mirrored on the right; 0x31E08 shows it for views 0 and 1 whatever is fitted) with the dash's DOS camera framing; the Uzi and crosshair only with the side arm (33 / 50 cal). With the Clean HUD the side views keep the clean HUD (and the Uzi with the side arm). H switches, as for the dash. "Stretch dashboard to screen width" stretches the frame too.

@@ -1060,7 +1060,7 @@ Prompt: `Prompts/DECOMP_FOLLOWUP2.md`. Addresses are linear (DS:xxxx = 0x80000 +
 - **The frame rate:** `game_main` takes a sample every 4 frames of 280 / (5 × t) (t = DS:137D2, the timer ticks over those frames). A sample with t = 0 counts as 70, so the measured fps tops out at 70 (the recompilation project's "70 fps clamp"). The main loop has no frame limiter (Likely).
 
 ### 3. Water (Verified; ported, `CabDamage.CheckWater`)
-- **The start:** in the same routine, when the cab is not hopping, settles on its floor, the cab cell's class is 0x10 (16) and DS:8A6C = 0, it sets DS:8A6C = 1 and loads WAVE.SPR. Where WAVE.SPR is drawn is Unknown.
+- **The start:** in the same routine, when the cab is not hopping, settles on its floor, the cab cell's class is 0x10 (16) and DS:8A6C = 0, it sets DS:8A6C = 1 and loads WAVE.SPR. WAVE.SPR is drawn as the drowning overlay (follow-up 4).
 - **Each frame after that:**
   - floor2 = `0x41594(x, z)` (a BLK floor search) − 20;
   - once floor2 is above the cab: stop the CD audio, DS:8A6C = 2, the drift DS:13418 = 0;
@@ -1399,7 +1399,7 @@ Word 2 is the maximum ammo, word 3 the ammo price.
 - **PICK UP:** confirmed. Every waiting fare's handler (`0x1FA7C`) writes its position each frame, and the last one updated wins.
 
 ### 6. Water and class 17
-- **WAVE.SPR** (DS:8ED40) is read only near `0x411EC`, in the sprite renderer (not a defined function). Likely the splash under the cab; not traced further.
+- **WAVE.SPR**: the drowning overlay, decoded in follow-up 4.
 - **Class 17:** no other use found beyond block 113's fast recharge (Unknown).
 
 ### 7. Cheats
@@ -1465,6 +1465,14 @@ Word 2 is the maximum ammo, word 3 the ammo price.
 
 ### Follow-up 4 (2026-11-29)
 - **Hoverboy hit points** (Verified; ported, `JobSystem` case 8): `job_spawn_hoverboy_rival` (`0x13460`) sets hp = `DS:1314C`, which `load_missil_job_record` fills with the MISSIL record's value after the target count. The kind-8 records: PCITY record 6 = 60, 41, 47, 21, 25, 500, 10, **350**; JCITY record 2 = 60, 29, 33, 57, 61, 500, 10, **250**. The spawn also sets message 11, map label 10 (FLY BOSS), state 5, a 5:00 clock, a 0x18 × 0x20 box and scale 0x200.
+
+- **The drowning waves** (Verified; ported, `CockpitOverlay.WaveTop`):
+  - `update_player_vertical_motion` loads `wave.spr` (the string at DS:82B00) into the scratch buffer DS:9334C (pointer kept in DS:8ED40) when DS:8A6C goes to 1;
+  - the renderer (`0x41176`, no defined function), while DS:8A6C ≠ 0, takes depth = floor (`0x41594`) − cab z and y = 100 + 2 × depth. Sinking adds to z, so y = 100 − 2 × the units sunk;
+  - while 0 < y < 180 it blits two frames with the transparent mode-X blit `0x3E88C` (EAX bank, EDX frame, EBX x, ECX y, a pushed screen): frame t % 3 at x 160 and (t + 1) % 3 at x 0, where t is the timer word DS:937D4 (the FLI player paces by it; its rate is Unknown).
+  - The file has 3 planar frames of 160 × 20 (7 + 3 × 3200 = 9607 bytes), so the strip spans the screen and rises from mid-screen to the top over the 25 frames of the sink.
+  - **Port:** drawn into the dash texture over the windscreen only (Likely: the dash covers it); t runs at 20 Hz (shortcut).
+- **Reload table DS:7038:** already decoded (cab weapons ▸ firing) and ported in `WeaponSystem`; nothing new.
 
 ### User checks (follow-up 3, in the running original)
 1. **Mortar:** fire it on a straight road. It should burst in the air at the top of its arc into a spray of bomblets, not on impact.

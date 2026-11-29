@@ -68,11 +68,24 @@ namespace Quarantine.Editor
                         float top = cab.position.y;
                         dmg.Step(0.01f);
                         bool sinking = dmg.Sinking && !dmg.Drowned; // follow-up 2 ▸ 3: 2 units per frame, ends 50 units under
-                        float secs = 0;
-                        for (; secs < 5 && !dmg.Drowned; secs += 0.05f) { dmg.Step(0.05f); Physics.SyncTransforms(); cab.Advance(0.05f, new HovercabInput()); }
+                        float secs = 0; int waveTop = -1, wavePx = 0;
+                        if (rig.cockpit != null && !rig.cockpit.Loaded) rig.cockpit.Load(g);
+                        for (; secs < 5 && !dmg.Drowned; secs += 0.05f)
+                        {
+                            dmg.Step(0.05f); Physics.SyncTransforms(); cab.Advance(0.05f, new HovercabInput());
+                            if (waveTop < 0 && secs >= 0.5f && rig.cockpit != null && rig.cockpit.ReadoutsLoaded && !dmg.Drowned)
+                            {
+                                // Follow-up 4: WAVE.SPR rises over the windscreen while sinking (top y = 100 − 2 × units sunk).
+                                rig.cockpit.RefreshReadouts(); waveTop = rig.cockpit.WaveTop;
+                                var tex = rig.cockpit.Texture; var now = tex.GetPixels32();
+                                var bare = CockpitOverlay.BuildTexture(g.GetImg(CockpitOverlay.DashFile), CockpitOverlay.WindowIndex).GetPixels32();
+                                for (int k = 0; k < now.Length; k++) if (bare[k].a == 0 && now[k].a != 0) wavePx++;
+                            }
+                        }
                         float sunk = top - cab.position.y, expectSecs = CabDamage.SinkDepthUnits / CabDamage.SinkUnitsPerFrame / t.tuning.originalFrameRate;
-                        drowned = sinking && dmg.Drowned && dmg.IsWrecked && dmg.Integrity == 0 && Mathf.Abs(secs - expectSecs) < 0.1f;
-                        log.AppendLine($"  {stem}: sank {sunk:0.00} m in {secs:0.00} s (expect {expectSecs:0.00} s)");
+                        bool waves = waveTop > 0 && waveTop < 100 && wavePx > 1000;
+                        drowned = sinking && dmg.Drowned && dmg.IsWrecked && dmg.Integrity == 0 && Mathf.Abs(secs - expectSecs) < 0.1f && waves;
+                        log.AppendLine($"  {stem}: sank {sunk:0.00} m in {secs:0.00} s (expect {expectSecs:0.00} s); waves at 0.5 s: top y {waveTop}, {wavePx} windscreen px {waves}");
                     }
                     bool ok = roadSafe && (expectWater ? water.HasValue && drowned && offSafe : waterCells == 0);
                     pass &= ok;
