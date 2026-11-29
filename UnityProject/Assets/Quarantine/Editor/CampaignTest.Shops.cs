@@ -138,7 +138,12 @@ namespace Quarantine.Editor
                 }
                 bool picking = picks >= 2 && inSector == picks && way.Resolve(out _, out int lbl) && lbl == (way.Picked == Campaign.BayType.Exit ? Wayfinder.Exit : way.Picked == Campaign.BayType.Repair ? Wayfinder.Repair : Wayfinder.Weapon);
                 sb.Append($", map picks {picks} ({inSector} in sector) {picking}");
-                bool extras = photon && spikes && armed && disarmed && picking;
+                // The Shocker destroys the cars in its box ahead (0x1A5E8) for one charge.
+                st.weaponItem[0] = 4; st.weaponAmmo[0] = 5; st.selectedWeapon = 0;
+                int hits0 = ws.TargetHits; Hold(1, true); Hold(35, false);
+                bool shocker = st.weaponAmmo[0] == 4 && ws.ShotsFired > shots0;
+                sb.Append($", shocker charge used {shocker} (cars in its box: {ws.TargetHits - hits0})");
+                bool extras = photon && spikes && armed && disarmed && picking && shocker;
                 ok &= extras;
                 sb.Append($"; photon held {held} fired ×3 {photon}, spikes {spikes}, bumper arm/disarm {armed}/{disarmed}");
             }

@@ -43,6 +43,7 @@ namespace Quarantine.Editor
                 pass &= OffAndAmmo();
                 pass &= ReturnFire(g);
                 pass &= Lobbed(g);
+                pass &= Homing(g);
                 string outDir = BatchArgs.Get("-outDir");
                 if (!string.IsNullOrEmpty(outDir)) Stills(outDir);
                 pass &= Soak(minutes);
@@ -114,6 +115,34 @@ namespace Quarantine.Editor
                 log.AppendLine($"  lobbed {name}: up {w.Up:0.0} m/s, gravity {w.Gravity}, ended after {tEnd:0.00} s, rose {peak - y0:0.00} m, blasts +{ws.Blasts - blasts} → {(good ? "PASS" : "FAIL")}");
                 ok &= good;
             }
+            return ok;
+        }
+
+        /// <summary>Follow-up 3: the targeted missile, fired 20° off a car 15 m away, locks and hits it; a straight ballistic one misses.</summary>
+        static bool Homing(GameData g)
+        {
+            var shop = ShopTables.Read(System.IO.File.ReadAllBytes(g.PathOf("GAME.ENC")), System.IO.File.ReadAllBytes(g.PathOf("BSTOCK.ENC")));
+            var launch = typeof(WeaponSystem).GetMethod("Launch", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+            TrafficSystem.Car car = null;
+            foreach (var c in t.cars) if (c.active && !c.parked) { car = c; break; }
+            if (car == null) { log.AppendLine("  homing: no car → FAIL"); return false; }
+            bool Shoot(int col)
+            {
+                Settle(1);
+                var w = WeaponSystem.CampaignWeapon(2, col, shop.Weapon(2, col), out int look);
+                w.Damage = 0; // aim test only: keep the car
+                var target = car.pos + Vector3.up * 1f;
+                var lane = new Vector3(car.fwd.x, 0, car.fwd.z).normalized;
+                var from = target - lane * 15f;                          // 15 m behind it in its lane
+                var dir = Quaternion.Euler(0, 20, 0) * lane;             // aimed 20° off
+                int hits = ws.TargetHits;
+                launch.Invoke(ws, new object[] { w, look, from, dir });
+                for (float s = 0; s < 2 && ws.TargetHits == hits; s += Dt) ws.Tick(Dt);
+                return ws.TargetHits > hits;
+            }
+            bool homed = Shoot(1), straight = Shoot(0);
+            bool ok = homed && !straight;
+            log.AppendLine($"  homing: targeted missile hit {homed}, straight ballistic hit {straight} → {(ok ? "PASS" : "FAIL")}");
             return ok;
         }
 

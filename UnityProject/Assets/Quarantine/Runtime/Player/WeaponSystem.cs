@@ -29,6 +29,9 @@ namespace Quarantine
             /// <summary>Follow-up 3: initial climb (m/s, + up) and gravity (m/s², pulls down); Burst = blow up at the top of the arc.</summary>
             public float Up, Gravity;
             public bool Burst;
+            /// <summary>Follow-up 3: homing. A car within LockRange inside a 30° cone ahead becomes the target; then the shot turns toward
+            /// it at Turn degrees per second (≥ 720 = straight at it). 0 = flies straight.</summary>
+            public float Turn, LockRange;
             public int MaxAmmo;
             public string Sound;
         }
@@ -72,6 +75,7 @@ namespace Quarantine
             /// <summary>Step 26: per shot, so a campaign item can differ from the stand-in it borrows its look from.</summary>
             public Kind kind; public float radius, splash;
             public float vy, gravity; public bool burst;
+            public float turn, lockRange; public TrafficSystem.Car target;
         }
         public sealed class Fx { public GameObject go; public DirectionalBillboard bb; public bool active; public float age, life; }
 
@@ -345,7 +349,7 @@ namespace Quarantine
             var cab = rig.cab; var f = along ?? cab.Forward;
             var p = Take(weaponAnim[look]);
             p.enemy = false; p.weapon = look; p.damage = w.Damage; p.life = w.Life; p.age = 0; p.speed = w.Speed; p.dir = f;
-            p.kind = w.Kind; p.radius = w.Radius; p.splash = w.Splash; p.vy = w.Up; p.gravity = w.Gravity; p.burst = w.Burst;
+            p.kind = w.Kind; p.radius = w.Radius; p.splash = w.Splash; p.vy = w.Up; p.gravity = w.Gravity; p.burst = w.Burst; p.turn = w.Turn; p.lockRange = w.LockRange; p.target = null;
             if (from.HasValue) p.pos = from.Value;
             else if (w.Kind == Kind.Mine) p.pos = cab.position - f * (cab.tuning.bodySize.z / 2 + 1.5f) - Vector3.up * cab.tuning.rideHeight;
             else p.pos = cab.position + f * (cab.tuning.bodySize.z / 2 + 0.5f) - Vector3.up * 0.3f;
@@ -364,8 +368,8 @@ namespace Quarantine
         /// <summary>
         /// The campaign item in a row: decoded damage (GAME.ENC word 1), max ammo (word 2) and reload (DS:7038, twelfths of a second)
         /// on one of step 18's six stand-in looks; <paramref name="look"/> is that stand-in's index (sprite, sound). Follow-up 3 ▸ 1
-        /// decoded each item's speed, life, arc and hit; the switch below uses them. shortcut: homing, road-following, the photon
-        /// charge, the three spike mines and the Shocker's push aren't ported.
+        /// decoded each item's speed, life, arc and hit; the switch below uses them. shortcut: road-following and the Shocker's push
+        /// aren't ported (the photon charge, spike fan and missile homing are handled outside this table).
         /// </summary>
         public static Weapon CampaignWeapon(int row, int col, ShopTables.Entry e, out int look)
         {
@@ -379,8 +383,8 @@ namespace Quarantine
             Weapon w;
             // Slot = row × 5 + column, decoded in DECOMP_LOG "follow-up 3 ▸ 1" (Verified unless noted). Speeds are the EXE's speed values
             // × 0.75 m/s (12 v units/s, 16 units/m); climbs and drops are raw units per frame at 20 fps × 1.25 m/s; the arc's +1 per
-            // 1/12 s tick is 15 m/s². Damage is word 1 of the fitted item (0x2E1F8, by row) unless noted. shortcut: homing, road-following
-            // and charging aren't ported (those items fly straight); hitscans are fast bullets.
+            // 1/12 s tick is 15 m/s². Damage is word 1 of the fitted item (0x2E1F8, by row) unless noted. shortcut: road-following isn't
+            // ported (the bomber, multi and roller fly straight until they lock); hitscans are fast bullets.
             const float Ms = 0.75f, Climb = 1.25f, Arc = 15f;
             switch (row * 5 + col)
             {
@@ -392,7 +396,7 @@ namespace Quarantine
                 case 1: w = Like(Kind.Flamethrower, 6 * Twelfth, life: 5); w.Speed = 112 * Ms; w.Up = -1 * Climb; break;
                 // Shocker (0x297BC): damage word 0; a 512-unit box carried with the cab, a white flash (0x354B4), sparks. How it pushes
                 // or hurts is Unknown: plasma stand-in.
-                case 3: w = Like(Kind.Plasma, 0.6f, damage: 15); break;
+                case 3: w = Like(Kind.Plasma, 0.6f, damage: 0); break; // fired by FireCampaign's own case (the wave's box kill)
                 // Row 1, hood (0x29840). Gel lobber (0x29B94 → 0x299B8): speed 48, starts 4 units/frame up, +1 per tick to 17 down;
                 // bursts on what it hits or splats on the floor; sound 7.
                 case 5: w = Like(Kind.Missile, 5 * Twelfth, splash: 0, life: 10); w.Speed = 48 * Ms; w.Up = 4 * Climb; w.Gravity = Arc; break;
@@ -408,8 +412,12 @@ namespace Quarantine
                 // within 24 units (homing not ported). Remote bomber (0x27E60) and multi-target (0x27EE8) → 0x27A80: follow the roads
                 // with the traffic AI at 96, the bomber bombing the first car ahead, the multi homing on a target (not ported).
                 case 10: w = Like(Kind.Missile, 10 * Twelfth, splash: 0, life: 7.5f); w.Speed = 100 * Ms; break;
-                case 11: w = Like(Kind.Missile, 10 * Twelfth, splash: 0, life: 11.3f); w.Speed = 48 * Ms; break;
-                case 12: case 13: w = Like(Kind.Missile, 10 * Twelfth, splash: 0, life: 7.5f); w.Speed = 96 * Ms; break;
+                // Targeted: once a car is within ±24 cells·32 units (48 m) it fires straight at it (0x2817C → 0x285E0).
+                case 11: w = Like(Kind.Missile, 10 * Twelfth, splash: 0, life: 11.3f); w.Speed = 48 * Ms; w.Turn = 720; w.LockRange = 48; break;
+                // Remote bomber: a car in the box ahead (0x28050: ±6, 2–10 × 32 units) gets its 3 bombs (0x288BC): a hit there.
+                case 12: w = Like(Kind.Missile, 10 * Twelfth, splash: 0, life: 7.5f); w.Speed = 96 * Ms; w.Turn = 720; w.LockRange = 20; break;
+                // Multi-target: locks a car in the same box, then turns toward it at F9A0[12] (144°/s, 0x169AC(12)).
+                case 13: w = Like(Kind.Missile, 10 * Twelfth, splash: 0, life: 7.5f); w.Speed = 96 * Ms; w.Turn = 144; w.LockRange = 20; break;
                 // Row 3, mines (0x238B0). Hover mine (0x23B10 → 0x23A08): speed 90 for up to 90 frames, follows the floor, blows on contact.
                 case 15: w = Like(Kind.Missile, 10 * Twelfth, splash: 0, life: 90 * Frame); w.Speed = 90 * Ms; break;
                 // Matter disruptor (0x24014 → 0x23DF0): speed 80, armed 5 s; contact kills outright (0x23DF0 sets hit points 0).
@@ -444,6 +452,16 @@ namespace Quarantine
             if (row == PhotonRow && col == PhotonCol) { cool = 0; return; } // fires on release (TickPhoton)
             st.weaponAmmo[row]--;
             if (row == ShopTables.RoofGunRow) roofCool = w.Interval; else cool = w.Interval;
+            if (row == 0 && col == 3) // the Shocker: every car in the ±25 m box round the wave is flung away and destroyed
+            {
+                // 0x1A5E8 (follow-up 3, Verified): while DS:13890 is set, a car within 800 units (±400) of the wave actor goes to state 99,
+                // thrown along the wave's heading. shortcut: one box 25 m ahead of the cab instead of the wave sweeping forward.
+                var at = rig.cab.position + rig.cab.Forward * 25f;
+                ShotsFired++;
+                if (traffic != null && traffic.ShootCars(at, at, 25f, 9999f, HitMode.All, destroyed) >= 0) TargetHits++;
+                Explode(); PlayBlast();
+                return;
+            }
             if (row == 3 && col == 2) // spike mines (0x23D04): three for one round, at 0, +16 and −16°, each 24 frames at speed 90 (81 m) ahead
             {
                 foreach (float deg in new[] { 0f, 16f, -16f })
@@ -565,6 +583,7 @@ namespace Quarantine
                 else Animate(p);
                 return;
             }
+            if (p.turn > 0 && traffic != null) Home(p, dt);
             var a = p.pos;
             float full = p.speed * dt, len = full;
             bool wall = WallHit(a, p.dir, len, out float wallDist);
@@ -606,6 +625,27 @@ namespace Quarantine
             p.pos = b;
             if (p.life <= 0) { if (p.splash > 0) Detonate(p, b); else Release(p); return; }
             Place(p);
+        }
+
+        void Home(Shot p, float dt)
+        {
+            if (p.target != null && !p.target.active) p.target = null;
+            if (p.target == null)
+            {
+                float best = p.lockRange * p.lockRange;
+                foreach (var c in traffic.cars)
+                {
+                    if (!c.active) continue;
+                    var d = c.pos - p.pos; d.y = 0;
+                    if (d.sqrMagnitude < best && Vector3.Angle(d, new Vector3(p.dir.x, 0, p.dir.z)) < 30f) { best = d.sqrMagnitude; p.target = c; }
+                }
+                if (p.target == null) return;
+            }
+            var to = p.target.pos - p.pos; to.y = 0;
+            var flat = new Vector3(p.dir.x, 0, p.dir.z);
+            if (to.sqrMagnitude < 1e-4f || flat.sqrMagnitude < 1e-6f) return;
+            var turned = Vector3.RotateTowards(flat.normalized, to.normalized, p.turn * Mathf.Deg2Rad * dt, 0f);
+            p.dir = new Vector3(turned.x, p.dir.y, turned.z).normalized;
         }
 
         /// <summary>Blast: every car, blimp, ped and wall gun within the weapon's splash radius takes its damage.</summary>
