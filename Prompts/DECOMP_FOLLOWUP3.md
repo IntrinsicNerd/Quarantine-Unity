@@ -33,6 +33,7 @@ Today most items fly like one of six stand-ins (`WeaponSystem.CampaignWeapon`, `
 
 ### 3. Enemies
 - **The hoverboy rival** (type 11, behaviour `0x13614`, hp from `DS:314C`, what sets `DS:388A` so a cab contact kills it). Movement, attacks, the "boss strength" ticker updates.
+- **The Parklands boss map glitch** (`docs/BACKLOG.md` B1, reported by players): opening the map during the PCITY boss fight sends the boss's health off the meter and reports him 35 km away, outside the map. Find what `show_city_map` / `handle_city_map_input` write that the boss reads (its actor fields, the wayfinder target `DS:70AE`, the starting hp `DS:A91CC` that BOSS STRENGTH divides by). Say which job is the boss (the hoverboy, kind 8, or another) and what the port must keep apart so it can't happen.
 - **Volley and bomb-trail patterns** (`DS:5B60`, `DS:5C34`, attack modes 4 and 5), ENEMY.ENC damage words 5/7/8, and vehicle sub-states 9 (the `DS:48788` table), 17, 19, 22, 23.
 - **Pedestrian types** not ported: people standing in the road, jaywalkers, armed "psychos" (guns, molotovs), people jumping off buildings. Which actor types and markers they are, and their rules (the port has walkers, hailers, fleers, gunners from markers, and the grenadier).
 
