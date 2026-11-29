@@ -35,9 +35,15 @@ namespace Quarantine
         Color32[] rgba;
         byte[] lastPx;
 
+        /// <summary>draw_city_map_status_panel (follow-up 3 ▸ 5, Verified): opening the map mid-ride shows the passenger's line 3
+        /// at the top (the fare text roles: 0 offer, 1 refused, 2 accepted, 3 the map opened mid-ride, 4 on time, 5 late).</summary>
+        public string RideText { get; private set; }
+
         public void Open()
         {
             if (!Load()) return;
+            var fares = rig != null ? rig.GetComponent<FareSystem>() : null;
+            RideText = CampaignState.Active && fares != null ? fares.RideLine(FareLine.Hurry) : null;
             IsOpen = true; pan = Vector2.zero;
             Time.timeScale = 0f;
             Render();
@@ -232,6 +238,13 @@ namespace Quarantine
             GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), Texture2D.whiteTexture);
             GUI.color = c;
             GUI.DrawTexture(new Rect((Screen.width - w) / 2, (Screen.height - h) / 2, w, h), Frame, ScaleMode.StretchToFill, false);
+            if (!string.IsNullOrEmpty(RideText)) // the original types it at (52, 5) of its status panel; our style
+            {
+                float s = w / 320f;
+                var style = new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(7 * s), wordWrap = true };
+                style.normal.textColor = new Color(1f, 0.85f, 0.3f);
+                GUI.Label(new Rect((Screen.width - w) / 2 + 52 * s, (Screen.height - h) / 2 + 5 * s, 210 * s, 40 * s), RideText, style);
+            }
         }
     }
 }
