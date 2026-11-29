@@ -20,7 +20,7 @@ namespace Quarantine
         public PlayerRig rig;
 
         /// <summary>The original boards when |speed| &lt; 10 (decomp, unit Likely engine units/s): 0.625 m/s, i.e. stopped.</summary>
-        public const float StopSpeed = 10f / QuarantineWorld.EngineUnitsPerMetre;
+        public const float StopSpeed = 10f / 8f; // |speed word| < 10 at 8 velocity units per m/s = 1.25 m/s (0x1FA7C; DECOMP_LOG follow-up 2 ▸ 7)
         /// <summary>Our design: the hailer within this many metres of the cab (the original: the cab in the hailer's marker cell).</summary>
         public const float PickupRadius = 8f;
         /// <summary>Our design: stop within half a cell (16 m) of the destination lane point.</summary>

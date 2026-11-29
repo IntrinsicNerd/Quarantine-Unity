@@ -225,10 +225,12 @@ namespace Quarantine
             {
                 Set(fareHead, riding ? "PASSENGER · DROP OFF" : "FOR HIRE");
                 fareHead.style.color = riding ? Cyan : Dim;
-                Vector3 at = default; bool pickup = !riding && fares.NearestPickup(out at); // the wayfinder's "PICK UP": the nearest waiting fare
+                Vector3 at = default; int wayLabel = 0;
+                var way = rig.GetComponent<Wayfinder>();
+                bool pickup = !riding && way != null && way.Resolve(out at, out wayLabel); // the wayfinder: a waiting fare, a picked bay or the exit
                 Show(fareInfo, riding || pickup);
                 if (riding) Set(fareInfo, $"{fares.DistanceKm:0.00} km   ${fares.Price}");
-                else if (pickup) Set(fareInfo, $"PICK UP {fares.DistanceKmTo(at):0.00} km");
+                else if (pickup) Set(fareInfo, $"{Wayfinder.Labels[wayLabel].Trim()} {fares.DistanceKmTo(at):0.00} km");
                 bool face = riding && show.passenger && fares.PortraitReady;
                 Show(passenger, face);
                 if (face && passengerFor != fares.Boardings) { passengerFor = fares.Boardings; passenger.image = PassengerTexture(); }

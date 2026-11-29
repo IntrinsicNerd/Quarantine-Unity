@@ -164,7 +164,7 @@ namespace Quarantine
         public List<string> musicExcluded = new List<string>(); // track keys ("cd:02", "file:<full path>"), never played
         public List<MusicFolder> musicFolders = new List<MusicFolder>(); // custom music: any number of folders (albums), each scanned with its subfolders
         // Map and radar (step 16)
-        public float radarRange = 150f;        // m, dash radar radius
+        public float radarRange = 44f;         // m, dash radar radius: the original's ~700 units (relative position >> 6 within ±11 px)
         // Steering wheel (step 30, our design): calibrated axes (Settings ▸ Wheel); direct = the cab follows the wheel with no ramp
         public WheelAxis wheelSteer = new WheelAxis(), wheelThrottle = new WheelAxis(), wheelBrake = new WheelAxis();
         public bool wheelDirect = true;

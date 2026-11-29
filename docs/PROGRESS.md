@@ -1,5 +1,16 @@
 # Progress
 
+## Decomp follow-up 2 ports: wayfinder, dash, radar, ticker (2026-11-29)
+**Done** (DECOMP_LOG follow-up 2 ▸ 4 and ▸ 7):
+- **Wayfinder** (`Wayfinder.cs`): the label is the EXE's DS:7114 string (FOR HIRE, REPAIR, WEAPON, PICK UP, EXIT, GANG JOB, HIT CAR, PACKAGE, BOMB JOB, DROP OFF, FLY BOSS, MAD MOB!, ZOMBIES!, TOILETS!, FOOTBALL, ZOO MOB!) drawn in BFONT1 (planar 4×5 glyphs, the 32-px label slot). Targets: a fare's destination (DROP OFF), a job's destination or its live target (job label by kind: our matching by name), with no passenger the bay picked on the map (REPAIR / WEAPON), EXIT once the district's last job is won, else the nearest waiting fare (PICK UP; the original takes the last fare updated). **T** steps a destroy-targets job's wayfinder through its live targets. **Map:** in the campaign with no passenger, Left / Right pick the bay (automatic → REPAIR → WEAPON; the original picks by direction); A / D and Up / Down still pan.
+- **Dash:** the cyan digits under the integrity show the armour's points (the per-type shift table DS:7158 is ambiguous, so the raw points); the "TRK" digit shows the CD track playing; the weapon icon's top-left is the decoded (76, 18), still half size.
+- **Kept on purpose:** the decomp labels the big top-right digits "speed" (DS:1391E >> 18, coloured by integrity), but the reference shots read 100 at rest, which fits integrity points (400 as 16.16 → 100). We keep integrity there; open question. Not ported (the sprite or position isn't settled): the armour icon (240, 5), the nitro count, the steering indicator, and the coordinates in the 150-px-offset frame (CD digit, nitro).
+- **Radar:** the original's 4×4 RADAR2 dots (frame 9 vehicles, 10 waiting fares; the colour-blind option and our fare-destination dot keep the 2×2 dots), default range 44 m (the original's ~700 units; slider 30–500 m; saved settings keep theirs).
+- **Ticker** on the Original dash: the original's 76×7 strip at (4, 42) under the vidcom, stepping one 4-px cell per 1/12 s (48 px/s). Clean HUD and chase view keep the wide band.
+- **Boarding** speed: under 1.25 m/s (|speed word| < 10), was 0.625.
+- The Unity copy of `Quarantine.Formats.dll` was stale after the decomp merge (`ShopTables.ReadAmmoText`, `TrafficMap.Blocks`): re-synced.
+**Verified:** `MapTest.RadarBatch`, `FareTest`, `CampaignTest.JobsBatch`, `DriveTest.SettingsBatch`, `CockpitRenderBatch`, `HopBatch`, `CrashTest.DrownBatch` PASS. **Not checked in play:** the labels and T on the dash, the map bay picking, the ticker strip's look.
+
 ## Decomp follow-up 2: the rules the port was guessing (2026-11-28)
 Prompt: `Prompts/DECOMP_FOLLOWUP2.md`. Decoded in DECOMP_LOG "follow-up 2" (items 1–10; 11 not attempted). One commit per ported item.
 

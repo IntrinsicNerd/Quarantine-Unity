@@ -190,7 +190,7 @@ namespace Quarantine
             panel.Add(Slider("Draw distance (m)", s.drawDistance, 100, 20000, v => { s.drawDistance = v; Changed(); }));
             panel.Add(Enum("HUD", s.hud, v => { s.hud = v; Changed(); }));
             panel.Add(Toggle("Stretch dashboard to screen width", s.hudStretch, v => { s.hudStretch = v; Changed(); }));
-            panel.Add(Slider("Dash radar range (m)", s.radarRange, 50, 500, v => { s.radarRange = v; Changed(); }));
+            panel.Add(Slider("Dash radar range (m; original 44)", s.radarRange, 30, 500, v => { s.radarRange = v; Changed(); }));
             panel.Add(Toggle("Colour-blind radar (cars blue)", s.colourBlindRadar, v => { s.colourBlindRadar = v; Changed(); }));
             panel.Add(Enum("Camera view (V)", s.view, v => { s.view = v; Changed(); }));
             panel.Add(Toggle("Rear-view inset (cockpit view; B = look back)", s.rearView, v => { s.rearView = v; Changed(); }));

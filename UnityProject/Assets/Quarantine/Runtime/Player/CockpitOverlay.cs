@@ -49,6 +49,9 @@ namespace Quarantine
             else Debug.LogWarning($"Quarantine: {FontFile} not found in {g.Root}; dash readouts disabled.");
             // Step 18: the hand with the uzi (UZISPR.SPR, linear; frames 3-5 are its muzzle flashes).
             if (g.Has(UziFile)) uziGlyphs = g.GetSprite(UziFile).Frames.ConvertAll(f => (f.Width, f.Height, f.Pixels)).ToArray();
+            if (g.Has("BFONT1.SPR")) labelGlyphs = g.GetSprite("BFONT1.SPR").Frames.ConvertAll(f => (f.Width, f.Height, f.Deplanarize())).ToArray();
+            Wayfinder.LoadLabels(g);
+            if (g.Has("RADAR2.SPR")) radarSprites = g.GetSprite("RADAR2.SPR").Frames.ConvertAll(f => (f.Width, f.Height, f.Width % 4 == 0 ? f.Deplanarize() : f.Pixels)).ToArray();
             if (g.Has(FareFile)) fareGlyphs = g.GetSprite(FareFile).Frames.ConvertAll(f => (f.Width, f.Height, f.Deplanarize())).ToArray();
             // 2026-11-28: the weapon screen's icons (CWICON1-4.SPR, planar, the weapons shop's WEAPKING.IMG palette) and the vidcom.
             try
@@ -71,6 +74,11 @@ namespace Quarantine
         public static readonly Vector2Int VidcomSeed = new Vector2Int(19, 19);
         /// <summary>CWICON weapon frame (even frames; the odd ones are their ammo) to draw, -1 none. Set before <see cref="SetReadouts"/>.</summary>
         public int WeaponIcon = -1;
+        /// <summary>The cyan digits under the integrity (272, 28): the armour's points (DECOMP_LOG follow-up 2 ▸ 7; the per-type
+        /// shift table DS:7158 isn't settled, so the raw points; 0 without armour).</summary>
+        public int ArmourPoints;
+        /// <summary>The "TRK" digit: the CD track playing (C changes it; DECOMP_LOG follow-up 2 ▸ 7), 0 for none or your own music.</summary>
+        public int CdTrack;
         /// <summary>The passenger on the vidcom (portrait indices and their colours), null = empty screen.</summary>
         public (int W, int H, byte[] Px, Func<int, Color32> Colour)? Vidcom;
         public int VidcomId;
@@ -108,7 +116,9 @@ namespace Quarantine
         {
             if (WeaponIcon < 0 || iconGlyphs == null || WeaponIcon >= iconGlyphs.Length || iconPalette == null) return;
             var (w, h, src) = iconGlyphs[WeaponIcon];
-            int dw = w / 2, dh = h / 2, ox = WeaponScreen.x + (WeaponScreen.width - dw) / 2, oy = WeaponScreen.yMax - dh - 1;
+            // Top-left at (76, 18), where the original redraws it on a weapon change (DECOMP_LOG follow-up 2 ▸ 7); half size, as the
+            // 84-pixel icon would otherwise run past the 46-pixel screen (Likely).
+            int dw = w / 2, dh = h / 2, ox = 76, oy = 18;
             for (int y = 0; y < dh; y++)
                 for (int x = 0; x < dw; x++)
                 {
@@ -164,8 +174,8 @@ namespace Quarantine
         static readonly Vector2Int[] ArrowPos = { new(280, 157), new(294, 163), new(302, 171), new(294, 184), new(280, 190), new(265, 184), new(257, 171), new(265, 163) };
 
         /// <summary>What the dash shows while a fare rides. Null = nothing (the dash stays byte-identical).</summary>
-        public struct FareDash { public float km; public int arrow; public bool timer; public int secondsLeft; public int label; } // label: WAYP2 frame (0 = DROP OFF)
-        public const int LabelPickUp = 17;
+        /// <summary>label: <see cref="Wayfinder.Labels"/> index (null = DROP OFF).</summary>
+        public struct FareDash { public float km; public int arrow; public bool timer; public int secondsLeft; public int? label; }
         byte[] palette;
         Color32[] basePx;
         string lastReadouts;
@@ -197,7 +207,7 @@ namespace Quarantine
             int centiKm = fare.HasValue ? Mathf.Clamp(Mathf.RoundToInt(fare.Value.km * 100), 0, 9999) : 0;
             int left = fare.HasValue ? Mathf.Clamp(fare.Value.secondsLeft, 0, 99 * 60 + 59) : 0;
             hoodAmmo = Mathf.Clamp(hoodAmmo, 0, 999); specialAmmo = Mathf.Clamp(specialAmmo, 0, 999); battery = Mathf.Clamp(battery, 0, 99);
-            string key = $"{WeaponIcon} {(Vidcom.HasValue ? VidcomId : -1)} {hoodAmmo} {specialAmmo} {battery} {hp} {kmh} {money} {minutes} {heading} {blinkOff} {radar?.Count ?? 0} {radarHash} {fare.HasValue} {centiKm} {fare?.arrow} {fare?.timer} {fare?.label} {left} {uziFlash}";
+            string key = $"{ArmourPoints} {CdTrack} {WeaponIcon} {(Vidcom.HasValue ? VidcomId : -1)} {hoodAmmo} {specialAmmo} {battery} {hp} {kmh} {money} {minutes} {heading} {blinkOff} {radar?.Count ?? 0} {radarHash} {fare.HasValue} {centiKm} {fare?.arrow} {fare?.timer} {fare?.label} {left} {uziFlash}";
             if (key == lastReadouts) return;
             lastReadouts = key;
 
@@ -242,7 +252,7 @@ namespace Quarantine
                             if (i != 0) px[(Texture.height - 1 - (y + gy)) * Texture.width + x + gx] = new Color32(palette[i * 4], palette[i * 4 + 1], palette[i * 4 + 2], 255);
                         }
                 }
-                PutFare(fare.Value.label > 0 ? fare.Value.label : FareDropOff, 270, 172); // where the shots show "FOR HIRE"
+                DrawLabel(px, Wayfinder.Labels[Mathf.Clamp(fare.Value.label ?? Wayfinder.DropOff, 0, Wayfinder.Labels.Length - 1)], 270, 172); // where the shots show "FOR HIRE"
                 PutFare(FareDigit0 + centiKm / 1000, 270, 178); PutFare(FareDigit0 + centiKm / 100 % 10, 274, 178);
                 PutFare(FareDot, 278, 178);
                 PutFare(FareDigit0 + centiKm / 10 % 10, 282, 178); PutFare(FareDigit0 + centiKm % 10, 286, 178); // "00.00" then the art's "KM"
@@ -273,8 +283,8 @@ namespace Quarantine
             Digits(RedSmall, battery, 2, 126, 142, 8);
             Digits(GreenSmall, specialAmmo, 3, 104, 11, 4);
             // Constant in all 8 shots, meaning unknown: drawn as seen.
-            Digits(Cyan, 0, 3, 272, 28, 4);
-            Put(Cyan, 34, 180);                                                            // "TRK 0"
+            Digits(Cyan, Mathf.Clamp(ArmourPoints, 0, 999), 3, 272, 28, 4);                 // armour points
+            Put(Cyan + Mathf.Clamp(CdTrack, 0, 99) % 10, 34, 180);                         // "TRK n": the CD track
             if (radar != null)
             {
                 // 2×2 dots, only over the radar screen's own colour (clips to its rounded corners, keeps the cab dot of the art).
@@ -283,15 +293,25 @@ namespace Quarantine
                 var car = cb ? Nearest(0, 140, 252) : Nearest(252, 0, 0); var ped = Nearest(252, 252, 0); var target = Nearest(252, 252, 252);
                 if (cb && car.r == screen.r && car.g == screen.g && car.b == screen.b) car = Nearest(0, 0, 252); // the district palette's nearest blue is the screen itself
                 foreach (var d in radar)
-                    for (int dy = 0; dy < 2; dy++)
-                        for (int dx = 0; dx < 2; dx++)
+                {
+                    // The original's 4×4 RADAR2 dots (0x2EBEC; DECOMP_LOG follow-up 2 ▸ 7): frame 9 vehicles, 10 waiting fares; index 79
+                    // is the screen. The colour-blind option and the fare destination (ours) keep the 2×2 dots.
+                    int frame = d.target || cb || radarSprites == null ? -1 : d.ped ? 10 : 9;
+                    int size = frame >= 0 ? 4 : 2, off = frame >= 0 ? -1 : 0;
+                    for (int dy = 0; dy < size; dy++)
+                        for (int dx = 0; dx < size; dx++)
                         {
-                            int x = d.px.x + dx, y = d.px.y + dy;
+                            int x = d.px.x + dx + off, y = d.px.y + dy + off;
                             if (x < 0 || y < 0 || x >= Texture.width || y >= Texture.height) continue;
                             int k = (Texture.height - 1 - y) * Texture.width + x;
                             var b = basePx[k];
-                            if (b.r == screen.r && b.g == screen.g && b.b == screen.b) px[k] = d.target ? target : d.ped ? ped : car;
+                            if (b.r != screen.r || b.g != screen.g || b.b != screen.b) continue;
+                            if (frame < 0) { px[k] = d.target ? target : d.ped ? ped : car; continue; }
+                            var (fw, fh, src) = radarSprites[frame];
+                            int i = src[dy * fw + dx];
+                            if (i != 0 && i != Radar.ScreenIndex) px[k] = new Color32(palette[i * 4], palette[i * 4 + 1], palette[i * 4 + 2], 255);
                         }
+                }
             }
             DrawWeaponScreen(px);
             DrawVidcom(px);
@@ -314,6 +334,31 @@ namespace Quarantine
         FareSystem fares;
         WeaponSystem weapons;
         Battery battery;
+        MusicPlayer music;
+        Wayfinder wayfinder;
+        (int w, int h, byte[] px)[] radarSprites;
+        (int w, int h, byte[] px)[] labelGlyphs;
+
+        /// <summary>A wayfinder label: 8 characters of BFONT1 (planar 4×5 glyphs, character − 32; index 62 is its background) in the
+        /// label colours of the art (index 116 on 79), as the original's 32×5 label slot.</summary>
+        void DrawLabel(Color32[] px, string text, int x, int y)
+        {
+            if (labelGlyphs == null) return;
+            Color32 C(int i) => new Color32(palette[i * 4], palette[i * 4 + 1], palette[i * 4 + 2], 255);
+            Color32 ink = C(116), bg = C(79);
+            for (int k = 0; k < 8; k++)
+            {
+                int ch = k < text.Length ? text[k] - 32 : 0;
+                var (w, h, src) = ch >= 0 && ch < labelGlyphs.Length ? labelGlyphs[ch] : labelGlyphs[0];
+                for (int gy = 0; gy < h; gy++)
+                    for (int gx = 0; gx < w; gx++)
+                    {
+                        int X = x + k * 4 + gx, Y = y + gy;
+                        if (X < 0 || Y < 0 || X >= Texture.width || Y >= Texture.height) continue;
+                        px[(Texture.height - 1 - Y) * Texture.width + X] = src[gy * w + gx] != 62 && src[gy * w + gx] != 0 ? ink : bg;
+                    }
+            }
+        }
         /// <summary>The dots drawn by the last <see cref="RefreshReadouts"/>.</summary>
         public IReadOnlyList<Radar.Dot> RadarDots => radarDots;
 
@@ -328,17 +373,23 @@ namespace Quarantine
             Radar.Collect(rig, radarDots);
             if (fares == null && rig != null) fares = rig.GetComponent<FareSystem>();
             FareDash? fd = null;
-            // No passenger: the wayfinder points at the nearest fare waiting for a cab ("PICK UP", WAYP2 frame 17; the user: the
-            // original's wayfinder leads to nearby pickups). Time left only shows while riding.
-            if (fares != null && !fares.Riding && fares.NearestPickup(out var pickup))
-                fd = new FareDash { km = fares.DistanceKmTo(pickup), arrow = fares.ArrowTo(pickup), label = LabelPickUp };
-            if (fares != null && fares.Riding)
-                // The campaign fare meter always shows the time left (manual: "a certain amount of time to make your delivery").
-                fd = new FareDash { km = fares.DistanceKm, arrow = fares.Arrow, timer = CampaignState.Active || (rig.Settings != null && rig.Settings.fareTimer), secondsLeft = Mathf.CeilToInt(fares.SecondsLeft) };
+            // The wayfinder (Wayfinder.Resolve): the fare / job target, a picked bay, the exit, or a waiting fare. The campaign fare
+            // meter always shows the time left while riding (manual: "a certain amount of time to make your delivery").
+            if (wayfinder == null && rig != null) wayfinder = rig.GetComponent<Wayfinder>();
+            if (fares != null && wayfinder != null && wayfinder.Resolve(out var wayAt, out int wayLabel))
+            {
+                bool riding = fares.Riding;
+                fd = new FareDash { km = fares.DistanceKmTo(wayAt), arrow = fares.ArrowTo(wayAt), label = wayLabel,
+                    timer = riding && (CampaignState.Active || (rig.Settings != null && rig.Settings.fareTimer)), secondsLeft = Mathf.CeilToInt(fares.SecondsLeft) };
+            }
             if (weapons == null && rig != null) weapons = rig.GetComponent<WeaponSystem>();
             int uzi = weapons != null && weapons.CockpitUzi(out int uziFlash) ? uziFlash : -2;
             if (battery == null && rig != null) battery = rig.GetComponent<Battery>();
             WeaponIcon = weapons != null ? weapons.SpecialIcon : -1;
+            ArmourPoints = CampaignState.Active ? CampaignState.Current.repairStock[2] : 0;
+            if (music == null && rig != null) music = rig.GetComponent<MusicPlayer>();
+            var playing = music != null && music.Library != null ? music.Library.Current : null;
+            CdTrack = playing != null && playing.Cd != null ? playing.Cd.Number : 0;
             if (fares != null && fares.Riding && fares.PortraitReady) { Vidcom = (fares.Portrait.W, fares.Portrait.H, fares.Portrait.Px, fares.PortraitColour); VidcomId = fares.Boardings; }
             else Vidcom = null;
             SetReadouts(cab != null ? cab.speed : 0, integrity, DashReadouts.Money, Time.time, cab != null ? cab.yaw : 0, flash, radarDots, fd, uzi,

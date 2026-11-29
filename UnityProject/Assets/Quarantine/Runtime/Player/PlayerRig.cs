@@ -56,6 +56,8 @@ namespace Quarantine
             weapons.rig = this;
             if (!TryGetComponent<Battery>(out var battery)) battery = gameObject.AddComponent<Battery>(); // 2026-11-28, not in the prefab
             battery.rig = this;
+            if (!TryGetComponent<Wayfinder>(out var wayfinder)) wayfinder = gameObject.AddComponent<Wayfinder>(); // 2026-11-29, not in the prefab
+            wayfinder.rig = this;
             if (!TryGetComponent<Ticker>(out var ticker)) ticker = gameObject.AddComponent<Ticker>(); // 2026-11-28, not in the prefab
             ticker.rig = this;
             if (!TryGetComponent<DriveBy>(out var driveBy)) driveBy = gameObject.AddComponent<DriveBy>(); // 2026-11-28, not in the prefab
@@ -241,6 +243,8 @@ namespace Quarantine
         /// <summary>F1 / F2 / F3: -1 looking out of the left window, 0 ahead, 1 right (cockpit view). The dash hides; with a side arm
         /// the side view is the drive-by screen (<see cref="DriveBy"/>).</summary>
         public int SideLook { get; set; }
+        /// <summary>The Original dash is showing this frame (cockpit view, looking ahead).</summary>
+        public bool DashShown { get; private set; }
 
         /// <summary>Step 19: B held. The camera turns round (the dash and the rear inset hide meanwhile).</summary>
         public bool LookingBack { get; set; }
@@ -291,6 +295,7 @@ namespace Quarantine
             bool dash = mode == Mode.Cab && !chase && !LookingBack && SideLook == 0 && Settings.hud == HudMode.Original && cockpit.Loaded;
             cockpit.stretch = Settings.hudStretch;
             cockpit.SetVisible(dash);
+            DashShown = dash;
             cockpit.UpdateBox(cam.aspect);
             cam.ResetProjectionMatrix();
             if (dash)

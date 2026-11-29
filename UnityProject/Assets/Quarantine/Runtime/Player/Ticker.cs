@@ -21,8 +21,11 @@ namespace Quarantine
 
         public const int EnteringZone = 1, Roughing = 2, MissionCommencing = 3, TimeUp = 4, MissionCompleted = 5, PackageEjected = 6,
             PassengerPickup = 8, PackageEjectedExit = 9, EnemiesLeft = 10, BossStrength = 11, KillingNotNice = 12, ToiletsLeft = 13;
-        /// <summary>Dash pixels per second the text moves left (our design).</summary>
-        public const float Speed = 60f;
+        /// <summary>Dash pixels per second the text moves left: one 4-px cell per 1/12 s tick (DECOMP_LOG follow-up 2 ▸ 4).</summary>
+        public const float Speed = 48f;
+        /// <summary>The original's strip on the dash: 19 cells of 4 px at (4, 42), under the vidcom (Likely, follow-up 2 ▸ 4).</summary>
+        public static readonly RectInt DashStrip = new RectInt(4, 42, 76, 8);
+        bool OnDash => rig != null && rig.DashShown;
         /// <summary>Where a count message stops (dash pixels from the left; the original's first cell is at x 4).</summary>
         public const float StayX = 4f;
 
@@ -78,7 +81,7 @@ namespace Quarantine
             string s = Text(n, number);
             if (s.Length == 0) return false;
             t.Current = s; t.CurrentIndex = n; t.Shown++;
-            t.x = 320;
+            t.x = t.OnDash ? DashStrip.xMax : 320; // in from the right edge of the strip (or of the wide band)
             t.Render(s);
             return true;
         }
@@ -127,8 +130,19 @@ namespace Quarantine
         void OnGUI()
         {
             if (!Showing || text == null || Event.current.type != EventType.Repaint || rig == null || rig.MenuOpen || rig.mode != PlayerRig.Mode.Cab) return;
-            // The windscreen's bottom edge: dash row 134 in the 4:3 box (the clean HUD and chase view use the same band).
             float h = Mathf.Min(Screen.height, Screen.width * 3f / 4f), w = h * 4f / 3f, s = w / 320f;
+            if (OnDash && rig.cockpit != null)
+            {
+                // The original's strip (dash pixels mapped through the dash's own box, which may be stretched).
+                var vp = rig.cockpit.DashToViewport(DashStrip, rig.cam.aspect);
+                float sx = vp.width * Screen.width / DashStrip.width, sy = vp.height * Screen.height / DashStrip.height;
+                float qx = Mathf.Floor(x / 4f) * 4f; // whole cells, as the original steps
+                GUI.BeginClip(new Rect(vp.x * Screen.width, (1 - vp.yMax) * Screen.height, vp.width * Screen.width, vp.height * Screen.height));
+                GUI.DrawTexture(new Rect((qx - DashStrip.x) * sx, 0, text.width * sx, text.height * sy), text);
+                GUI.EndClip();
+                return;
+            }
+            // Clean HUD and chase view (our design): along the windscreen's bottom edge, dash row 134 of the 4:3 box.
             float left = (Screen.width - w) / 2, top = (Screen.height - h) / 2 + 134 * s;
             GUI.BeginClip(new Rect(left, top, w, text.height * s));
             GUI.DrawTexture(new Rect(x * s, 0, text.width * s, text.height * s), text);
