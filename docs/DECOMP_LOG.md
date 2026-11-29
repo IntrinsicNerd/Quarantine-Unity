@@ -1437,6 +1437,17 @@ Word 2 is the maximum ammo, word 3 the ammo price.
   Bomb and box-drop jobs show 4 or 5 by the result.
 - **Map arrows:** ported as decoded in ▸ 5 (any bay or exit, by sector, from the last pick).
 
+- **Missile homing** (Verified; ported, `WeaponSystem.Home`):
+  - **Targeted:** the scan `0x2817C` → `0x28250` puts cars into the missile's frame (>> 5). A car within ±24 (about 48 m) gets `0x285E0`: a new shot aimed straight at it, its speed set from the distance (× DS:1968).
+  - **Remote bomber:** a car in the box ahead (`0x28050`: −6..6 across, 2..10 ahead, in 32-unit steps) gets 3 bombs (`0x288BC`: ±8 scatter, speed 80–95).
+  - **Multi-target:** locks a car in the same box (DS:1386C = 1, the target at +0x34), then turns toward it with `0x169AC(12)`: F9A0[12] = 144°/s. Road corners use rates 6 and 9 (72 and 108°/s).
+  - **Port:** shots lock a car within LockRange in a 30° cone and turn toward it (720°/s = straight for the targeted missile and the bomber, 144°/s for the multi).
+- **The Shocker** (Verified; ported, `WeaponSystem.FireCampaign`): every car's handler runs `0x1A5E8`.
+  - While the Shocker's wave is active (DS:13890 = 1), a car within an 800 × 800 box round the wave (DS:13470 / DS:1346C) goes to state 99: thrown along the wave's heading at speed 0x3000 + rand, and destroyed.
+  - While the mortar's kill flag DS:13894 is set, a car within a 1024 × 1024 box round DS:1344C / DS:13450 is destroyed (`0x48694`). That settles the mortar's box kill.
+  - **Port:** one ±25 m box 25 m ahead of the cab destroys every car in it (shortcut: the wave doesn't sweep forward).
+- **The hoverboy's movement:** decoded in ▸ 3, **not ported**. Its stand-in is a parked car, and the job-target cars don't move yet.
+
 ### User checks (follow-up 3, in the running original)
 1. **Mortar:** fire it on a straight road. It should burst in the air at the top of its arc into a spray of bomblets, not on impact.
 2. **Photon spinner:** hold Ctrl a second before letting go. The shot should be bigger and hit harder than a tap.
