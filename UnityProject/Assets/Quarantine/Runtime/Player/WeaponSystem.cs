@@ -401,7 +401,11 @@ namespace Quarantine
                 case 20: w = Like(Kind.HoodGun, Frame, life: 6f / 96f); break;
                 // Bumper bombs (0x2DEA0): one charge per press, left/right (DS:7010), sound 5; what they do on contact is Unknown.
                 case 21: case 22: w = Like(Kind.HoodGun, 8 * Frame, damage: Math.Max(1, e.W1)); break;
-                default: w = Like(Kind.Uzi, 0.12f, damage: Math.Max(1, e.W1)); break;          // row 5 headlight machine guns (Space)
+                // Row 5, headlight guns (Space, 0x26D40 → 0x26D88): a press starts a 4–6 frame burst, kept going while held; every
+                // F792 + 1 frames (0.1 s at 20 fps) a 20-step hitscan of 48 units (60 m, 0x26F78) and 1 round; damage word 1 (22 cal 1,
+                // 33 cal 2, 50 cal 3) on cars and people alike. With the 33/50 cal in a side view the same shots go out of the window
+                // (the look heading ±8°): that is the Uzi. Sound 14.
+                default: w = Like(Kind.Uzi, 2 * Frame, damage: Math.Max(1, e.W1), life: 60f / 96f); break;
             }
             look = (int)w.Kind;
             return w;
