@@ -157,7 +157,12 @@ namespace Quarantine
                     int sx = (int)((x - vidcomRect.xMin) * scale) + (w - size) / 2, sy = (int)((y - vidcomRect.yMin) * scale);
                     if (sx < 0 || sy < 0 || sx >= w || sy >= h) continue;
                     int i = src[sy * w + sx];
-                    if (i != 0) px[k] = colour(i);
+                    if (i == 0) continue;
+                    // The original's vidcom is black and white (0x4F734, follow-up 3 ▸ 4, Verified): each pixel becomes grey level
+                    // (R + G + B) / 6 of its 0–63 DAC colour (at most 31), drawn as palette index 79 − level.
+                    var c = colour(i);
+                    int level = Mathf.Min(31, (c.r / 4 + c.g / 4 + c.b / 4) / 6), gi = 79 - level;
+                    px[k] = palette != null ? new Color32(palette[gi * 4], palette[gi * 4 + 1], palette[gi * 4 + 2], 255) : c;
                 }
         }
 
