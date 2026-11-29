@@ -1320,6 +1320,15 @@ namespace Quarantine
         /// <summary>The original's cab damage from a car (vehicle_hits_cab 0x14A6C; DECOMP_LOG "follow-up 1–5"): false when
         /// <paramref name="other"/> is not a live car. Only a side hit hurts: (mass / 10) × (the car's speed value / 4) points of 400;
         /// the cab hitting a car's back, head-on hits and a car rear-ending the cab cost nothing.</summary>
+        /// <summary>The live car behind a collider, with its position; false for anything else.</summary>
+        public bool CarAt(Collider other, out Vector3 pos)
+        {
+            pos = default;
+            if (other == null) return false;
+            for (int i = 0; i < cars.Count; i++) if (cars[i].active && cars[i].go == other.gameObject) { pos = cars[i].pos; return true; }
+            return false;
+        }
+
         public bool CabCarDamage(Collider other, Vector3 cabForward, out int points)
         {
             points = 0;

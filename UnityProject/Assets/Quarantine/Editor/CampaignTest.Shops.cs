@@ -105,6 +105,30 @@ namespace Quarantine.Editor
             if (stem == "KCITY") File.WriteAllBytes(Path.Combine(outDir, "shop_repair_KCITY.png"), shop.Frame.EncodeToPNG());
             shop.Close();
 
+            // Follow-up 3: the photon spinner fires on release with the charge (×3 after a second: 3 rounds); spike mines come
+            // three for a round; bumper bombs toggle once per press.
+            if (stem == "KCITY")
+            {
+                void Hold(int ticks, bool on) { ws.trigger = on; for (int k = 0; k < ticks; k++) ws.Tick(dt); }
+                Hold(35, false);
+                st.weaponItem[1] = 4; st.weaponAmmo[1] = 50; st.selectedWeapon = 1;
+                int shots0 = ws.ShotsFired;
+                Hold(35, true);
+                bool held = ws.ShotsFired == shots0 && ws.PhotonCharge == 8;
+                Hold(1, false);
+                bool photon = held && ws.ShotsFired == shots0 + 1 && st.weaponAmmo[1] == 47;
+                st.weaponItem[3] = 3; st.weaponAmmo[3] = 30; st.selectedWeapon = 3;
+                shots0 = ws.ShotsFired; Hold(1, true); Hold(35, false);
+                bool spikes = ws.ShotsFired == shots0 + 3 && st.weaponAmmo[3] == 29;
+                st.weaponItem[4] = 2; st.weaponAmmo[4] = 3; st.selectedWeapon = 4;
+                Hold(10, true); bool armed = ws.BumperArmed;
+                Hold(1, false); Hold(1, true); bool disarmed = !ws.BumperArmed && st.weaponAmmo[4] == 3;
+                Hold(1, false);
+                bool extras = photon && spikes && armed && disarmed;
+                ok &= extras;
+                sb.Append($"; photon held {held} fired ×3 {photon}, spikes {spikes}, bumper arm/disarm {armed}/{disarmed}");
+            }
+
             log.AppendLine((ok ? "  " : "FAIL ") + sb);
             CampaignState.End();
             return ok;

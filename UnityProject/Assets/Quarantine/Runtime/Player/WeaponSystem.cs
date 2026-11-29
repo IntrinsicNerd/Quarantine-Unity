@@ -117,6 +117,26 @@ namespace Quarantine
             // Step 29 pad: the shoulders (UpDown in fly mode only, and these fire only in the cab).
             roofGun = new InputAction("RoofGun", binding: "<Keyboard>/space"); roofGun.AddBinding("<Gamepad>/rightShoulder"); roofGun.Enable();
             nitro = new InputAction("Nitro", binding: "<Keyboard>/tab"); nitro.AddBinding("<Keyboard>/n"); nitro.AddBinding("<Gamepad>/leftShoulder"); nitro.Enable();
+            if (rig != null && rig.cab != null) { rig.cab.Impact -= OnCabImpact; rig.cab.Impact += OnCabImpact; }
+        }
+
+        // ---------- Bumper bombs (follow-up 3 ▸ 1, Verified: 0x2DEA0, vehicle_hits_cab 0x14A6C, 0x2DF1C) ----------
+        /// <summary>Ctrl arms and disarms them ("REMOTE ARM/DISARM"; DS:1388A toggles). Armed, ramming a car in front destroys it,
+        /// uses one charge and disarms them; the hoverboy rival goes the same way (0x142C8).</summary>
+        public bool BumperArmed { get; private set; }
+        const int BumperRow = 4, BumperCol = 1;
+
+        void OnCabImpact(Collider other, Vector3 normal, Vector3 relativeVelocity)
+        {
+            if (!BumperArmed || !Campaign || traffic == null || !traffic.CarAt(other, out var at)) return;
+            var st = CampaignState.Current;
+            if (st.weaponItem[BumperRow] != BumperCol + 1 || st.weaponAmmo[BumperRow] <= 0) { BumperArmed = false; return; }
+            var d = at - rig.cab.position; d.y = 0;
+            if (Vector3.Angle(d, rig.cab.Forward) > 45f) return; // 0x15070 == 1: in front (shortcut: a 90° sector; the exact bounds are Unknown)
+            traffic.ShootCars(at, at, 2f, 9999f, HitMode.Nearest, destroyed);
+            Explode(); PlayBlast();
+            st.weaponAmmo[BumperRow]--;
+            BumperArmed = false;
         }
 
         void OnDestroy()
@@ -282,8 +302,10 @@ namespace Quarantine
             bool wrecked = rig.damage != null && rig.damage.IsWrecked;
             if (wasWrecked && !wrecked && !Campaign) Refill(); // respawned: full ammo (our design; Campaign keeps what you bought)
             wasWrecked = wrecked;
+            if (!trigger && cool > 1e6f) cool = 0; // Ctrl let go after a bumper-bomb toggle
             cool -= dt; flash -= dt; roofCool -= dt;
             if (on && trigger && !wrecked && cool <= 0 && rig.mode == PlayerRig.Mode.Cab) Fire(s);
+            if (Campaign && !wrecked && rig.mode == PlayerRig.Mode.Cab) TickPhoton(dt);
             if (driveBy == null) driveBy = rig.GetComponent<DriveBy>();
             if (roofTrigger && !wrecked && roofCool <= 0 && rig.mode == PlayerRig.Mode.Cab && driveBy != null && driveBy.Active) FireUzi(driveBy.AimRay);
             else if (roofTrigger && !wrecked && roofCool <= 0 && rig.mode == PlayerRig.Mode.Cab)
@@ -417,9 +439,41 @@ namespace Quarantine
             var st = CampaignState.Current;
             int col = st.weaponItem[row] - 1;
             if (col < 0 || st.weaponAmmo[row] <= 0) return;
+            if (row == BumperRow && col == BumperCol) { BumperArmed = !BumperArmed; cool = float.MaxValue; Sfx.Play("CLICKER.VOC"); return; } // one toggle per press; sound 5 = CLICKER.VOC
             var w = CampaignWeapon(row, col, shop.Weapon(row, col), out int look);
+            if (row == PhotonRow && col == PhotonCol) { cool = 0; return; } // fires on release (TickPhoton)
             st.weaponAmmo[row]--;
             if (row == ShopTables.RoofGunRow) roofCool = w.Interval; else cool = w.Interval;
+            if (row == 3 && col == 2) // spike mines (0x23D04): three for one round, at 0, +16 and −16°, each 24 frames at speed 90 (81 m) ahead
+            {
+                foreach (float deg in new[] { 0f, 16f, -16f })
+                {
+                    var dir = Quaternion.Euler(0, deg, 0) * rig.cab.Forward;
+                    Launch(w, look, rig.cab.position + dir * (24 * (1f / 20f) * 90 * 0.75f) - Vector3.up * rig.cab.tuning.rideHeight, dir);
+                }
+                return;
+            }
+            Launch(w, look);
+        }
+
+        // ---------- Photon spinner charge (0x2A6F4, Verified) ----------
+        // Hold Ctrl: the charge rises 1 per 1/12 s tick up to 8; release: damage, size and the ammo spent are × (charge / 4 + 1).
+        const int PhotonRow = 1, PhotonCol = 3;
+        float photonHeld = -1;
+        public int PhotonCharge => photonHeld < 0 ? 0 : Mathf.Min(8, Mathf.FloorToInt(photonHeld * 12f));
+
+        void TickPhoton(float dt)
+        {
+            var st = CampaignState.Current;
+            bool photon = st.selectedWeapon == PhotonRow && st.weaponItem[PhotonRow] == PhotonCol + 1 && st.weaponAmmo[PhotonRow] > 0;
+            if (photon && trigger) { photonHeld = Mathf.Max(0, photonHeld) + dt; return; }
+            if (photonHeld < 0) return;
+            int mult = PhotonCharge / 4 + 1;
+            photonHeld = -1;
+            if (!photon) return;
+            var w = CampaignWeapon(PhotonRow, PhotonCol, shop.Weapon(PhotonRow, PhotonCol), out int look);
+            w.Damage *= mult; w.Radius *= mult;
+            st.weaponAmmo[PhotonRow] = Mathf.Max(0, st.weaponAmmo[PhotonRow] - mult);
             Launch(w, look);
         }
 
