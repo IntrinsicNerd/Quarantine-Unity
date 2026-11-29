@@ -96,8 +96,9 @@ namespace Quarantine
 
         /// <summary>The original's damage routine 0x31F88 (DECOMP_LOG "follow-up 1"): while the armour's points (repair shop row 2,
         /// <c>repairStock[2]</c>) last they take the hit, and the integrity only loses points >> shift, the shift per armour type from the
-        /// table at DS:8C34 (0, 1, 2, 3: steel halves, titanium quarters, plastisteel eighths). Points are of 400. Likely: that the
-        /// armour loses the hit's full points is our reading of "absorb the hit first". Campaign only.</summary>
+        /// table at DS:8C34 (0, 1, 2, 3: steel halves, titanium quarters, plastisteel eighths). Points are of 400. Verified (follow-up 2
+        /// ▸ 9): the armour loses the hit's full points; the blow that wears it through is still shifted (the excess isn't carried);
+        /// after that the integrity takes every hit in full. Campaign only.</summary>
         public static float Armour(float percent)
         {
             if (!CampaignState.Active || percent <= 0) return percent;

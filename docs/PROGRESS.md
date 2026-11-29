@@ -1,5 +1,28 @@
 # Progress
 
+## Decomp follow-up 2: the rules the port was guessing (2026-11-28)
+Prompt: `Prompts/DECOMP_FOLLOWUP2.md`. Decoded in DECOMP_LOG "follow-up 2" (items 1–10; 11 not attempted). One commit per ported item.
+
+**Done (ported)**
+- **Battery** (`Battery.cs`): only parkland (COLLDAT 14/15) drains it, 1 per second; flat there costs 1 integrity point of 400 every 1/3 s; elsewhere it recharges 1 per second (2 on block 113); every shop visit fills it; the hop is free. Our earlier crawl-when-flat and hop cost are gone.
+- **Hop** (`HovercabController`): the rise slows only on the 1/12 s tick, so it climbs 30 units (1.9 m) at 12 fps instead of 15; a ceiling within 50 units stops it; no bounce.
+- **Drowning** (`CabDamage`): the cab sinks 2 units per frame for 50 units (1.25 s at 20 fps) before the run ends; the campaign game over then skips the screen cracks.
+- **Ticker** (`Ticker`, `JobSystem`, `FareSystem`): replace vs queue as the EXE; counting jobs keep BOSS STRENGTH / ENEMIES LEFT / TOILETS LEFT on screen with a live number; the clock-out shows MISSION COMMENCING (the EXE's text 3); campaign PASSENGER PICKUP when the cab enters a waiting fare's cell.
+- **Shop texts** (`Shops.cs`, `ShopScreen`, `WeaponSystem`): the weapon texts were read five entries late (DS:3CB8 instead of DS:3CA4); fixed, plus the ammo texts (DS:3D1C). The weapon-screen icons and the slot comments now use the right names. FORMATS open question 33 closed.
+- **Drive-by** (`DriveBy`): the gun and the muzzle flash sit where the original draws them; the crosshair stays as our improvement.
+- **Fares** (`FareSystem`, `JobSystem`): Y, Space or Esc accept an offer, only N declines; a late kind-7 delivery fails (B retry) instead of completing unpaid.
+- **Armour**: the port's rule was already the original's; now Verified.
+
+**Verified**
+- Formats tests: 659 pass.
+- Batch tests: BatteryTest, DriveTest (run and hop), CrashTest.DrownBatch, TickerTest, CampaignTest Jobs, Fares and Shops: all PASS.
+
+**Unverified / Unknown**
+- The ticker's real position (Likely a 76 × 7 strip at (4, 42)) and speed (12 cells/s); the port keeps its own.
+- UZISPR2 (Likely the arm; a planar sprite we don't draw), the Uzi's hit and ammo, the vidcom, WAVE.SPR's use, class 17.
+- Item 11 (weapon flights, hoverboy, volley patterns, DS:2652): not attempted; the weapon flights must be re-read with the corrected row names.
+- The DOSBox checks at the end of DECOMP_LOG "follow-up 2".
+
 ## Play-test fixes (2026-11-28, user report)
 - **Wayfinder pickups:** with no passenger the dash wayfinder shows "PICK UP" (WAYP2 frame 17), the arrow and the distance to the nearest waiting fare within 800 m; the clean HUD's fare box shows the same.
 - **Guidance near the goal:** within 60 m of it the arrow points straight at it and the route is not re-planned (passing the goal no longer sends you round the block); the ribbon keeps the last route. The arrow sits higher: dash pixel y 50 (86 with the rear-view inset), clean HUD 0.88 (0.80 with the inset). Off-road drop-offs: the ribbon still ends at the road (a straight tail crossed walls and decks).

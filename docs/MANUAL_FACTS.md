@@ -8,17 +8,17 @@ Where they disagree with `DECOMP_LOG.md`, both are listed and the disagreement g
 | Key | Manual / card | Decomp (`handle_driving_action_keys`) | Port |
 |---|---|---|---|
 | Arrows | accelerate, brake, turn | – | as before |
-| Z | jump / "boost hover coils" | hover hop `start_player_hover(32)` | as before; landing bounce added |
-| Space | forward (hood) machine guns; the Uzi in a side view | row-5 "roof gun" (the hood guns) | hood guns in both modes; Uzi in side views |
+| Z | jump / "boost hover coils" | hover hop `start_player_hover(32)`: 15 units per frame of the 1/12 s tick, no bounce, no battery cost (follow-up 2 ▸ 2) | as decoded (30 units at 12 fps) |
+| Space | forward (hood) machine guns; the Uzi in a side view | row 5, the headlight machine guns (follow-up 2 ▸ 5) | hood guns in both modes; Uzi in side views |
 | Ctrl | fire the special weapon | fire the selected row 0–4 | as before |
 | Alt | cycle special weapons | next fitted row | as before |
-| N | turbo boost (card) | **Tab** (scan 0Fh) is nitro | both N and Tab (open question 30) |
+| N | turbo boost (card) | **Tab** (scan 0Fh) is nitro; N is never read while driving (Verified, follow-up 2 ▸ 10) | both N and Tab |
 | E | eject passenger / package, cancel the fare or mission | drop / throw the passenger out | as before |
-| T | next target in a multi-target mission | `0x2FE20` in a destroy job (Likely: targets) | not ported |
+| T | next target in a multi-target mission | `0x2FE20`: the wayfinder moves to the next live target (Verified) | not ported |
 | F1 / F2 / F3 | look left / forward / right | – | side views; with a side arm the side view is the drive-by screen |
 | M | map | map | as before |
-| Q / W | high / low resolution mode (the card prints "M" for low, Likely a typo) | `0x3D224` / `0x3D274` (Unknown) | not ported (modern resolutions) |
-| P | pause | pause (Likely) | Esc |
+| Q / W | high / low resolution mode (the card prints "M" for low, Likely a typo) | `0x3D224` / `0x3D274` swap the renderer routines (Verified) | not ported (modern resolutions) |
+| P | pause | pause (Verified: DS:13938); Esc opens the options menu | Esc |
 | F10 | curse words | sound 34 | not ported |
 | Enter | horn | horn | as before |
 
@@ -37,5 +37,5 @@ Where they disagree with `DECOMP_LOG.md`, both are listed and the disagreement g
 
 ## Weapons and shops
 - Weapons are bought at weapons shops; armour (steel, reinforced steel, plastisteel) and turbo boosts at the repair shop.
-- A **side arm** makes the side views the drive-by screen, where Space fires the Uzi. Which shop item is the side arm is
-  not stated (Unknown; the decomp has two unnamed close-range slots, 17 and 18).
+- A **side arm** makes the side views the drive-by screen, where Space fires the Uzi. The decomp (follow-up 2 ▸ 5–6): the 33 and
+  50 cal headlight guns ("free sub machine gun"); the Uzi is drawn only in the side views with one of them fitted.

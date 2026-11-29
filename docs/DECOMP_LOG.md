@@ -333,6 +333,8 @@ Builds on Seabrook's notes on pickup and fare selection (SB README:173-182). Add
 - The job-kind meanings 0–12.
 
 ## 2026-11-26: shops (BSTOCK.ENC, GAME.ENC stock tables)
+> **Corrected 2026-11-28 (follow-up 2 ▸ 5):** the row names in this section are one row late (the texts were read from DS:3CB8 instead of DS:3CA4). Rows are 0 roof cannons, 1 hood, 2 missiles, 3 mines, 4 saw and bumper bombs, 5 headlight guns. The numbers and the per-slot behaviours are right.
+
 **BSTOCK.ENC** (500 bytes = 250 plain words, all 0/1; Verified). `load_bstock_enc` (`0x12BB4`) reads 50 words per district (`district × 50`):
 - words 0–29 → `DS:3C40`: the **weapons shop** stock, 6 rows × 5 columns;
 - words 30–49 → `DS:3C7C`: the **repair shop** stock, 4 rows × 5.
@@ -380,6 +382,8 @@ The bracketed numbers in the weapons table are (damage, max ammo, ammo price per
 Damage and ammo are in GAME.ENC (see "Cab weapons"). The descriptions give flavour ranges, e.g. ballistic missile 1.7 km, mortar 28 m, gel lobber 40 m.
 
 ## 2026-11-26: cab weapons
+> **Corrected 2026-11-28 (follow-up 2 ▸ 5):** the row names in this section are one row late (the texts were read from DS:3CB8 instead of DS:3CA4). Rows are 0 roof cannons, 1 hood, 2 missiles, 3 mines, 4 saw and bumper bombs, 5 headlight guns. The numbers and the per-slot behaviours are right.
+
 **Inventory** (`DS:15B8`, one 8-byte slot per weapon row 0–5): `+0` = the fitted item (1-based column, 0 = none), `+4` = ammo.
 - `shop_install_weapon` (`0x1200C`) fits an item with full ammo (word 2) and makes its row the selected weapon (`DS:3884`, except row 5).
 - `shop_adjust_quantity` (`0x123E8`) caps ammo buys at word 2. `shop_confirm_purchase` (`0x1284C`) takes the cash.
@@ -1021,6 +1025,220 @@ Prompt: `Prompts/DECOMP_FOLLOWUP.md`. Addresses here are linear (DS:xxxx = 0x800
 3. **The sky:** park on a straight road and turn slowly on the spot through a full circle. Does the skyline picture repeat 4 times (every quarter turn)?
 4. **Kind 13 (ZOO):** take it from FARE2 and count the kills until the job ends. We expect 40.
 5. **Hover drift:** if you have a joystick or gamepad, map it in DOSBox and drive with the analog throttle. The cab should slide; on the keyboard it should never slide.
+
+## 2026-11-28: follow-up 2 (the rules the port was guessing)
+Prompt: `Prompts/DECOMP_FOLLOWUP2.md`. Addresses are linear (DS:xxxx = 0x80000 + xxxx). Ported items name the commit's file.
+
+### 1. The battery (Verified; ported, `Battery.cs`)
+- **The routine:** `0x32114`, every frame, right after `read_current_district_cell` (`0x26744`) has set DS:137B0 = the cab cell's MAP block id (word & 0x7F) and DS:137BE = its COLLDAT class (DS:131C0[block]).
+- **Where it lives:** the charge is the word DS:2594, which is row 1 of the inventory table DS:2588 (+0 = the fitted battery, 1-based column; +4 = the charge). The maximum is word 2 of the fitted battery's repair entry (DS:156C + 8 × item = 30 / 60 / 90).
+- **On a class 14 or 15 cell** (parkland):
+  - while charged: −1 once per play-clock second (DS:137CC changes), with sound 39 (OFFGRID.VOC);
+  - flat: a frame counter DS:8C3C runs, and each time it passes F798 (= fps × 4/12, so every 1/3 s) the cab takes `0x31F88(1)`: 1 integrity point of 400, armour first. Sound 39 again.
+  - Nothing else happens at 0: no speed loss, no hop block.
+- **On any other cell:** +1 per second, +2 on MAP block 113 (0x71), up to the maximum, only while a battery is fitted.
+  - Block 113 is class 17 in PCITY (100 cells), class 1 in KCITY (5 cells), and absent from the other districts.
+- **Shops:** `run_shop_screen` (`0x10DF4`, at `0x10E7D`) sets the charge to the maximum on every shop visit.
+- **New game** (`0x3297C`): battery 1, charge 30.
+- **The hop:** nothing else reads or writes DS:2594 (only the shop, the new-game reset, this routine and the dash), so the Z hop does not use the battery.
+- **Dash** (`0x2F738`): two digits at (126, 142) and (134, 142). While the cab is on parkland, every other draw uses the alternate digit set 0xA0, so the counter blinks (Likely a colour change).
+- **Cell counts** (COLLDAT, from the map files): class 14/15 cells: CITY 79, KCITY 752, PCITY 6,861, JCITY 0, WCITY 0.
+
+### 2. The hop and the frame rate (Verified; ported, `HovercabController.FollowFloor`)
+- **Z** (`handle_driving_action_keys`, key byte DS:11484) calls `start_player_hover(32)` (`0x31F44`), only when not already hopping (DS:137E0 = 0). The key is a press latch: holding Z does nothing more.
+- **Start:** the speed word DS:137EC (high word, units = high >> 6) = 512; DS:137E0 = 1; DS:137F2 = −1 (rising); DS:137F0 = 64 (the "landing counter").
+- **Rising** (`update_player_vertical_motion` `0x316C0`):
+  - every frame the cab goes up by speed >> 6;
+  - the speed drops by 0xC0 **only when DS:13934 = 0**;
+  - DS:13934 (decremented at `0x3136A`) is a 1/12 s tick: it counts down every frame and reloads with F792 (= fps / 12, at least 1) below 0, so it hits 0 once every F792 + 1 frames;
+  - a ceiling (`find_player_ceiling`) less than 50 units above ends the climb.
+- **So the hop climbs 15 units per frame of the tick period:** 30 units (1.9 m) at 12–23 fps, 45 at 24–35, 90 at 60–71. The free-running tick's phase gives 22–30 at 12 fps. This is why the original's hop goes higher than our old 15 units.
+- **Falling:** down by speed >> 6, the speed +0xC0 per frame up to 0x300 (0, 3, 6, 9, 12, 12... units).
+- **Landing:** the counter goes 64 → 63 and a bounce speed of 63 × 2 is set, but the normal branch zeroes it at once on the floor. So there is no bounce, and the "landing counter 64" does nothing in practice.
+- **Off a ledge** (no hop): the speed high word += DS:8FAE0 (F9A0[160] = 1920 / fps) per frame and the cab moves speed >> 6 per frame (half-scaled for the frame rate).
+- **In the air:** `update_player_driving` never reads DS:137E0, so the speed, steering and friction work as on the ground.
+- **The frame rate:** `game_main` takes a sample every 4 frames of 280 / (5 × t) (t = DS:137D2, the timer ticks over those frames). A sample with t = 0 counts as 70, so the measured fps tops out at 70 (the recompilation project's "70 fps clamp"). The main loop has no frame limiter (Likely).
+
+### 3. Water (Verified; ported, `CabDamage.CheckWater`)
+- **The start:** in the same routine, when the cab is not hopping, settles on its floor, the cab cell's class is 0x10 (16) and DS:8A6C = 0, it sets DS:8A6C = 1 and loads WAVE.SPR. Where WAVE.SPR is drawn is Unknown.
+- **Each frame after that:**
+  - floor2 = `0x41594(x, z)` (a BLK floor search) − 20;
+  - once floor2 is above the cab: stop the CD audio, DS:8A6C = 2, the drift DS:13418 = 0;
+  - the cab sinks 2 units per frame, and 50 units past floor2 it sets DS:13956 = 2.
+- **The ending:** `game_main` on DS:13956 = 2 fades out, shows FOLDERF5 for 120 retraces, then FOLDERF6 with sound 13 (STAMP), and waits for a key. There are no screen cracks (those belong to the destroyed-cab path).
+- **No way out:** only the new-game reset clears DS:8A6C. Driving keeps running while the cab sinks.
+- **Classes:** 16 is water (Verified by this branch). 14/15 drain the battery. 17 marks PCITY's block 113, the fast-recharge block; no other use of 17 was found (Unknown).
+- **Pushing:** the test is position only, so anything that moves the cab onto a class 16 cell while it is on its floor drowns it (Likely for ramming).
+
+### 4. Ticker messages (Verified; ported, `Ticker.cs`, `JobSystem`, `FareSystem.HailNotice`)
+- **State:** DS:137AA = the message number, DS:137A6 = the scroll position, DS:137A2 = the pass counter.
+  - `0x2FC04` reads the text pointer at 0x87164 + 4n, using n directly.
+  - `0x2FBBC(n)` replaces whatever is showing. `0x2FBDC(n)` starts n only when nothing is showing.
+  - These two calls and the new-game reset are the only writers of DS:137AA.
+- **Texts:**
+
+  | n | Text | n | Text |
+  |---|---|---|---|
+  | 0 | blank | 8 | PASSENGER PICKUP |
+  | 1 | NOW ENTERING COMMERCIAL ZONE | 9 | PACKAGE EJECTED, EXIT AREA! |
+  | 2 | 2 MINUTES FOR ROUGHING | 10 | ENEMIES LEFT =... |
+  | 3 | MISSION COMMENCING | 11 | BOSS STRENGTH=...% |
+  | 4 | TIME UP...MISSION FAILURE | 12 | KILLING IS NOT NICE |
+  | 5 | MISSION COMPLETED | 13 | TOILETS LEFT =... |
+  | 6 | PACKAGE EJECTED. | 14 | blank again |
+  | 7 | blank | | |
+
+- **Who shows what:**
+  - `0x2FBDC(3)`: the job clock runs out (`update_special_job_state`). So the time-out really shows MISSION COMMENCING; TIME UP is never shown (Likely a slip in the original).
+  - `0x2FBDC(8)`: `fare_waiting_hail_update` (`0x1F918`), the moment the cab's map cell equals the hailing fare's cell. It also plays sound 24, 25, 26 or 42 (`0x4AB7A`), and the fare starts (DS:1386C = 3, a limit of 30 + rand 10 s).
+  - `0x2FBBC`:
+    - 5 when a job is won (states 1 and 6–11);
+    - 6 on an E drop;
+    - 14 (blank) on an E throw-out;
+    - 10 at the start of kind 3 (`show_city_map`), kind 6 (`job_spawn_dropper_a`), kind 12 (`job_spawn_ped_crowd`), and kinds 10 and 13 (the fixed droppers);
+    - 11 at the start of kind 1 (`start_special_job` case −4) and kind 8 (`job_spawn_hoverboy_rival`);
+    - 13 at the start of kind 9 (`job_spawn_dump_a_lump`).
+  - **Never shown:** 1, 2, 4, 7, 9 and 12.
+- **The counts:** `0x2FD88(n, 14)` writes a 3-digit number over the "..." at offset 14:
+  - BOSS strength (states 4/5) = hit points × 100 / the starting hit points (DS:A91CC);
+  - ENEMIES (states 1, 6, 8, 10, 11) and TOILETS (state 9) = DS:1390C.
+  - Messages 10, 11 and 13 stop scrolling once fully in and stay; the others run through once and clear.
+- **Drawing:**
+  - 19 cells of 4 px: `blit_opaque_planar_sprite(4 + 4i, (char − 32) << 8 | 42)` from FONT.SPR (DS:13364). The blit's x is in pixels: the shop's money digits sit at 0xAE + 6i.
+  - The position steps one cell per 1/12 s tick (12 cells/s = 48 px/s), and the ticker is drawn in the cockpit view only.
+  - So it is a 76 × 7 strip at (4, 42) (Likely under the vidcom). The port keeps its own position and speed until that is checked by eye.
+
+### 5. Weapons shop rows (Verified; ported, `Shops.cs`, `ShopScreen`, `WeaponSystem`)
+- **How the shop reads its tables:** `0x11548` draws item = row × 5 + column with the text at **DS:3CA4 + 4 × item** (buy mode, DS:E766 = 0) or the ammo text at **DS:3D1C + 4 × item** (DS:E766 ≠ 0). The stats are DS:25B0 + 8 × item, from GAME.ENC words 5 on (`load_game_enc` `0x455FC`). DS:3CB8, which we had read, is item 5's text.
+- **Every item's "MAX." line matches its word 2:**
+
+  | Row | Items (max) |
+  |---|---|
+  | 0 roof cannons | 20 mm rail gun "Punisher" (300), 10 gauge roof shotgun (35), 60 mm rail gun "Banshee" (300), Shocker hover-wave amp (5) |
+  | 1 hood | gel lobber (50), flamethrower (400), mortar (5), photon spinner (50) |
+  | 2 missiles | ballistic (10), targeted (15), remote bomber (10), multi-target (10) |
+  | 3 mines | hover (10), matter disruptor (10), spike (30), roller (25) |
+  | 4 close range | power saw (150), bumper bombs (3), then three EMPTY slots |
+  | 5 headlight guns (Space) | 22 cal (250), 33 cal (300), 50 cal (350), and a "#GUNS" placeholder |
+
+- **Ammo texts:** row 0 = 20 MM / 10 GAUGE / 60 MM shells / the Shocker's charges. Row 5 = REGULAR 22, HEAVY DUTY 33 and ARMOR PIERCING 50 ("works with sub machine gun").
+- **Correction:** every row name in "shops" and "cab weapons" (2026-11-26) and in follow-up 1 ▸ 7 is one row late. So are the Ghidra names `cab_fire_hood_weapon`, `cab_fire_missile`, `cab_drop_mine`, `cab_fire_close_weapon`, `cab_fire_headlight_guns` and `cab_fire_shell_gun`. The behaviours decoded per slot are right.
+  - `cab_fire_weapon_row` (`0x2D454`): row 0 → `0x28D40` (the roof cannons: the two rail guns share the stream `0x28F08`, the shotgun is `0x294F8`, the Shocker's 512-unit box is `0x297BC`); row 1 → the hood weapons; row 2 → the missiles; row 3 → the mines.
+  - Row 4, item 1 → `0x2DE50`, the **power saw**: 1 fuel per 8 frames and the `0x2E240` probe 0x60 ahead (pedestrians die, cars lose DS:2652). Item 2 → the bumper bombs (left/right table DS:7010).
+  - Row 5 (Space, `0x26D40`) = the headlight machine guns (the old "roof gun").
+- **New game:** row 5 item 1 (22 cal) with 250 rounds. Rows 0–4 are empty.
+- **The side arm:** the 33 and 50 cal texts say "FREE SUB MACHINE GUN!" (see 6).
+
+### 6. Views and the drive-by screen (Verified unless marked; ported, `DriveBy.cs`)
+- **Keys** (`select_cockpit_keyboard_view` `0x2CF0C`):
+  - F1 → view DS:13924 = 0 and look +90 (DS:13930);
+  - F3 → view 1 and look −90;
+  - F2 → view 2, the cockpit;
+  - each change redraws 3 pages.
+- **The door pictures:** `0x2B9A4` loads LDOOR35.IMG into DS:13340 and mirrors it left-right into DS:13344. `0x31E08` shows DS:13340 for view 0, DS:13344 for view 1, and the cockpit for view 2.
+- **When the Uzi shows:** it is drawn (`0x27258`, from `0x2D23B`) only when the view is not 2 and DS:15E0 (the row-5 item) > 1, that is with the 33 or 50 cal. Firing in a side view (`0x26E10`) sets DS:138C4.
+- **What `0x27258` draws:**
+  - **The gun:** UZISPR (DS:8F760, a linear sprite, centred, scale 0x100) frame k (DS:86276, 0–2, +1 per shot) at (127, 130), (128, 130), (125, 131) on the left. On the right it uses the other draw (`0x3D0A0`, Likely mirrored) at (194, 130), (193, 130), (193, 131).
+  - **UZISPR2** (DS:8F764, drawn by the *planar* transparent blitter `0x232CC`, which is why it exports as noise): frame k (+3 on the right), top-left at (54, 156) / (182, 156). Likely the arm.
+  - **The muzzle flash:** when k wraps to 0, UZISPR frame 3 + j (DS:86274) at (159, 107), (160, 105), (159, 107), near the screen centre.
+  - Nothing in it reads an aim input.
+- **Unknown:** the Uzi's hit and damage, and its ammo (the shot code near `0x26D90` was not read; Likely the row-5 rounds).
+
+### 7. Dashboard and wayfinder (Verified unless marked)
+- **What the cockpit dash draws** (`0x2E380`, cockpit view only):
+
+  | Readout | Where | Source |
+  |---|---|---|
+  | Steering indicator | (89, 3) | DS:137FC, −350..350 → 7 frames |
+  | Hood-gun rounds | (178/186/194, 144) | DS:15E4, a rolling counter |
+  | Battery | (126, 142) | see 1 |
+  | Radar | centre (197, 16) | below |
+  | Nitro count | (66, 31) | DS:125A4; blinks while the nitro runs (DS:137D8) |
+  | Special-weapon ammo | (104/108/112, 11) | the selected row DS:13882 |
+  | Weapon icon | (76, 18) | redrawn when the selection changes |
+  | Armour icon | (240, 5) | the armour type; flashes when hit |
+  | Cyan 3 digits | (272/276/280, 28) | the armour points DS:1259C, shifted per type (DS:7158) |
+  | Speed | (265/273/282, 6) | DS:1391E >> 18; coloured by integrity (< 120, < 240, else) |
+  | Compass | (138, 11) | DS:70D2 by heading |
+  | CD track | one digit at (34, 30) | C changes the track (`advance_cd_track`) |
+
+- **The radar** (`0x2EBEC`): it scans the 20-actor list DS:130F8:
+  - vehicles (class 3) show as frame 9, or 8 for the hoverboy;
+  - class 4 actors in state 2 (Likely waiting fares) show as frame 10;
+  - the range is about 700 units (relative position >> 6 within ±11 × ±10).
+  - **So the radar does show fares.**
+- **The wayfinder** (`draw_cockpit_wayfinder` `0x2E4E0`):
+  - **Labels**, DS:7114[DS:7156]: 0 FOR HIRE, 1 REPAIR, 2 WEAPON, 3 PICK UP, 4 EXIT, 5 GANG JOB, 6 HIT CAR, 7 PACKAGE, 8 BOMB JOB, 9 DROP OFF, 10 FLY BOSS, 11 MAD MOB!, 12 ZOMBIES!, 13 TOILETS!, 14 FOOTBALL, 15 ZOO MOB!.
+  - **Targets**, by DS:137C0:
+    - 0 = none, or PICK UP toward a waiting fare. Every waiting fare (`update_waiting_fare_pickup` `0x1FA7C`) writes its position each frame, so the last one updated wins: no nearest search (Likely);
+    - 1 = REPAIR and 3 = WEAPON: the bay picked on the map;
+    - 2 = the job: its target actor, the T-selected target (state 1) or the destination;
+    - district state 5 = EXIT (DS:6D8A).
+  - **Display:** an 8-way arrow, and the distance in cells × DS:2AE2 in 4 digits at (270–286, 28).
+- **The map:** with no passenger (opened with M), the arrow keys call `select_directional_map_waypoint`.
+- **T** (`0x2FE20`): moves DS:70AE to the next live class-3 job target, and the wayfinder follows it.
+- **Boarding** (`0x1FA7C`): the cab is in the fare's cell and |DS:1381A| < 10. That is 1.25 m/s if DS:1381A is the speed word that nitro sets to 700 (Likely); the port uses 0.625 m/s.
+- **Not read:** the vidcom.
+
+### 8. Fares (Verified unless marked; ported, `FareSystem`, `JobSystem.Delivered`)
+- **The offer:** boarding opens `show_city_map(1)` with sound 0x1C and DS:138D6 = 2. `handle_city_map_input` then waits for an answer:
+  - Y, Space or Esc → DS:138CC = 7 (accept);
+  - N → 8 (decline).
+  - After 420 loop iterations, 8 retires the passenger and clears the job with **no penalty**, and 7 starts the fare or job.
+- **E** (`0x2CE10`):
+  - in a drop job (states 2, 3 and 7): `job_drop_package` and ticker 6;
+  - otherwise: sound 38, the ticker and wayfinder clear, DS:7156 = DS:8C4C = DS:1390A = 0, and `0x1E720` throws the passenger out ahead of the cab (a new actor at the cab, at the cab's heading and speed + 56).
+  - **No penalty counter is touched.** The fan wiki's delay isn't in this code.
+- **Arriving late** (DS:138D6 = 6, past the fare limit): a job pays 0 (DS:138E8 = 0) and runs `fare_late_mark_special_alternate`, so it comes back with its B text. On time runs `fare_done_advance_special_index`. **So kind 7 late is a failure, not "late pays 0 but completes".**
+- **Fare text lines 1 and 2** (refused / accepted): Likely shown during the 420-iteration wait (the draw isn't read).
+- **The "first job after 4 fares" claim:** not re-checked; the cooldown arithmetic in "mission scripting" stands.
+
+### 9. Armour (Verified; the port already does this, `CabDamage.Armour`)
+- **`0x31F88(points)`, while the armour points DS:259C > 0:**
+  - the armour loses the **full** points;
+  - the integrity loses points >> shift (the word DS:8C34 + 2 × armour type);
+  - if the armour reaches ≤ 0, the type and points go to 0, and the excess is not carried over.
+- **Without armour:** the integrity takes the points in full.
+- **Always:** integrity is clamped at 0, then `0x2EEF0` runs the hit effects.
+
+### 10. Keys (Verified; `handle_driving_action_keys` `0x2CB64`, key bytes DS:11458 + scan code)
+
+| Key | What it does |
+|---|---|
+| Tab (0F) | Nitro: needs DS:125A4 > 0 and none running; 40 frames at speed 700, drift 0x2BC00, sound 30, one nitro used |
+| N | Never read while driving (only the map's decline) |
+| Q (10) / W (11) | `0x3D224` / `0x3D274` swap the renderer routine pointers (DS:132D8 the frame renderer, DS:132E4 the sprite scaler, and others). These are the card's high / low modes; which one is "high" is Likely Q |
+| T (14) | Next target, in state 1 only |
+| M (32) | Map, not in state 99 or the tunnel |
+| Enter (1C) | Horn (sound 15) |
+| Esc (01) | The options menu (DS:1393C = 1) |
+| P (19) | Pause (DS:13938 = 1; `game_main` loops in `0x133B0`) |
+| Alt (38) | Next weapon |
+| Z (2C) | Hop |
+| Space (39) | The headlight guns / Uzi (held) |
+| E (12) | Drop / eject |
+| Ctrl (1D) | Fire the selected row (held) |
+| C (2E) | Next CD track |
+| F10 (44) | Sound 34 |
+
+### 11. Still open from follow-up 1
+- **Not attempted this session:** the weapon flights, the hoverboy's behaviour, the volley and bomb-trail patterns, and DS:2652.
+- **Re-read the weapon flights with the corrected names in 5.** For example, the "ballistic missile" flight `0x299B8` belongs to the gel lobber, the "remote bomber" `0x29CC8` to the mortar's scatterbomb, and the "multi-target charge" `0x2A1E5` to the photon spinner's variable strength.
+
+### User checks (follow-up 2, in the running original)
+1. **Battery:**
+   - In PCITY, drive onto the parkland (the grass) and watch the red counter: it should drop 1 per second and blink.
+   - Stay until it reads 00: the integrity bar should start to fall slowly (about 0.75% a second) with the OFFGRID sound.
+   - Drive back to a road: it should climb 1 per second.
+   - Visit a shop: it should be full again.
+2. **The hop:** park on a flat road and press Z once. Does the cab rise about two car heights and land without a bounce? Hold Z: is it the same?
+3. **Drowning:** in the Wharf, drive into the harbour channel. The cab should sink for about a second, then the FOLDERF5 / FOLDERF6 case-file screens should follow, without the screen-crack sequence.
+4. **Ticker:**
+   - Let a special job's clock run out: we expect "MISSION COMMENCING" on the ticker, not "TIME UP".
+   - Note where on the screen the ticker strip is (we expect a small strip at the top left, under the round vidcom).
+5. **Shop:** in a weapons shop, the first row should be the roof cannons (rail guns, shotgun, Shocker) and the last row the headlight machine guns.
+6. **Drive-by:** with the 33 or 50 cal guns, press F1 then F3. Is the right view a mirror of the left? Does the Uzi fire straight ahead with no aiming?
+7. **Offer keys:** when a passenger gets in, press Esc at the offer. We expect it to accept (Y, Space and Esc all accept; only N declines).
 
 ## How to close the unknowns
 | Unknown | Method | Who | Cost |
