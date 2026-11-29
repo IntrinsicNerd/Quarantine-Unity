@@ -1,5 +1,17 @@
 # Progress
 
+## Full test re-run, class 17 (2026-11-29)
+- **Every batch re-run** (44 Unity batches plus the 659 Formats tests), after follow-ups 3 and 4:
+  - all pass except the CITY traffic soak;
+  - three tests were fixed:
+    - `WeaponTest` homing: it now picks a car with a clear lane behind it. The decoded volleys change which cars live, and the old pick put the launch point behind a corner.
+    - `DriveTest.PlayModeBatch`: it places the camera itself (as `CleanHudTest` does), because a batch-mode editor doesn't run LateUpdate between its steps.
+    - `CleanHudTest` only needed its output folder.
+  - `SmokeTest` needs `-smokeOut`, and the six play-mode batches must run without `-quit`.
+- **Still failing: `TrafficTest.TrafficSoakBatch`, in CITY only.** Calm traffic, minute 2–2.5: 10 junction stuck-respawns against a limit of 7.5. KCITY, PCITY, JCITY and WCITY pass.
+  - The Calm car code hasn't changed since the last recorded pass (2026-11-27); every traffic change since is gated to job targets or the hoverboy. So the cause is elsewhere (the CITY scene, the tuning, or an older change), not found yet.
+- **COLLDAT class 17 decoded:** an open area like 12/14 (DECOMP_LOG follow-up 4). Our pedestrians still don't walk 14/15/17 parkland (`TrafficMap.TagOf`, a choice for you).
+
 ## Decomp follow-up 4: hoverboy hit points, drowning waves (2026-11-29)
 - **Hoverboy hit points:** they come from the job record (350 in PCITY, 250 in JCITY), not 20. `JobSystem` case 8; `CampaignTest.JobsBatch` checks it (PASS).
 - **Drowning waves:** WAVE.SPR is the water rising over the windscreen while the cab sinks: two 160×20 strips, animated over 3 frames, rising from mid-screen to the top (`CockpitOverlay.WaveTop`). `CrashTest.DrownBatch` checks it in PCITY and WCITY (PASS).

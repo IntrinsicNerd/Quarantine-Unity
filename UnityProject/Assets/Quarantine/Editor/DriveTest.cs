@@ -372,8 +372,10 @@ namespace Quarantine.Editor
                 else if (stage == 2 && t > 2.5)
                 {
                     stage = 3;
+                    rig.PlaceCamera(); // a batch-mode editor may not run LateUpdate between these steps (CleanHudTest does the same)
                     bool sprite = rig.CabSprite != null && rig.CabSprite.activeSelf;
-                    Debug.Log($"Quarantine play mode: chase view, cab sprite {(sprite ? "shown" : "missing")}");
+                    Debug.Log($"Quarantine play mode: chase view, cab sprite {(sprite ? "shown" : "missing")} (view {rig.Settings.view}, rearView {rig.Settings.rearView}, " +
+                              $"looking back {rig.LookingBack}, side {rig.SideLook}, sprite object {(rig.CabSprite != null)}, traffic {(rig.TryGetComponent<TrafficSystem>(out var tr) ? tr.Status : "none")})");
                     if (!sprite) lock (errors) errors.AppendLine("chase view: no cab sprite");
                     rig.Settings.view = CameraView.Cockpit; // the rear inset camera renders from here on
                 }
@@ -382,6 +384,7 @@ namespace Quarantine.Editor
                     stage = 4;
                     if (rig != null)
                     {
+                        rig.PlaceCamera();
                         bool rear = rig.RearCamera != null && rig.RearCamera.enabled;
                         Debug.Log($"Quarantine play mode: rear inset {(rear ? "on " + rig.RearCamera.rect : "missing")}");
                         if (!rear) lock (errors) errors.AppendLine("rear inset camera not enabled");

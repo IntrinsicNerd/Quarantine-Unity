@@ -1,10 +1,10 @@
 # Quarantine Port — Run State
 STATUS: RUNNING            <!-- RUNNING | NEEDS_USER | DONE -->
 Current step: 29
-Updated: 2026-11-28
+Updated: 2026-11-29
 
 ## Next action
-Wait for the user (2026-11-28): steps 01-29 done; post-29 user requests through drowning built (docs/PROGRESS.md top). Open, in order: map waypoint selection (WAYP2 labels 16-20) + T next target; re-run all batches; play-test today's features; decomp pass when Ghidra is back (battery 0x32114 on COLLDAT 14/15, frame rate, weapon flights, hoverboy, side-arm/text swap FORMATS Q33). S29-T06 upscaling still waits on the client.
+Wait for the user (2026-11-29): steps 01-29 done; decomp follow-ups 2-4 ported and merged (docs/DECOMP_LOG.md); all batches re-run 2026-11-29 (docs/PROGRESS.md top). Open: the CITY Calm traffic soak fails one minute on junction stuck-respawns (not from the follow-up ports; cause unknown); optional: tag COLLDAT 14/15/17 parkland as open ground for pedestrians; play-test the drowning waves, hoverboy hit points and upscaled textures; frame rate and side-arm/text swap (FORMATS Q33) still open.
 
 ## Open question
 (none blocking) S10-T06 texture upscaling built 2026-11-29 (tools/upscale_textures.ps1; the user runs it). Optional: check step 20 open map questions in the running original (FORMATS.md Open questions 0, 0b, 1).

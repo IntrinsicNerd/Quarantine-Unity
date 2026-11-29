@@ -124,7 +124,19 @@ namespace Quarantine.Editor
             var shop = ShopTables.Read(System.IO.File.ReadAllBytes(g.PathOf("GAME.ENC")), System.IO.File.ReadAllBytes(g.PathOf("BSTOCK.ENC")));
             var launch = typeof(WeaponSystem).GetMethod("Launch", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
             TrafficSystem.Car car = null;
-            foreach (var c in t.cars) if (c.active && !c.parked) { car = c; break; }
+            t.SyncTransforms();
+            bool Clear(Vector3 a, Vector3 b) // no wall or floor between (cars don't count)
+            {
+                foreach (var h in Physics.RaycastAll(a, b - a, (b - a).magnitude, rig.cab.mask, QueryTriggerInteraction.Ignore))
+                    if (!h.collider.transform.IsChildOf(t.transform)) return false;
+                return true;
+            }
+            foreach (var c in t.cars) // a driving car with a clear 15 m of lane behind it (the shots start there)
+            {
+                if (!c.active || c.parked) continue;
+                var tgt = c.pos + Vector3.up; var ln = new Vector3(c.fwd.x, 0, c.fwd.z).normalized;
+                if (Clear(tgt - ln * 15f, tgt) && Clear(tgt - ln * 15f, tgt - ln * 15f + Quaternion.Euler(0, 20, 0) * ln * 5f)) { car = c; break; }
+            }
             if (car == null) { log.AppendLine("  homing: no car → FAIL"); return false; }
             bool Shoot(int col)
             {
@@ -135,9 +147,17 @@ namespace Quarantine.Editor
                 var lane = new Vector3(car.fwd.x, 0, car.fwd.z).normalized;
                 var from = target - lane * 15f;                          // 15 m behind it in its lane
                 var dir = Quaternion.Euler(0, 20, 0) * lane;             // aimed 20° off
-                int hits = ws.TargetHits;
+                int hits = ws.TargetHits, walls = ws.WallHits;
                 launch.Invoke(ws, new object[] { w, look, from, dir });
-                for (float s = 0; s < 2 && ws.TargetHits == hits; s += Dt) ws.Tick(Dt);
+                WeaponSystem.Shot shot = null;
+                foreach (var p in ws.shots) if (p.active && (shot == null || p.age < shot.age)) shot = p;
+                var locked = shot?.target; float closest = float.MaxValue;
+                for (float s = 0; s < 2 && ws.TargetHits == hits; s += Dt)
+                {
+                    ws.Tick(Dt);
+                    if (shot != null && shot.active) { locked ??= shot.target; closest = Mathf.Min(closest, Vector3.Distance(shot.pos, target)); }
+                }
+                log.AppendLine($"    shot col {col}: turn {w.Turn}, lock range {w.LockRange}, locked {(locked == null ? "none" : locked == car ? "the car" : "another car")}, closest {closest:0.0} m, wall hits +{ws.WallHits - walls}, car y {car.pos.y:0.0} from y {from.y:0.0}");
                 return ws.TargetHits > hits;
             }
             bool homed = Shoot(1), straight = Shoot(0);

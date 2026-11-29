@@ -54,7 +54,10 @@ namespace Quarantine.Formats
             if (piece >= 8 && piece <= 11) return RoadTag.Junction;
             if (piece == 12) return RoadTag.Open;
             if (piece == 13) return RoadTag.Building;
-            return RoadTag.None; // 0 and the 14-17 district extras (parkland, piers) are undecoded
+            // 0 is off-map, 16 water. 14/15 are parkland (battery drain) and 17 PCITY's block 113 (fast recharge). The original's class
+            // switches treat 14 and 17 as open areas like 12 for cars and walkers, and 15 like 13 for cars (DECOMP_LOG follow-up 4).
+            // shortcut: left untagged, so our pedestrians don't walk parkland; tag them Open if PCITY's parks should fill with walkers.
+            return RoadTag.None;
         }
 
         /// <summary>COLLDAT page for a district, or null when the file has none (SCITY, district 5).</summary>

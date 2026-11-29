@@ -1067,7 +1067,7 @@ Prompt: `Prompts/DECOMP_FOLLOWUP2.md`. Addresses are linear (DS:xxxx = 0x80000 +
   - the cab sinks 2 units per frame, and 50 units past floor2 it sets DS:13956 = 2.
 - **The ending:** `game_main` on DS:13956 = 2 fades out, shows FOLDERF5 for 120 retraces, then FOLDERF6 with sound 13 (STAMP), and waits for a key. There are no screen cracks (those belong to the destroyed-cab path).
 - **No way out:** only the new-game reset clears DS:8A6C. Driving keeps running while the cab sinks.
-- **Classes:** 16 is water (Verified by this branch). 14/15 drain the battery. 17 marks PCITY's block 113, the fast-recharge block; no other use of 17 was found (Unknown).
+- **Classes:** 16 is water (Verified by this branch). 14/15 drain the battery. 17 marks PCITY's block 113, the fast-recharge block, and is an open area everywhere else (follow-up 4).
 - **Pushing:** the test is position only, so anything that moves the cab onto a class 16 cell while it is on its floor drowns it (Likely for ramming).
 
 ### 4. Ticker messages (Verified; ported, `Ticker.cs`, `JobSystem`, `FareSystem.HailNotice`)
@@ -1400,7 +1400,7 @@ Word 2 is the maximum ammo, word 3 the ammo price.
 
 ### 6. Water and class 17
 - **WAVE.SPR**: the drowning overlay, decoded in follow-up 4.
-- **Class 17:** no other use found beyond block 113's fast recharge (Unknown).
+- **Class 17:** an open area; see follow-up 4.
 
 ### 7. Cheats
 - **This SKIPIT.EXE has no `-cheater`, `-invince`, `-infinite` or `-nocar` strings.** `game_main` only reads `sassy version` and `noengine`. The cheats belong to another build (or to Q.EXE); not checked.
@@ -1472,6 +1472,19 @@ Word 2 is the maximum ammo, word 3 the ammo price.
   - while 0 < y < 180 it blits two frames with the transparent mode-X blit `0x3E88C` (EAX bank, EDX frame, EBX x, ECX y, a pushed screen): frame t % 3 at x 160 and (t + 1) % 3 at x 0, where t is the timer word DS:937D4 (the FLI player paces by it; its rate is Unknown).
   - The file has 3 planar frames of 160 × 20 (7 + 3 × 3200 = 9607 bytes), so the strip spans the screen and rises from mid-screen to the top over the 25 frames of the sink.
   - **Port:** drawn into the dash texture over the windscreen only (Likely: the dash covers it); t runs at 20 Hz (shortcut).
+- **COLLDAT class 17** (Verified; a scan of every read of the cell class DS:137BE and the class table DS:131C0): no routine tests for 17 by itself. Every class switch sends it to a branch shared with other classes:
+
+  | Routine | Table | Class 17 goes with |
+  |---|---|---|
+  | `vehicle_drive_by_road_class` `0x18DFC` | `0x18DB8` (class − 1) | 12, 14: `vehicle_wander_open_area` |
+  | `0x19CCC` | `0x19C88` | 3, 12, 14 |
+  | `ped_walk_by_road_class` `0x1BDB0` | `0x1BD6C` | 3, 15 |
+  | `ped_type7_walker_update` `0x1C25C` | `0x1C218` | 12–15 |
+  | `walk_road_cells_from_player` `0x25A3C` | `0x259F4` | 12–15 (the default) |
+
+  - So 17 is open ground: plain parkland without the battery drain of 14/15. The battery's +2 recharge keys on MAP block 113, which is class 17 only in PCITY.
+  - Class 15 drives like 13 (turn to face the player), while 14 drives like 12.
+  - **Port:** `OriginalAi.WalkRoad` already crosses 17. `TrafficMap.TagOf` still leaves 14, 15 and 17 untagged, so our pedestrians don't walk PCITY's parkland (6,861 cells of 14/15). That is a choice for the user.
 - **Reload table DS:7038:** already decoded (cab weapons ▸ firing) and ported in `WeaponSystem`; nothing new.
 
 ### User checks (follow-up 3, in the running original)
