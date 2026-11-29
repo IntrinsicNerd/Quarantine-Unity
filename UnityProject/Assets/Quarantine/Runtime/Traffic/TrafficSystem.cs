@@ -86,6 +86,8 @@ namespace Quarantine
             public float hp;
             /// <summary>Step 27: a special job's target: persistent (only weapons remove it, as the original's +0x70 = 2), parked.</summary>
             public bool jobTarget;
+            /// <summary>Attack mode 6's goal kind (0x46AE0): 0 a random cell in the box, 1 the destination, 2 the cab.</summary>
+            public int jobGoal;
             /// <summary>Step 22: the hostile roll (hostile while it is under the share in effect, so rising heat only adds
             /// hostiles), seconds left aggro'd from a decoded attack, clock of the last heat this car gave, the Gentle
             /// tailgate timer, and the Smart route (lane edges from the current one) with the index of the current edge.</summary>
@@ -942,7 +944,7 @@ namespace Quarantine
         /// <summary>A job target from a MISSIL actor line: ENEMY.ENC kind and variant at <paramref name="pos"/>, facing
         /// <paramref name="yawDeg"/>, with the line's hit points. shortcut: targets stand still; the original's attack mode 6 (wander
         /// inside the job box) isn't ported. Null if the kind has no sprite bank here or the pool is full.</summary>
-        public Car SpawnJobTarget(Vector3 pos, float yawDeg, int kind, int variant, float hp, bool drives = true)
+        public Car SpawnJobTarget(Vector3 pos, float yawDeg, int kind, int variant, float hp, bool drives = true, int frontGun = -1, int rearWeapon = -1)
         {
             if (enemy == null || districtIndex >= EnemyTables.Districts || eligible.Length == 0) return null;
             kind = Mathf.Clamp(kind, 0, 6);
@@ -963,6 +965,10 @@ namespace Quarantine
             car.stopCell = -1; car.stopping = false; car.hostile = false; car.backoff = 0;
             SetSpeeds(car, kind, variant);
             RollWeapons(car, kind, variant);
+            // The MISSIL actor line's own weapons (start_special_job copies them to +0x7C / +0x7E, the same codes as ENEMY.ENC's).
+            if (frontGun >= 0) car.front = (OriginalAi.FrontGun)frontGun;
+            if (rearWeapon >= 0) car.rear = (OriginalAi.RearWeapon)rearWeapon;
+            car.jobGoal = 0;
             car.hp = hp > 0 ? hp : car.hp;
             // Targets drive (attack mode 6: they wander inside the job box, see SetJobBox); a flyer-free lane edge is needed for that.
             car.speed = 0; car.parked = !drives || cell < 0 || cellEdges[cell].Length == 0; car.markerCell = -1; car.flyer = false; car.jobTarget = true;
@@ -1219,7 +1225,8 @@ namespace Quarantine
             float cruise = c.cruise, sideWant = 0, sideRate = t.hostileSideSpeed.x;
             bool chasing = c.hostile && Hostile(c, dt, ref cruise, ref sideWant, ref sideRate);
             // Reactive: the decoded attacks too only for cars the heat made hostile.
-            if (c.kind >= 0 && Profile.originalAttack && (c.hostile || !AggressionHeat.Reactive(Settings)) && OriginalAttack(c, dt, ref cruise) && !c.hostile) chasing = true;
+            if (c.jobTarget) JobTargetAttack(c, dt);
+            else if (c.kind >= 0 && Profile.originalAttack && (c.hostile || !AggressionHeat.Reactive(Settings)) && OriginalAttack(c, dt, ref cruise) && !c.hostile) chasing = true;
             float target = Mathf.Min(cruise, MaxSpeed(c.edge));
             if (c.next >= 0)
             {
@@ -1583,6 +1590,20 @@ namespace Quarantine
             if (flat && !c.hostile) { cruise = Mathf.Max(cruise, tuning.chaseSpeed); FlatOutTicks++; }
             if (shot != OriginalAi.Shot.None && c.fireCool <= 0 && c.burstLeft == 0 && WeaponsOn) Fire(c, shot == OriginalAi.Shot.Front);
             return flat && depth < 0;
+        }
+
+        /// <summary>Attack mode 6 (0x46E48, follow-up 3, Verified): inside the box the goal is re-picked at random among 0–2 with a
+        /// 1 in 32 chance per frame; with the cab as its goal and facing it, the target fires its front weapon (0x227D8). shortcut: the
+        /// target drives the lanes instead of steering at the goal, so "facing" is within 15° of the cab.</summary>
+        void JobTargetAttack(Car c, float dt)
+        {
+            c.fireCool -= dt;
+            if (c.burstLeft > 0) TickBurst(c, dt);
+            if (hostileRng.NextDouble() < dt * tuning.originalFrameRate / 32f) c.jobGoal = hostileRng.Next(3);
+            var cab = rig != null ? rig.cab : null;
+            if (c.jobGoal != 2 || cab == null || c.fireCool > 0 || c.burstLeft > 0 || !WeaponsOn) return;
+            var to = cab.position - c.pos; to.y = 0;
+            if (to.sqrMagnitude > 0.01f && Vector3.Angle(new Vector3(c.fwd.x, 0, c.fwd.z), to) < 15f) Fire(c, true);
         }
 
         float Roll(float a, float b) => Mathf.Lerp(a, b, (float)hostileRng.NextDouble());

@@ -38,6 +38,24 @@ namespace Quarantine.Editor
                 pass = drives && stays && still;
                 log.AppendLine($"parked {car.parked}, speed {car.speed:0.0}, edge {car.edge}; box ({bx},{by}) ±1: target drove up to {far:0.0} m {drives}, frames outside box+2: {outside} {stays}; lump still {still}");
                 t.ReleaseJobTargets();
+
+                // An armed target (rocket front gun) whose goal is the cab fires once it faces it (attack mode 6).
+                var g = TrafficTest.Data();
+                if (!rig.TryGetComponent(out HazardSystem h)) h = rig.gameObject.AddComponent<HazardSystem>();
+                h.rig = rig; h.Init(g); rig.Settings.enemyWeapons = true;
+                t.SetJobBox(bx - 1, bx + 1, by - 1, by + 1);
+                var gunner = t.SpawnJobTarget(at, 0, 1, 0, 50, frontGun: (int)OriginalAi.FrontGun.Rocket);
+                int shots0 = t.FrontShots; bool fired = false;
+                for (int i = 0; i < 20 * 35 && !fired; i++)
+                {
+                    gunner.jobGoal = 2;
+                    rig.cab.Teleport(gunner.pos + new Vector3(gunner.fwd.x, 0, gunner.fwd.z).normalized * 20f + Vector3.up * 2f, 0);
+                    t.Tick(1f / 35f, rig.cam); h.Tick(1f / 35f);
+                    fired = t.FrontShots > shots0;
+                }
+                pass &= fired;
+                log.AppendLine($"armed target with the cab as goal fired its front gun: {fired}");
+                t.ReleaseJobTargets();
             }
             catch (Exception e) { log.AppendLine("EXCEPTION " + e); pass = false; }
             log.AppendLine(pass ? "JOB TARGET TEST PASS" : "JOB TARGET TEST FAIL");

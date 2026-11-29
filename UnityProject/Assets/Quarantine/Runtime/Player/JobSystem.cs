@@ -130,7 +130,7 @@ namespace Quarantine
         {
             // Actor line: x, y, ENEMY.ENC kind, variant/flag, heading (degrees), front gun, rear weapon, hit points, cruise.
             float yaw = DistrictLayout.HeadingToUnityYaw(a[4] * 16); // 5760 heading units per turn
-            if (traffic.SpawnJobTarget(at, yaw, a[2], a[3], a[7]) != null) Spawned++;
+            if (traffic.SpawnJobTarget(at, yaw, a[2], a[3], a[7], frontGun: a[5], rearWeapon: a[6]) != null) Spawned++;
         }
 
         Vector3 CellCentre(float cx, float cy) =>
