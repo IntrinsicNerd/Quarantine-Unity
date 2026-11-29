@@ -54,6 +54,7 @@ namespace Quarantine
             }
             catch (Exception e) { Debug.LogWarning("Quarantine game over: " + e.Message); }
             screen = new byte[320 * 200];
+            if (owner != null && owner.damage != null && owner.damage.Drowned) Current = Phase.Folder5; // drowning sets DS:13956 = 2 directly: no cracks
             Redraw();
         }
 

@@ -137,20 +137,30 @@ namespace Quarantine
             Wrecked?.Invoke();
         }
 
-        /// <summary>The cab came down in water (COLLDAT class 16, the Park's lake and river, the Wharf's channel): the original ends
-        /// the run with the case file, like a wreck (MobyGames, TV Tropes; not decoded). Our rule: the cab's cell is water and the
-        /// cab is on its support, not hopping (a hop can clear the river). Bridges and piers are road cells, so they are safe.</summary>
+        /// <summary>The original (<c>update_player_vertical_motion</c> 0x316C0, DECOMP_LOG "follow-up 2 ▸ 3", Verified): when the cab
+        /// settles on its floor (not hopping) in a COLLDAT class 16 cell (the Park's lake and river, the Wharf's channel) it starts to
+        /// sink, 2 engine units per frame with no way out (the drift stops; driving goes on), and once it is 50 units under, the run
+        /// ends with the case-file screens (FOLDERF5, FOLDERF6) without the screen cracks. Bridges and piers are road cells.</summary>
         public bool Drowned { get; private set; }
         public int Drownings { get; private set; }
+        public bool Sinking { get; private set; }
+        public const float SinkUnitsPerFrame = 2, SinkDepthUnits = 50;
 
-        void CheckWater()
+        void CheckWater(float dt)
         {
             if (IsWrecked || rig == null || rig.Settings == null || !rig.Settings.drowning || rig.mode != PlayerRig.Mode.Cab) return;
             if (traffic == null) traffic = rig.GetComponent<TrafficSystem>();
-            if (traffic == null || cab.Airborne || cab.hopState != 0 || traffic.CellClass(cab.position) != TrafficSystem.WaterClass) return;
+            if (traffic == null) return;
+            if (!Sinking)
+            {
+                if (cab.Airborne || cab.hopState != 0 || traffic.CellClass(cab.position) != TrafficSystem.WaterClass) return;
+                Sinking = true; cab.slip = 0;
+            }
+            // raw frames at the original's frame rate (DECOMP_LOG "Timing")
+            cab.sinkOffset += SinkUnitsPerFrame * traffic.tuning.originalFrameRate * dt / QuarantineWorld.EngineUnitsPerMetre;
+            if (cab.sinkOffset < SinkDepthUnits / QuarantineWorld.EngineUnitsPerMetre) return;
             Drowned = true; Drownings++;
             Integrity = 0;
-            Sfx.Play("OOF.VOC");
             Wreck(false);
         }
 
@@ -160,7 +170,7 @@ namespace Quarantine
         public void Step(float dt)
         {
             Shake = Mathf.MoveTowards(Shake, 0, 2.5f * dt);
-            CheckWater();
+            CheckWater(dt);
             if (!IsWrecked) return;
             wreckAge += dt;
             if (blast != null && blast.gameObject.activeSelf)
@@ -175,7 +185,7 @@ namespace Quarantine
             wreckTimer = 0;
             if (blast != null) blast.gameObject.SetActive(false);
             if (rig != null) rig.Respawn();
-            Integrity = 100; Drowned = false;
+            Integrity = 100; Drowned = Sinking = false; cab.sinkOffset = 0;
         }
 
         void ShowBlast()

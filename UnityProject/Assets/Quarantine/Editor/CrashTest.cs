@@ -65,8 +65,14 @@ namespace Quarantine.Editor
                         cab.Teleport(water.Value + Vector3.up * 3f, 0); Settle(); dmg.Step(0.01f);
                         offSafe = !dmg.Drowned && !dmg.IsWrecked;
                         rig.Settings.drowning = true;
+                        float top = cab.position.y;
                         dmg.Step(0.01f);
-                        drowned = dmg.Drowned && dmg.IsWrecked && dmg.Integrity == 0;
+                        bool sinking = dmg.Sinking && !dmg.Drowned; // follow-up 2 ▸ 3: 2 units per frame, ends 50 units under
+                        float secs = 0;
+                        for (; secs < 5 && !dmg.Drowned; secs += 0.05f) { dmg.Step(0.05f); Physics.SyncTransforms(); cab.Advance(0.05f, new HovercabInput()); }
+                        float sunk = top - cab.position.y, expectSecs = CabDamage.SinkDepthUnits / CabDamage.SinkUnitsPerFrame / t.tuning.originalFrameRate;
+                        drowned = sinking && dmg.Drowned && dmg.IsWrecked && dmg.Integrity == 0 && Mathf.Abs(secs - expectSecs) < 0.1f;
+                        log.AppendLine($"  {stem}: sank {sunk:0.00} m in {secs:0.00} s (expect {expectSecs:0.00} s)");
                     }
                     bool ok = roadSafe && (expectWater ? water.HasValue && drowned && offSafe : waterCells == 0);
                     pass &= ok;

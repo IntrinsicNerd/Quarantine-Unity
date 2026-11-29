@@ -37,6 +37,8 @@ namespace Quarantine
         public float verticalSpeed; // m/s, + up
         public int hopState;       // 0 none, -1 rising, 1 falling back (driving.js hover)
         int hopFall;               // driving.js fallSpeed, 1/64 engine units per frame
+        /// <summary>Metres the cab has sunk into water (<see cref="CabDamage"/>); 0 normally.</summary>
+        [System.NonSerialized] public float sinkOffset;
         int hopTick;               // frames to the next 1/12 s tick (the original's DS:13934)
         float hopClock, hopPrevY, hopCurY;
         public bool Airborne { get; private set; }
@@ -74,7 +76,7 @@ namespace Quarantine
                 pos.y = hit.point.y + tuning.rideHeight;
             position = previousPosition = pos;
             yaw = previousYaw = yawDeg;
-            speed = steering = verticalSpeed = slip = 0;
+            speed = steering = verticalSpeed = slip = sinkOffset = 0;
             shove = Vector3.zero;
             hopState = 0;
             accumulator = 0;
@@ -248,7 +250,7 @@ namespace Quarantine
 
         float Floor(Vector3 p)
         {
-            int n = Physics.RaycastNonAlloc(p + Vector3.up * 0.01f, Vector3.down, hits, 5000f, mask, QueryTriggerInteraction.Ignore);
+            int n = Physics.RaycastNonAlloc(p + Vector3.up * (0.01f + sinkOffset), Vector3.down, hits, 5000f, mask, QueryTriggerInteraction.Ignore); // sinking: still the water surface
             float best = float.NaN;
             for (int i = 0; i < n; i++)
                 if (!IsWall(hits[i].normal) && (float.IsNaN(best) || hits[i].point.y > best)) best = hits[i].point.y;
@@ -262,7 +264,7 @@ namespace Quarantine
             var t = tuning;
             float floor = ProbeFloor();
             // shortcut: no floor under the cab (outside the map / a hole) keeps the current height; add a void respawn if needed.
-            SupportY = float.IsNaN(floor) ? position.y : floor + t.rideHeight;
+            SupportY = float.IsNaN(floor) ? position.y : floor + t.rideHeight - sinkOffset;
 
             if (hop && hopState == 0) { hopState = -1; hopFall = 32 << 4; hopTick = Mathf.Max(1, (int)tuning.hopFrameRate / 12); hopClock = 0; hopPrevY = hopCurY = position.y; } // startHover (driving.js:34-38)
             if (hopState != 0)
