@@ -402,6 +402,17 @@ namespace Quarantine
             return pos;
         }
 
+        /// <summary>The raw COLLDAT class of the cell under a point (0 outside the map or without a page). 16 = water: only the
+        /// Park and the Wharf have it, as the lake, the river and the harbour channel (map check 2026-11-28).</summary>
+        public int CellClass(Vector3 unityPos)
+        {
+            if (map == null) return 0;
+            var e = DistrictLayout.UnityToEngine(new NVec3(unityPos.x, unityPos.y, unityPos.z) * QuarantineWorld.EngineUnitsPerMetre);
+            int cx = Mathf.FloorToInt(e.X / DistrictLayout.CellSize), cy = Mathf.FloorToInt(e.Y / DistrictLayout.CellSize);
+            return cx < 0 || cy < 0 || cx >= map.Width || cy >= map.Height ? 0 : map.Pieces[cx + cy * map.Width];
+        }
+        public const int WaterClass = 16;
+
         public bool IsRoadCell(Vector3 unityPos, out int cx, out int cy)
         {
             var e = DistrictLayout.UnityToEngine(new NVec3(unityPos.x, unityPos.y, unityPos.z) * QuarantineWorld.EngineUnitsPerMetre);

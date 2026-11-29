@@ -1,5 +1,10 @@
 # Progress
 
+## Drowning (2026-11-28, user request)
+- Water is COLLDAT class 16: only the Park (lake, river) and the Wharf (harbour channel) have it, matching the sources that say you can drown there (MobyGames, TV Tropes; the original's code for it isn't decoded). `CabDamage` ends the run when the cab is on its support in a class-16 cell: integrity 0, no explosion, OOF.VOC, then the usual path (Free Roam respawn, campaign game-over screen). A hop over the river is safe while airborne; bridges and piers are road cells. Settings ▸ Gameplay ▸ Drowning (on).
+- `CrashTest.DrownBatch` (new) PASS: PCITY and WCITY drown in an interior water cell and not at the spawn or with Drowning off; KCITY has no water cells.
+- Not checked: whether walls keep the cab out of the water in places, and enemies ramming the cab in (the sources say they can).
+
 ## Dynamic passwords (2026-11-28, user request)
 - Settings ▸ Gameplay ▸ "Campaign: new passwords every playthrough" (off by default; applies to new campaigns). A new campaign then gets five generated passwords (`PasswordGenerator`, Formats: themed word lists and sentence shapes of our own, upper case, at most 32 characters, distinct, seeded per campaign, saved with it). Each district's last special job hands over its own password: the quoted phrase after "PASSWORD" in the job's success text (every shipped FARE*.ENC password line has that shape) is swapped for the generated one. The gate then accepts only that password (no original passwords, alternate spellings or numeric codes).
 - Verified: `PasswordGeneratorTests` (deterministic, distinct, typeable, the swap); `CampaignTest.JobsBatch`, `FaresBatch`, `FareTest` PASS with the change. Not checked in play: a full dynamic campaign.

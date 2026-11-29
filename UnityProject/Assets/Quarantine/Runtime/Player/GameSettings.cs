@@ -169,7 +169,8 @@ namespace Quarantine
         public bool fares = true;              // off = hailers do not wave and nobody gets in
         public bool fareTimer = false;         // on = a timer with a tip for arriving fast
         // Weapons sandbox (step 18): guessed stats until the originals are decoded
-        public bool battery = true;            // off-road battery power (the dash's red counter); off = unlimited
+        public bool battery = true;
+        public bool drowning = true;           // landing in Park / Wharf water ends the run (the original's "Case Closed")            // off-road battery power (the dash's red counter); off = unlimited
         public bool weapons = true;            // Free Roam starts with every weapon (user request 2026-11-28)
         public Ammo ammo = Ammo.Limited;
         // Quality-of-life toggles (step 19). Defaults are the original game's.

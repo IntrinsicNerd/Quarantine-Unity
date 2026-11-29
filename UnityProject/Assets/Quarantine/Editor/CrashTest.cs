@@ -26,6 +26,58 @@ namespace Quarantine.Editor
             TrafficTest.Finish(log, pass);
         }
 
+        /// <summary>Drowning (2026-11-28): in PCITY and WCITY the cab set down inside a water cell (COLLDAT 16, with water on all
+        /// four sides) drowns; at the Spawn (a road) and in KCITY (no water) it doesn't; with Drowning off it doesn't.
+        /// -executeMethod Quarantine.Editor.CrashTest.DrownBatch -dataPath dir</summary>
+        public static void DrownBatch()
+        {
+            var log = new StringBuilder();
+            bool pass = true;
+            try
+            {
+                var g = TrafficTest.Data();
+                foreach (var stem in new[] { "PCITY", "WCITY", "KCITY" })
+                {
+                    var t = TrafficTest.Open(stem, g, out var rig);
+                    var cab = rig.cab;
+                    if (!cab.TryGetComponent(out CabDamage dmg)) dmg = cab.gameObject.AddComponent<CabDamage>();
+                    dmg.rig = rig; rig.damage = dmg; dmg.Bind(); dmg.respawnOnWreck = false;
+                    rig.Settings.drowning = true;
+                    var spawn = cab.position;
+                    void Settle() { for (int i = 0; i < 70; i++) { Physics.SyncTransforms(); cab.Advance(1f / 35f, new HovercabInput()); } }
+                    Settle(); dmg.Step(0.01f);
+                    bool roadSafe = !dmg.Drowned;
+                    // An interior water cell.
+                    Vector3? water = null; int waterCells = 0;
+                    Vector3 At(int x, int y) => QuarantineWorld.Position(new System.Numerics.Vector3(x * 512 + 256, y * 512 + 256, 0));
+                    for (int y = 1; y < 200; y++)
+                        for (int x = 1; x < 200; x++)
+                        {
+                            if (t.CellClass(At(x, y)) != TrafficSystem.WaterClass) continue;
+                            waterCells++;
+                            if (water == null && t.CellClass(At(x + 1, y)) == 16 && t.CellClass(At(x - 1, y)) == 16 && t.CellClass(At(x, y + 1)) == 16 && t.CellClass(At(x, y - 1)) == 16) water = At(x, y);
+                        }
+                    bool expectWater = stem != "KCITY";
+                    bool drowned = false, offSafe = true;
+                    if (water.HasValue)
+                    {
+                        rig.Settings.drowning = false;
+                        cab.Teleport(water.Value + Vector3.up * 3f, 0); Settle(); dmg.Step(0.01f);
+                        offSafe = !dmg.Drowned && !dmg.IsWrecked;
+                        rig.Settings.drowning = true;
+                        dmg.Step(0.01f);
+                        drowned = dmg.Drowned && dmg.IsWrecked && dmg.Integrity == 0;
+                    }
+                    bool ok = roadSafe && (expectWater ? water.HasValue && drowned && offSafe : waterCells == 0);
+                    pass &= ok;
+                    log.AppendLine($"{(ok ? "ok  " : "FAIL")} {stem}: water cells {waterCells}, spawn safe {roadSafe}, interior water cell {(water.HasValue ? water.Value.ToString("0") : "none")}: drowned {drowned}, safe with Drowning off {offSafe}");
+                }
+            }
+            catch (Exception e) { log.AppendLine("EXCEPTION " + e); pass = false; }
+            log.AppendLine(pass ? "DROWN TEST PASS" : "DROWN TEST FAIL");
+            TrafficTest.Finish(log, pass);
+        }
+
         static bool IsWall(Vector3 n) => Mathf.Abs(n.y) < 0.7f;
 
         /// <summary>Highest floor below p (ignoring cars). NaN if none.</summary>

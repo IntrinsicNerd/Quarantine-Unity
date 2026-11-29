@@ -89,7 +89,7 @@ COLLDAT holds values 0–17 and TRIGDAT holds 0–3, in 5 pages (CITY, KCITY, PC
 | 8–11 | T-junctions (four orientations) | ~170 / ~330 / ~150 |
 | 12 | Open, non-road ground (plazas, lots, water) | 720 / 351 / 1392 |
 | 13 | Building blocks | 1683 / 8110 / 6048 |
-| 14–17 | District extras: PCITY parkland (14 = 5936 cells), WCITY 16 (piers?) | — |
+| 14–17 | District extras: PCITY parkland (14 = 5936 cells, 15 and 17 smaller patches). **16 = water** (2026-11-28): it exists only in PCITY (400 cells: the central lake and the north–south river) and WCITY (1327: the harbour channel, crossed by road cells = bridges and piers), the two districts the sources say you can drown in. | — |
 
 The rendered map (red = 1, green = 2, yellow = corners, cyan = T, blue = crossing) shows a clean, connected street grid.
 Many road blocks also have walls (kerbs, barriers), so "floor-only block" is **not** a usable road test. COLLDAT is.

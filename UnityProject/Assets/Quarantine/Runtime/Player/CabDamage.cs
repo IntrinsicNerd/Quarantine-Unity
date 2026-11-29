@@ -128,13 +128,30 @@ namespace Quarantine
             catch (Exception e) { Debug.LogWarning("Quarantine: armour table not read (" + e.Message + ")"); }
         }
 
-        void Wreck()
+        void Wreck(bool blast = true)
         {
             Wrecks++;
             wreckTimer = wreckDelay; wreckAge = 0;
             cab.speed = 0; cab.shove = Vector3.zero;
-            ShowBlast();
+            if (blast) ShowBlast();
             Wrecked?.Invoke();
+        }
+
+        /// <summary>The cab came down in water (COLLDAT class 16, the Park's lake and river, the Wharf's channel): the original ends
+        /// the run with the case file, like a wreck (MobyGames, TV Tropes; not decoded). Our rule: the cab's cell is water and the
+        /// cab is on its support, not hopping (a hop can clear the river). Bridges and piers are road cells, so they are safe.</summary>
+        public bool Drowned { get; private set; }
+        public int Drownings { get; private set; }
+
+        void CheckWater()
+        {
+            if (IsWrecked || rig == null || rig.Settings == null || !rig.Settings.drowning || rig.mode != PlayerRig.Mode.Cab) return;
+            if (traffic == null) traffic = rig.GetComponent<TrafficSystem>();
+            if (traffic == null || cab.Airborne || cab.hopState != 0 || traffic.CellClass(cab.position) != TrafficSystem.WaterClass) return;
+            Drowned = true; Drownings++;
+            Integrity = 0;
+            Sfx.Play("OOF.VOC");
+            Wreck(false);
         }
 
         void Update() => Step(Time.deltaTime);
@@ -143,6 +160,7 @@ namespace Quarantine
         public void Step(float dt)
         {
             Shake = Mathf.MoveTowards(Shake, 0, 2.5f * dt);
+            CheckWater();
             if (!IsWrecked) return;
             wreckAge += dt;
             if (blast != null && blast.gameObject.activeSelf)
@@ -157,7 +175,7 @@ namespace Quarantine
             wreckTimer = 0;
             if (blast != null) blast.gameObject.SetActive(false);
             if (rig != null) rig.Respawn();
-            Integrity = 100;
+            Integrity = 100; Drowned = false;
         }
 
         void ShowBlast()
