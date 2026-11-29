@@ -57,6 +57,21 @@ namespace Quarantine.Editor
                 log.AppendLine($"armed target with the cab as goal fired its front gun: {fired}");
                 t.ReleaseJobTargets();
 
+                // The volley (DS:5B60): one front-gun firing puts out exactly 2 bullets, then a 10 s cooldown.
+                t.SetJobBox(bx - 1, bx + 1, by - 1, by + 1);
+                var volley = t.SpawnJobTarget(at, 0, 1, 0, 50, frontGun: (int)OriginalAi.FrontGun.Volley);
+                int bullets0 = t.BurstBullets, firings0 = t.FrontShots;
+                for (int i = 0; i < 3 * 35; i++)
+                {
+                    volley.jobGoal = 2;
+                    rig.cab.Teleport(volley.pos + new Vector3(volley.fwd.x, 0, volley.fwd.z).normalized * 20f + Vector3.up * 2f, 0);
+                    t.Tick(1f / 35f, rig.cam); h.Tick(1f / 35f);
+                }
+                bool twoShots = t.FrontShots == firings0 + 1 && t.BurstBullets == bullets0 + 2;
+                pass &= twoShots;
+                log.AppendLine($"volley: {t.FrontShots - firings0} firing(s), {t.BurstBullets - bullets0} bullets in 3 s (expect 1 and 2): {twoShots}");
+                t.ReleaseJobTargets();
+
                 // The hoverboy flies: it leaves its spawn, stays about 3 m (±1.2) above the floor and stays alive.
                 t.SetJobBox(bx - 1, bx + 1, by - 1, by + 1);
                 rig.cab.Teleport(at + Vector3.right * 30f, 0);
@@ -66,7 +81,9 @@ namespace Quarantine.Editor
                 {
                     t.Tick(1f / 35f, rig.cam);
                     boyFar = Mathf.Max(boyFar, Vector3.Distance(boy.pos, boyStart));
-                    float floor = t.SurfaceY(boy.pos);
+                    float floor = float.NaN; // as HoverboyTick: the highest flat non-car surface below
+                    foreach (var hit in Physics.RaycastAll(boy.pos + Vector3.up * 40f, Vector3.down, 200f, ~0, QueryTriggerInteraction.Ignore))
+                        if (hit.collider.attachedRigidbody == null && hit.normal.y > 0.7f && (float.IsNaN(floor) || hit.point.y > floor) && hit.point.y < boy.pos.y + 2f) floor = hit.point.y;
                     if (!float.IsNaN(floor)) { float hgt = boy.pos.y + t.tuning.hover - floor; lo = Mathf.Min(lo, hgt); hi = Mathf.Max(hi, hgt); }
                 }
                 bool flies = boy.active && boyFar > 5f && lo > 1f && hi < 5f;

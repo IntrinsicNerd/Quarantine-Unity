@@ -73,7 +73,7 @@ namespace Quarantine
             public OriginalAi.RearWeapon rear;
             public OriginalAi.Attack attack;
             public float fireCool, burstTimer;
-            public int burstLeft, burstDir;
+            public int burstLeft, burstDir, burstStep;
             /// <summary>Roadmap B2: a map-marker car (34 parked, 35 stopped) that never drives, and its MAP cell (-1 = none).</summary>
             public bool parked;
             /// <summary>A marker flyer (38/48): hovers at its altitude; spinner state 0 idle, 1 tracking, 2 lined up.</summary>
@@ -1028,8 +1028,10 @@ namespace Quarantine
                 c.fwd = Vector3.RotateTowards(new Vector3(c.fwd.x, 0, c.fwd.z).normalized, flat.normalized, 144f * Mathf.Deg2Rad * dt, 0);
                 c.pos += c.fwd * QuarantineWorld.Metres(HoverboySpeedValue * OriginalAi.UnitsPerSecondPerSpeed) * dt;
             }
-            float floor = SurfaceY(c.pos);
-            c.pos.y = (float.IsNaN(floor) ? c.pos.y : floor) + HoverboyHeight + HoverboyBob * Mathf.Sin(c.bob * 5f) - tuning.hover;
+            float floor = float.NaN; // the highest flat surface below, ignoring cars (its own collider among them)
+            foreach (var hit in Physics.RaycastAll(new Vector3(c.pos.x, c.pos.y + 40f, c.pos.z), Vector3.down, 200f, ~0, QueryTriggerInteraction.Ignore))
+                if (hit.collider.attachedRigidbody == null && hit.normal.y > 0.7f && (float.IsNaN(floor) || hit.point.y > floor) && hit.point.y < c.pos.y + 2f) floor = hit.point.y;
+            if (!float.IsNaN(floor)) c.pos.y = floor + HoverboyHeight + HoverboyBob * Mathf.Sin(c.bob * 5f) - tuning.hover;
             if (districtIndex == 3 && cab != null && c.flyCool <= 0 && WeaponsOn)
             {
                 var to = cab.position - c.pos;
@@ -1676,7 +1678,7 @@ namespace Quarantine
                 var from = Muzzle(c, 1);
                 switch (c.front)
                 {
-                    case OriginalAi.FrontGun.Volley: StartBurst(c, 1); cool = Mathf.Max(cool, Roll(10, 15)); break;
+                    case OriginalAi.FrontGun.Volley: StartBurst(c, 1); cool = Mathf.Max(cool, 120f / 12f); break; // then F880 (10 s)
                     case OriginalAi.FrontGun.Rocket: HazardSystem.FireEnemy(HazardSystem.ShotKind.Rocket, from, c.fwd, OriginalAi.RocketSpeed, EnemyDamage(EnemyTables.ExplosionDamage)); break;
                     case OriginalAi.FrontGun.Missile: HazardSystem.FireEnemy(HazardSystem.ShotKind.Missile, from, c.fwd, OriginalAi.MissileSpeed, EnemyDamage(EnemyTables.MissileDamage)); break;
                     case OriginalAi.FrontGun.Homing: HazardSystem.FireEnemy(HazardSystem.ShotKind.Homing, from, c.fwd, OriginalAi.HomingSpeed, EnemyDamage(EnemyTables.MissileDamage)); break;
@@ -1689,7 +1691,7 @@ namespace Quarantine
                 var from = Muzzle(c, -1);
                 switch (c.rear)
                 {
-                    case OriginalAi.RearWeapon.BombTrail: StartBurst(c, -1); cool = Mathf.Max(cool, Roll(1, 3)); break;
+                    case OriginalAi.RearWeapon.BombTrail: StartBurst(c, -1); cool = Mathf.Max(cool, (12 + hostileRng.Next(24)) / 12f); break; // F7A8[rand % 24]
                     case OriginalAi.RearWeapon.Spin:
                         // Only on straights. shortcut: the 15-frame spin itself is not drawn; just the backward shot of frame 8.
                         if (c.parked || edgeTurn[c.edge] != TurnKind.Straight) return;
@@ -1706,19 +1708,36 @@ namespace Quarantine
             c.fireCool = cool;
         }
 
-        // OUR DESIGN: the volley and bomb-trail patterns (DS:5B60, DS:5C34) are not decoded; a burst is 5 bullets 0.1 s apart.
-        const int BurstShots = 5; const float BurstGap = 0.1f;
-        void StartBurst(Car c, int dir) { c.burstLeft = BurstShots; c.burstDir = dir; c.burstTimer = 0; }
+        // The volley (attack mode 4, 0x22894) and bomb trail (mode 5, 0x229CC) step a table one entry per frame (DECOMP_LOG follow-up 3,
+        // Verified): 99 = no shot, 999 = the end, anything else = a bullet. Volley DS:5B60: frames 2 and 6, straight ahead (offset 0), from
+        // muzzles alternating ±20° at 20 units (DS:5B74 / 5B78). Bomb trail DS:5C34: frames 0, 5 and 10, backwards from 40 units behind.
+        static readonly short[] VolleyPattern = { 99, 99, 0, 99, 99, 99, 0, 99, 999 }, TrailPattern = { 0, 99, 99, 99, 99, 2, 99, 99, 99, 99, 0, 999 };
+        void StartBurst(Car c, int dir) { c.burstDir = dir; c.burstStep = 0; c.burstLeft = (dir > 0 ? VolleyPattern : TrailPattern).Length; c.burstTimer = 0; }
 
         void TickBurst(Car c, float dt)
         {
             c.burstTimer -= dt;
             if (c.burstTimer > 0) return;
-            c.burstTimer = BurstGap; c.burstLeft--;
-            if (!WeaponsOn) return;
-            var dir = Quaternion.Euler(0, Roll(-1, 1), 0) * (c.fwd * c.burstDir);
-            HazardSystem.FireEnemy(HazardSystem.ShotKind.Bullet, Muzzle(c, c.burstDir), dir, OriginalAi.BulletSpeed, EnemyDamage(EnemyTables.BulletDamage));
+            c.burstTimer = 1f / tuning.originalFrameRate; // one table entry per raw frame
+            var pattern = c.burstDir > 0 ? VolleyPattern : TrailPattern;
+            short entry = pattern[Mathf.Min(c.burstStep, pattern.Length - 1)];
+            c.burstStep++; c.burstLeft--;
+            if (entry == 999) { c.burstLeft = 0; return; }
+            if (entry == 99 || !WeaponsOn) return;
+            var fwd = new Vector3(c.fwd.x, 0, c.fwd.z).normalized;
+            Vector3 from, dir;
+            if (c.burstDir > 0)
+            {
+                float side = (c.burstStep & 1) == 0 ? 20f : -20f; // the left and right guns take turns
+                from = Muzzle(c, 1) - fwd * 0.5f + Quaternion.Euler(0, side, 0) * fwd * QuarantineWorld.Metres(20);
+                dir = Quaternion.Euler(0, entry, 0) * fwd;
+            }
+            else { from = c.pos - fwd * QuarantineWorld.Metres(40) + Vector3.up * (Muzzle(c, -1).y - c.pos.y); dir = -fwd; }
+            HazardSystem.FireEnemy(HazardSystem.ShotKind.Bullet, from, dir, OriginalAi.BulletSpeed, EnemyDamage(EnemyTables.BulletDamage));
+            BurstBullets++;
         }
+        /// <summary>Bullets fired by volleys and bomb trails (tests).</summary>
+        public int BurstBullets { get; private set; }
 
         void DropMine(Car c)
         {
