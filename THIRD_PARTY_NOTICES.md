@@ -18,3 +18,7 @@ Reference repos are cloned into `reference/` (gitignored, read-only). Nothing fr
 - License: **GPL-3.0** (copyleft).
 - Use: read for understanding only. **No code is copied or ported.** SPR decoding is reimplemented from the documented format.
 - `tools/make_golden.ps1` compiles and runs it locally (into gitignored `tools/golden/`) to produce one reference hash. Neither the tool nor its output is distributed.
+
+## Real-ESRGAN ncnn-vulkan (downloaded by tools/upscale_textures.ps1, not redistributed)
+- https://github.com/xinntao/Real-ESRGAN (BSD-3-Clause) and its ncnn-vulkan build (ncnn: BSD-3-Clause). The script downloads the
+  release zip to `tools\` on the user's machine; nothing from it is committed or shipped in the build.

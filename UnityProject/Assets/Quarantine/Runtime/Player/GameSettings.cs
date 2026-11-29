@@ -90,6 +90,8 @@ namespace Quarantine
         public bool fog;
         public float fogDistance = 400f;
         public bool mipmaps = true;
+        /// <summary>S10-T06: walls and floors from tools/upscale_textures.ps1's set (persistentDataPath/Upscaled), on the next district load.</summary>
+        public bool upscaledTextures = false;
         [Tooltip("Step 20: roofs on enclosed buildings (Seabrook's infill). The original never shows roofs (its camera stays below them).")]
         public bool roofFill = true;
         [Tooltip("Step 20: Original mode darkens with distance toward the district's DATA%d.DAT colour, like the DOS 16 palette remaps.")]

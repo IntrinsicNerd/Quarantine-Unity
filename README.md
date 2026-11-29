@@ -60,7 +60,8 @@ cab follow the wheel at once instead of the original's key ramp. There is no for
 - **Display:** resolution, window mode, VSync, frame cap.
 - **Camera:** FOV, draw distance, dashboard style and stretch, radar range, the colour-blind radar.
 - **HUD:** clean-HUD scale, opacity and elements, route guidance.
-- **Graphics / Enhanced:** Original (pixel-faithful) or Enhanced lighting, fog, mipmaps, render scale, retro display filters.
+- **Graphics / Enhanced:** Original (pixel-faithful) or Enhanced lighting, fog, mipmaps, render scale, retro display filters, and
+  optional upscaled walls and floors (made on your machine by `tools\upscale_textures.ps1`; see `docs/SETUP.md`).
 - **Gameplay:** cab durability, crash and pedestrian rules (Original = decoded from the game), car and pedestrian AI profiles,
   hazards, fares, weapons, handling, the rear-view mirror, subtitles.
 - **Accessibility:** screen shake and the dash's low-integrity flashes can be turned off (Gameplay); the colour-blind radar

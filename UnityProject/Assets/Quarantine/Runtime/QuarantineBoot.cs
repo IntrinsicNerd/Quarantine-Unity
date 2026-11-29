@@ -83,7 +83,9 @@ namespace Quarantine
             var d = Array.Find(g.GetDistricts(), x => x.Stem == stem) ?? Textures.Districts[DistrictLayout.NewGameSpawn.District];
             Stem = d.Stem;
             result = new DistrictBuilder.Result();
-            var build = DistrictBuilder.Build(g, d, DistrictBuilder.Options.Default, districtShader, result, (t, p) => { status = t; progress = p; }, skyShader);
+            var opts = DistrictBuilder.Options.Default;
+            opts.upscaled = GameSettings.Load().upscaledTextures; // S10-T06: the upscaled walls and floors, when the set exists
+            var build = DistrictBuilder.Build(g, d, opts, districtShader, result, (t, p) => { status = t; progress = p; }, skyShader);
             while (true)
             {
                 try { if (!build.MoveNext()) break; }

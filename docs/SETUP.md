@@ -33,6 +33,15 @@ Run `tools\fetch_tools.ps1` once per machine. It installs everything below throu
   - `QUARANTINE_CD_DIR=C:\Games\Quarantine_work\cdimage` (cue sheet, used by `tools\run_original.bat` for the CD and its music)
 - To rebuild from scratch on a new machine: extract the CD, make the cue/bin set, run `tools\install_original.bat` (complete install to `C:\Q`), copy the patch files over, then copy `install\Q` to `C:\Games\Quarantine\Q`.
 
+## Upscaled textures (optional, S10-T06)
+- `tools\upscale_textures.ps1` does three things:
+  - downloads **Real-ESRGAN ncnn-vulkan** (xinntao/Real-ESRGAN v0.2.5.0, BSD-3-Clause, about 45 MB) into `tools\realesrgan\` (gitignored);
+  - exports the walls and floors from your game data (`Quarantine.Cli export-surfaces`, into `extracted\upscale_src\`);
+  - upscales them 4× into `%USERPROFILE%\AppData\LocalLow\Quarantine Port\Quarantine\Upscaled\`.
+- It needs a GPU with Vulkan.
+- `-Model realesrgan-x4plus-anime` is the default (flat-coloured art); `realesrgan-x4plus` and `realesr-animevideov3` are the other choices. `-Force` redoes it.
+- In the game: Settings ▸ Graphics ▸ "Upscaled walls and floors", then load a district. Sprites (cars, people, objects) stay original.
+
 ## Ghidra (reverse engineering SKIPIT.EXE, step 11)
 Everything lives in the main checkout's `tools\` (gitignored), so git worktrees share one copy.
 - `tools\fetch_ghidra.ps1` installs, skipping what's there: JDK 21 (Temurin via winget, only if no JDK 21+), **Ghidra 12.1.4** into `tools\ghidra\`, the **LE/LX loader** (yetmorecode/ghidra-lx-loader, Apache-2.0, built from source for 12.1.4 with Ghidra's own Gradle wrapper; upstream only ships a 12.0.1 build), the **GhidraMCP 2.0** plugin (LaurieWired, Apache-2.0) and its Python bridge in a venv at `tools\ghidra\mcp-venv\`.

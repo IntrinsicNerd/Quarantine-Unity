@@ -10,6 +10,7 @@ static int Usage()
           nrg2cue <image.nrg> <outDir>                        split a Nero image into ISO + audio tracks + .cue for DOSBox
           export --type spr|img|voc|enc|fli|all [--out dir] [--data dir]
                                                               export game files (PNG/WAV/TXT/MP4/JSON); out defaults to <repo>/extracted
+          export-surfaces --out dir [--data dir]                      the 64x64 world surfaces, 3x3 tiled (texture upscaling input)
           dump-json <file> [--data dir]                       print one parsed file as JSON
           validate [--data dir]                               parse every file in the data dir; pass/fail table by extension
         --data defaults to %QUARANTINE_DOS_DIR%.
@@ -65,6 +66,15 @@ try
             Console.WriteLine($"{r.FilesWritten} files written to {outDir} in {sw.Elapsed.TotalSeconds:F1} s, {r.Errors.Count} error(s).");
             foreach (var e in r.Errors) Console.Error.WriteLine("  " + e);
             return r.Errors.Count == 0 ? 0 : 3;
+        }
+        case "export-surfaces":
+        {
+            // S10-T06: the upscaler's input (tools/upscale_textures.ps1). Writes outside the repo only.
+            string outDir = Opt(args_, "--out") ?? throw new ArgumentException("export-surfaces needs --out <folder>");
+            var g = Data(args_);
+            int n = SurfaceExport.Write(g, outDir, Console.WriteLine);
+            Console.WriteLine($"{n} surfaces written to {outDir}");
+            return 0;
         }
         case "dump-json" when args_.Count >= 1:
         {

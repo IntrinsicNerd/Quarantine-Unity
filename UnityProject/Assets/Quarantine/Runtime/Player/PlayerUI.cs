@@ -219,6 +219,9 @@ namespace Quarantine
             panel.Add(Toggle("Fog", s.fog, v => { s.fog = v; Changed(); }));
             panel.Add(Slider("Fog distance (m)", s.fogDistance, 50, 5000, v => { s.fogDistance = v; Changed(); }));
             panel.Add(Toggle("Mipmaps", s.mipmaps, v => { s.mipmaps = v; Changed(); }));
+            bool haveUpscaled = System.IO.Directory.Exists(System.IO.Path.Combine(Application.persistentDataPath, "Upscaled"));
+            panel.Add(Toggle(haveUpscaled ? "Upscaled walls and floors (from the next district load)" : "Upscaled walls and floors (run tools/upscale_textures.ps1 first)",
+                s.upscaledTextures, v => { s.upscaledTextures = v; Changed(); }));
             panel.Add(Toggle("Roof fill", s.roofFill, v => { s.roofFill = v; Changed(); }));
             panel.Add(Toggle("Distance darkening (Original mode)", s.depthShade, v => { s.depthShade = v; Changed(); }));
             var reach = Slider(ReachLabel(s.depthShadeReach), s.depthShadeReach, GameSettings.DosShadeReach, GameSettings.UnlimitedShadeReach, _ => { });

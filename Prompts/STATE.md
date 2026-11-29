@@ -7,7 +7,7 @@ Updated: 2026-11-28
 Wait for the user (2026-11-28): steps 01-29 done; post-29 user requests through drowning built (docs/PROGRESS.md top). Open, in order: map waypoint selection (WAYP2 labels 16-20) + T next target; re-run all batches; play-test today's features; decomp pass when Ghidra is back (battery 0x32114 on COLLDAT 14/15, frame rate, weapon flights, hoverboy, side-arm/text swap FORMATS Q33). S29-T06 upscaling still waits on the client.
 
 ## Open question
-(none blocking) S10-T06 texture upscaling skipped pending the client. Optional: check step 20 open map questions in the running original (FORMATS.md Open questions 0, 0b, 1).
+(none blocking) S10-T06 texture upscaling built 2026-11-29 (tools/upscale_textures.ps1; the user runs it). Optional: check step 20 open map questions in the running original (FORMATS.md Open questions 0, 0b, 1).
 ## User input
 
 ## Human checks pending (user plays these; the runner does not wait on them)

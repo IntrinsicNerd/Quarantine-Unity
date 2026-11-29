@@ -1,5 +1,19 @@
 # Progress
 
+## Texture upscaling, S10-T06 (2026-11-29, user decision: build it)
+- **`tools\upscale_textures.ps1`:**
+  - downloads Real-ESRGAN ncnn-vulkan (BSD-3) into the gitignored `tools\realesrgan\`;
+  - exports each district's 64×64 walls and floors (the new CLI command `export-surfaces`, `Quarantine.Export.SurfaceExport`);
+  - upscales them 4× into `LocalLow\Quarantine Port\Quarantine\Upscaled\<district>\`.
+  - It runs on your machine only; nothing derived goes into the repo or the build.
+- **Seams:** each surface is exported tiled 3 × 3, and the game keeps the centre third of the upscaled image, so repeating walls and floors join up the way they tile.
+- **Game:** Settings ▸ Graphics ▸ "Upscaled walls and floors", off by default; it takes effect from the next district load.
+  - `DistrictBuilder.BuildUpscaledSurfaceArray` builds 256×256 bilinear layers; a missing file falls back to the original scaled ×4.
+  - Original stays the default.
+- **Not covered:** sprites (cars, people, objects, the dash) stay original.
+- **Verified:** `UpscaleTest` (new) PASS, using hand-made PNGs: the layers are 256×256, the centre thirds are used the right way up, and the ×4 fallback works. The CLI export writes 1,062 surfaces (KCITY 195).
+- **Not run yet:** the script itself (it needs the download) and the look in play.
+
 ## Original side views (2026-11-29, user request)
 - With the Original HUD, F1 / F3 now always show the original's door frame (LDOOR35, mirrored on the right; 0x31E08 shows it for views 0 and 1 whatever is fitted) with the dash's DOS camera framing; the Uzi and crosshair only with the side arm (33 / 50 cal). With the Clean HUD the side views keep the clean HUD (and the Uzi with the side arm). H switches, as for the dash. "Stretch dashboard to screen width" stretches the frame too.
 - New debug option `-look left|right` with `-screenshot`. Checked in the build: Original left / right (mirrored) and Clean left, 0 exceptions.

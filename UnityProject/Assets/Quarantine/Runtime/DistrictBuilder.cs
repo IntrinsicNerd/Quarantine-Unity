@@ -31,6 +31,8 @@ namespace Quarantine
             [Tooltip("Step 20: tag ANIM%d.DAT walls so WallAnimator can cycle them (GameSettings.animatedWalls pauses them live).")]
             public bool animatedWalls;
             public int chunkSize;
+            [Tooltip("S10-T06: walls and floors from the upscaled set (tools/upscale_textures.ps1) when it exists; otherwise the originals.")]
+            public bool upscaled;
             public static Options Default => new Options { mipmaps = true, placementColliders = true, chunkSize = 8, roofFill = true, animatedWalls = true };
         }
 
@@ -67,7 +69,8 @@ namespace Quarantine
             progress?.Invoke($"{d.Stem}: textures", 0.1f);
             yield return null;
             var rgba = g.GetPalette(d).ToRgba32(index0Transparent: true);
-            var surf = BuildSurfaceArray(g, d, rgba, s.mipmaps, out c.surfaceLayers, out c.surfaceMagenta);
+            var surf = (s.upscaled ? BuildUpscaledSurfaceArray(g, d, rgba, s.mipmaps, out c.surfaceLayers, out c.surfaceMagenta) : null)
+                ?? BuildSurfaceArray(g, d, rgba, s.mipmaps, out c.surfaceLayers, out c.surfaceMagenta);
             var used = faces.Where(f => f.Kind == FaceKind.Placement && f.Resolved).Select(f => (f.Bank, f.Image)).Distinct().ToList();
             var bb = BuildBillboardArray(g, d, rgba, used, s.mipmaps, out c.billboardLayers, out c.billboardMagenta);
             c.surfaceMat = new Material(shader) { name = d.Stem + "_Surfaces" };
@@ -260,6 +263,76 @@ namespace Quarantine
             var arr = new Texture2DArray(S, S, images.Count, TextureFormat.RGBA32, mips) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Repeat, anisoLevel = 0, name = d.Stem + "_Surfaces" };
             for (int l = 0; l < images.Count; l++) arr.SetPixels32(images[l], l, 0);
             arr.Apply(mips, false); // stays readable for the Tile Inspector preview
+            return arr;
+        }
+
+        // ---------- Upscaled surfaces (S10-T06) ----------
+        /// <summary>Where tools/upscale_textures.ps1 writes the upscaled set: persistentDataPath/Upscaled/&lt;stem&gt;/ (outside the repo).</summary>
+        public static string UpscaledFolder(string stem) => System.IO.Path.Combine(UpscaledRoot ?? System.IO.Path.Combine(Application.persistentDataPath, "Upscaled"), stem);
+        /// <summary>Tests: another folder than persistentDataPath/Upscaled.</summary>
+        public static string UpscaledRoot;
+        public const int UpscaledSize = 256;
+
+        /// <summary>The same layers as <see cref="BuildSurfaceArray"/> at 256×256, each the centre third of the upscaler's 3 × 3 tiled
+        /// output (f{tile}.png, b{bank}_{frame}.png; SurfaceExport), bilinear. A layer without its file is the original, scaled up
+        /// by 4 nearest-neighbour. Null when the district has no upscaled folder.</summary>
+        public static Texture2DArray BuildUpscaledSurfaceArray(GameData g, DistrictInfo d, byte[] rgba, bool mips, out Dictionary<(int, int), int> layers, out int magenta)
+        {
+            layers = null; magenta = -1;
+            string dir = UpscaledFolder(d.Stem);
+            if (!System.IO.Directory.Exists(dir)) return null;
+            const int S = 64, U = UpscaledSize;
+            var images = new List<Color32[]>();
+            layers = new Dictionary<(int, int), int>();
+            var load = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+            int found = 0;
+            Color32[] Layer(byte[] indices, string file)
+            {
+                var path = System.IO.Path.Combine(dir, file);
+                if (System.IO.File.Exists(path) && load.LoadImage(System.IO.File.ReadAllBytes(path)) && load.width >= 3 && load.height >= 3)
+                {
+                    found++;
+                    var src = load.GetPixels32();
+                    int w = load.width, third = w / 3, h3 = load.height / 3;
+                    var o = new Color32[U * U];
+                    for (int y = 0; y < U; y++)
+                        for (int x = 0; x < U; x++)
+                            o[y * U + x] = src[(h3 + y * h3 / U) * w + third + x * third / U]; // rows are bottom-up in both
+                    return o;
+                }
+                var small = ToColors(indices, S, S, rgba, S, S);
+                var big = new Color32[U * U];
+                for (int y = 0; y < U; y++) for (int x = 0; x < U; x++) big[y * U + x] = small[(y * S / U) * S + x * S / U];
+                return big;
+            }
+            var floor = g.GetImg(d.FloorImg);
+            for (int t = 0; t < 15; t++)
+            {
+                var px = new byte[S * S];
+                for (int row = 0; row < S; row++)
+                    Buffer.BlockCopy(floor.Indices, (t / 5 * S + row) * floor.ImageWidth + t % 5 * S, px, row * S, S);
+                layers[(-1, t)] = images.Count;
+                images.Add(Layer(px, $"f{t:00}.png"));
+            }
+            for (int b = 0; b < d.Banks.Length; b++)
+            {
+                if (!g.Has(d.Banks[b])) continue;
+                var spr = g.GetSprite(d.Banks[b]);
+                for (int i = 0; i < spr.Frames.Count; i++)
+                {
+                    var f = spr.Frames[i];
+                    if (f.Width != S || f.Height != S) continue;
+                    layers[(b, i)] = images.Count;
+                    images.Add(Layer(f.Pixels, $"b{b:00}_{i:000}.png"));
+                }
+            }
+            UnityEngine.Object.DestroyImmediate(load);
+            magenta = images.Count;
+            images.Add(Fill(U * U, Magenta));
+            var arr = new Texture2DArray(U, U, images.Count, TextureFormat.RGBA32, mips) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Repeat, anisoLevel = 4, name = d.Stem + "_Surfaces_Upscaled" };
+            for (int l = 0; l < images.Count; l++) arr.SetPixels32(images[l], l, 0);
+            arr.Apply(mips, false);
+            Debug.Log($"Quarantine: {d.Stem} upscaled surfaces: {found} of {images.Count - 1} from {dir}");
             return arr;
         }
 
