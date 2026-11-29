@@ -1,5 +1,12 @@
 # Progress
 
+## Enemy volleys and bomb trails decoded (2026-11-29)
+- **Volley:** 2 bullets on frames 2 and 6, from alternating ±20° muzzles, then 10 s before the next.
+- **Bomb trail:** 3 backward bullets on frames 0, 5 and 10, then 1–2.9 s.
+- This replaces our 5-bullet burst (DECOMP_LOG follow-up 3, `TrafficSystem.TickBurst`).
+- **Fixed:** the hoverboy no longer climbs away (its floor probe hit its own collider).
+- **Verified:** JobTargetTest, AiProfileTest WeaponsSoak and OriginalSoak PASS.
+
 ## Texture upscaling, S10-T06 (2026-11-29, user decision: build it)
 - **`tools\upscale_textures.ps1`:**
   - downloads Real-ESRGAN ncnn-vulkan (BSD-3) into the gitignored `tools\realesrgan\`;

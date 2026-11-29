@@ -1360,7 +1360,7 @@ Word 2 is the maximum ammo, word 3 the ammo price.
     - 7: drops in when within 0x300 of the cab (`0x269C8`).
   - **Cab contact** (`0x142C8`): if DS:1388A's low word is 1 (the bumper-bomb side flag) and `0x15070` says so, the bumper bomb blows (`0x2DF1C`), the cab is jolted and the hoverboy's hit points go to 0. **So bumper bombs kill it on contact.** Otherwise a mass-weighted bounce stops the cab.
   - **Not ported** (the port's stand-in is a parked car).
-- **Volley and bomb-trail patterns:** not attempted (follow-up 1 ▸ 5 stands).
+- **Volley and bomb-trail patterns:** see "Volley and bomb-trail patterns" below.
 - **Pedestrian types** (from "Pedestrian and small-actor AI"):
 
   | Manual's description | Type | Spawned by |
@@ -1458,6 +1458,10 @@ Word 2 is the maximum ammo, word 3 the ammo price.
   - in JCITY it fires a homing missile every 4 s;
   - our numbers: a 144°/s turn, a ±1.2 m bob and a 3 m height;
   - not ported: the HOVRSET sprite and wall collisions in flight.
+
+- **Volley and bomb-trail patterns** (Verified; ported, `TrafficSystem.TickBurst`): both step a table one entry per frame (99 = no shot, 999 = the end).
+  - **Volley** (`attack_mode4_volley` `0x22894`, DS:5B60 = 99, 99, 0, 99, 99, 99, 0, 99, 999): bullets on frames 2 and 6, at heading offset 0 (+180 for the rear mode). They come from the muzzle table DS:5B74 / DS:5B78, indexed by (step & 1) + 2 × DS:1386A: ±20° at 20 units (other rows: 25 and 10 units). The end sets the cooldown F880 (10 s).
+  - **Bomb trail** (`attack_mode5_bomb_trail` `0x229CC`, DS:5C34 every 4 bytes = 0, 99, 99, 99, 99, 2, 99, 99, 99, 99, 0, 999): bullets on frames 0, 5 and 10, fired backwards from 40 units behind. The end sets F7A8[rand % 24] = F790[12..35] (1–2.9 s).
 
 ### User checks (follow-up 3, in the running original)
 1. **Mortar:** fire it on a straight road. It should burst in the air at the top of its arc into a spray of bomblets, not on impact.
