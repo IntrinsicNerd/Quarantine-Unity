@@ -42,6 +42,7 @@ namespace Quarantine.Editor
                 pass &= GunsAndBlimps(g);
                 pass &= OffAndAmmo();
                 pass &= ReturnFire(g);
+                pass &= Lobbed(g);
                 string outDir = BatchArgs.Get("-outDir");
                 if (!string.IsNullOrEmpty(outDir)) Stills(outDir);
                 pass &= Soak(minutes);
@@ -88,6 +89,32 @@ namespace Quarantine.Editor
             for (int i = 0; i < seconds / Dt; i++) { ws.Tick(Dt); h.Tick(Dt); if (done()) { ws.trigger = false; return true; } }
             ws.trigger = false;
             return false;
+        }
+
+        /// <summary>Follow-up 3: the mortar climbs and bursts at the top of its arc (about 0.6 s); the gel lobber comes down and lands.</summary>
+        static bool Lobbed(GameData g)
+        {
+            var shop = ShopTables.Read(System.IO.File.ReadAllBytes(g.PathOf("GAME.ENC")), System.IO.File.ReadAllBytes(g.PathOf("BSTOCK.ENC")));
+            var launch = typeof(WeaponSystem).GetMethod("Launch", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+            bool ok = true;
+            foreach (var (col, name, burst) in new[] { (2, "mortar", true), (0, "gel", false) })
+            {
+                var w = WeaponSystem.CampaignWeapon(1, col, shop.Weapon(1, col), out int look);
+                Settle(2);
+                int blasts = ws.Blasts, live = ws.LiveShots;
+                launch.Invoke(ws, new object[] { w, look, rig.cab.position + Vector3.up * 2, rig.cab.Forward });
+                float tEnd = -1, peak = float.MinValue, y0 = float.NaN;
+                for (float s = 0; s < 6 && tEnd < 0; s += Dt)
+                {
+                    ws.Tick(Dt);
+                    foreach (var p in ws.shots) if (p.active && p.vy != 0 || p.active && p.gravity != 0) { if (float.IsNaN(y0)) y0 = p.pos.y; peak = Mathf.Max(peak, p.pos.y); }
+                    if (ws.LiveShots <= live) tEnd = s;
+                }
+                bool good = tEnd > 0 && peak > y0 && (burst ? ws.Blasts > blasts && tEnd > 0.4f && tEnd < 0.8f : tEnd < 6);
+                log.AppendLine($"  lobbed {name}: up {w.Up:0.0} m/s, gravity {w.Gravity}, ended after {tEnd:0.00} s, rose {peak - y0:0.00} m, blasts +{ws.Blasts - blasts} → {(good ? "PASS" : "FAIL")}");
+                ok &= good;
+            }
+            return ok;
         }
 
         static void Settle(float seconds) { for (int i = 0; i < seconds / Dt; i++) ws.Tick(Dt); }

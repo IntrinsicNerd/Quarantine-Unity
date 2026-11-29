@@ -26,6 +26,9 @@ namespace Quarantine
             /// <summary>Damage in target hit points; seconds between shots; projectile speed (m/s) and life (s); hit radius and
             /// blast radius (m, 0 = hits one target).</summary>
             public float Damage, Interval, Speed, Life, Radius, Splash;
+            /// <summary>Follow-up 3: initial climb (m/s, + up) and gravity (m/s², pulls down); Burst = blow up at the top of the arc.</summary>
+            public float Up, Gravity;
+            public bool Burst;
             public int MaxAmmo;
             public string Sound;
         }
@@ -68,6 +71,7 @@ namespace Quarantine
             public int weapon; public Vector3 pos, dir; public float speed, life, age, damage;
             /// <summary>Step 26: per shot, so a campaign item can differ from the stand-in it borrows its look from.</summary>
             public Kind kind; public float radius, splash;
+            public float vy, gravity; public bool burst;
         }
         public sealed class Fx { public GameObject go; public DirectionalBillboard bb; public bool active; public float age, life; }
 
@@ -319,7 +323,7 @@ namespace Quarantine
             var cab = rig.cab; var f = along ?? cab.Forward;
             var p = Take(weaponAnim[look]);
             p.enemy = false; p.weapon = look; p.damage = w.Damage; p.life = w.Life; p.age = 0; p.speed = w.Speed; p.dir = f;
-            p.kind = w.Kind; p.radius = w.Radius; p.splash = w.Splash;
+            p.kind = w.Kind; p.radius = w.Radius; p.splash = w.Splash; p.vy = w.Up; p.gravity = w.Gravity; p.burst = w.Burst;
             if (from.HasValue) p.pos = from.Value;
             else if (w.Kind == Kind.Mine) p.pos = cab.position - f * (cab.tuning.bodySize.z / 2 + 1.5f) - Vector3.up * cab.tuning.rideHeight;
             else p.pos = cab.position + f * (cab.tuning.bodySize.z / 2 + 0.5f) - Vector3.up * 0.3f;
@@ -337,10 +341,9 @@ namespace Quarantine
 
         /// <summary>
         /// The campaign item in a row: decoded damage (GAME.ENC word 1), max ammo (word 2) and reload (DS:7038, twelfths of a second)
-        /// on one of step 18's six stand-in behaviours; <paramref name="look"/> is that stand-in's index (sprite, sound). DECOMP_LOG
-        /// "cab weapons" / "closing the remaining unknowns". shortcut: the flight paths, gel streams, mortar arcs, mine throws, the
-        /// multi-target charge and the 3-way slot 17 are not ported; each item flies like its stand-in. Damage 0 items use the decoded
-        /// effect where known (remote bomber: kills in a 64 m box; bumper bombs: instant kill) and an Unknown stand-in otherwise.
+        /// on one of step 18's six stand-in looks; <paramref name="look"/> is that stand-in's index (sprite, sound). Follow-up 3 ▸ 1
+        /// decoded each item's speed, life, arc and hit; the switch below uses them. shortcut: homing, road-following, the photon
+        /// charge, the three spike mines and the Shocker's push aren't ported.
         /// </summary>
         public static Weapon CampaignWeapon(int row, int col, ShopTables.Entry e, out int look)
         {
@@ -352,25 +355,52 @@ namespace Quarantine
             }
             const float Frame = 1f / 20f, Twelfth = 1f / 12f;
             Weapon w;
-            // Slot = row × 5 + column. The behaviours were decoded per slot from the fire code; the names are the shop's (DS:3CA4,
-            // DECOMP_LOG "follow-up 2 ▸ 5"). Until 2026-11-28 these comments carried the names one row late (from DS:3CB8).
+            // Slot = row × 5 + column, decoded in DECOMP_LOG "follow-up 3 ▸ 1" (Verified unless noted). Speeds are the EXE's speed values
+            // × 0.75 m/s (12 v units/s, 16 units/m); climbs and drops are raw units per frame at 20 fps × 1.25 m/s; the arc's +1 per
+            // 1/12 s tick is 15 m/s². Damage is word 1 of the fitted item (0x2E1F8, by row) unless noted. shortcut: homing, road-following
+            // and charging aren't ported (those items fly straight); hitscans are fast bullets.
+            const float Ms = 0.75f, Climb = 1.25f, Arc = 15f;
             switch (row * 5 + col)
             {
-                case 0: w = Like(Kind.HoodGun, Frame); break;                                   // 20 mm rail gun (Punisher): a stream, 1 ammo per frame
-                case 1: w = Like(Kind.Flamethrower, 6 * Twelfth); break;                        // 10 gauge roof shotgun: a short blast (0x294F8), 0.5 s
-                case 2: w = Like(Kind.Missile, 4 * Frame); break;                               // 60 mm rail gun (Banshee): shells on a random arc
-                case 3: w = Like(Kind.Plasma, 0.6f, damage: 15); break;                         // Shocker hover-wave amp: 512-unit box round the cab; stand-in
-                case 5: w = Like(Kind.Missile, 5 * Twelfth); break;                             // gel lobber: lobbed (launch 8, fall to 17), 0.42 s
-                case 6: w = Like(Kind.Missile, 0.5f); break;                                    // flamethrower: one at a time, hit box 80 (stand-in 0.5 s)
-                case 7: w = Like(Kind.Missile, 20 * Twelfth, damage: 999, splash: 32); break;   // mortar (scatterbomb): drops bombs, 1024-unit box kill
-                case 8: w = Like(Kind.Missile, Twelfth); break;                                 // photon spinner: charges up (charge not ported)
-                case 10: case 11: case 12: case 13: w = Like(Kind.Mine, 10 * Twelfth); break;   // missiles: ballistic, targeted, remote bomber, multi (0.83 s; mine stand-in)
-                case 15: w = Like(Kind.HoodGun, 10 * Twelfth, life: 0.1f); break;               // hover mine: 90-unit reach
-                case 16: w = Like(Kind.Mine, 40 * Twelfth, damage: 999, radius: 8); break;      // matter disruptor: instant kill, 256-unit box
-                case 17: w = Like(Kind.HoodGun, 10 * Twelfth, life: 0.1f); break;               // spike mine: 3 shots at -16/0/+16° (single here)
-                case 18: w = Like(Kind.HoodGun, 10 * Twelfth); break;                           // roller mine: moves along the heading
-                case 20: w = Like(Kind.HoodGun, 8 * Frame); break;                              // power saw: 1 fuel per 8 frames, 96-unit probe ahead
-                case 21: case 22: w = Like(Kind.HoodGun, 8 * Frame, damage: Math.Max(1, e.W1)); break; // bumper bombs, left/right (stand-in)
+                // Row 0, roof cannons (0x28D40). Rail guns: a 20-step hitscan of 56 units (70 m) along the heading; the 20 mm every
+                // F792 + 2 frames, the 60 mm every frame; 1 round per hitscan; sound 19.
+                case 0: w = Like(Kind.HoodGun, 3 * Frame, life: 70f / 96f); break;
+                case 2: w = Like(Kind.HoodGun, Frame, life: 70f / 96f); break;
+                // 10 gauge shotgun (0x294F8): one per press, speed 112, 5 s, sinks 1 unit a frame, passes through what it hits; sound 29.
+                case 1: w = Like(Kind.Flamethrower, 6 * Twelfth, life: 5); w.Speed = 112 * Ms; w.Up = -1 * Climb; break;
+                // Shocker (0x297BC): damage word 0; a 512-unit box carried with the cab, a white flash (0x354B4), sparks. How it pushes
+                // or hurts is Unknown: plasma stand-in.
+                case 3: w = Like(Kind.Plasma, 0.6f, damage: 15); break;
+                // Row 1, hood (0x29840). Gel lobber (0x29B94 → 0x299B8): speed 48, starts 4 units/frame up, +1 per tick to 17 down;
+                // bursts on what it hits or splats on the floor; sound 7.
+                case 5: w = Like(Kind.Missile, 5 * Twelfth, splash: 0, life: 10); w.Speed = 48 * Ms; w.Up = 4 * Climb; w.Gravity = Arc; break;
+                // Flamethrower (0x2A5A4 → 0x2A1E8): held, a stream of up to 6 segments, 1 fuel and 1 damage per frame at its tip; sound 8.
+                case 6: w = Like(Kind.Flamethrower, Frame, life: 0.12f); w.Speed = 40; break;
+                // Mortar (0x29EC4 → 0x29CC8): speed 50, 7 units/frame up; at the top it bursts into 24 bomblets (0x29FE8) and an area kill
+                // (DS:13894, Likely the 1024-unit box); sound 4.
+                case 7: w = Like(Kind.Missile, 20 * Twelfth, damage: 999, splash: 32, life: 10); w.Speed = 50 * Ms; w.Up = 7 * Climb; w.Gravity = Arc; w.Burst = true; break;
+                // Photon spinner (0x2A6F4): hold to charge (×1–×3 damage and size), release to fire at speed 64; sound 31. Charge not ported.
+                case 8: w = Like(Kind.Plasma, Twelfth, splash: 0, life: 5); w.Speed = 64 * Ms; break;
+                // Row 2, missiles (0x277C0), set up by 0x27F50; sound 7; each lasts F844 (7.5 s). Ballistic (0x27A08 → 0x278B8): speed 100,
+                // straight on a height profile (DS:640C). Targeted (0x28558 → 0x282D0): climbs, cruises at 32–48, then locks on a car
+                // within 24 units (homing not ported). Remote bomber (0x27E60) and multi-target (0x27EE8) → 0x27A80: follow the roads
+                // with the traffic AI at 96, the bomber bombing the first car ahead, the multi homing on a target (not ported).
+                case 10: w = Like(Kind.Missile, 10 * Twelfth, splash: 0, life: 7.5f); w.Speed = 100 * Ms; break;
+                case 11: w = Like(Kind.Missile, 10 * Twelfth, splash: 0, life: 11.3f); w.Speed = 48 * Ms; break;
+                case 12: case 13: w = Like(Kind.Missile, 10 * Twelfth, splash: 0, life: 7.5f); w.Speed = 96 * Ms; break;
+                // Row 3, mines (0x238B0). Hover mine (0x23B10 → 0x23A08): speed 90 for up to 90 frames, follows the floor, blows on contact.
+                case 15: w = Like(Kind.Missile, 10 * Twelfth, splash: 0, life: 90 * Frame); w.Speed = 90 * Ms; break;
+                // Matter disruptor (0x24014 → 0x23DF0): speed 80, armed 5 s; contact kills outright (0x23DF0 sets hit points 0).
+                case 16: w = Like(Kind.Missile, 40 * Twelfth, damage: 999, splash: 0, life: 5); w.Speed = 80 * Ms; break;
+                // Spike mine (0x23D04 → 0x23BD0): three at −16°, 0°, +16°, speed 90 for 24 frames, then they wait 3.75 s (single here).
+                case 17: w = Like(Kind.Mine, 10 * Twelfth, splash: 0, life: 3.75f); break;
+                // Roller mine (0x24934 → 0x2452C): follows the roads with the traffic AI at 80 for 7.5 s (straight here).
+                case 18: w = Like(Kind.Missile, 10 * Twelfth, splash: 0, life: 7.5f); w.Speed = 80 * Ms; break;
+                // Row 4. Power saw (0x2DE50 + 0x2E240): held; 1 fuel per 9 frames; a 0x60-unit probe ahead (box 0x28): people die,
+                // cars lose DS:2652 (= the saw's own word 1) per frame.
+                case 20: w = Like(Kind.HoodGun, Frame, life: 6f / 96f); break;
+                // Bumper bombs (0x2DEA0): one charge per press, left/right (DS:7010), sound 5; what they do on contact is Unknown.
+                case 21: case 22: w = Like(Kind.HoodGun, 8 * Frame, damage: Math.Max(1, e.W1)); break;
                 default: w = Like(Kind.Uzi, 0.12f, damage: Math.Max(1, e.W1)); break;          // row 5 headlight machine guns (Space)
             }
             look = (int)w.Kind;
@@ -507,6 +537,14 @@ namespace Quarantine
                 return;
             }
             if (wall) { WallHits++; if (p.splash > 0) Detonate(p, b); else Release(p); return; }
+            if (p.vy != 0 || p.gravity != 0) // lobbed (follow-up 3): climb and fall; the mortar bursts at the top, the rest land
+            {
+                b.y += p.vy * dt;
+                p.vy -= p.gravity * dt;
+                if (p.burst && p.vy <= 0) { Detonate(p, b); return; }
+                if (Physics.Raycast(b + Vector3.up * 3f, Vector3.down, out var floor, 3f, rig.cab.mask, QueryTriggerInteraction.Ignore))
+                { if (p.splash > 0) Detonate(p, b); else { Explode(); Release(p); } return; }
+            }
             p.pos = b;
             if (p.life <= 0) { if (p.splash > 0) Detonate(p, b); else Release(p); return; }
             Place(p);
