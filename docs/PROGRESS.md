@@ -1,5 +1,29 @@
 # Progress
 
+## Decomp follow-up 3: weapons, enemies, dash details (2026-11-29)
+Prompt: `Prompts/DECOMP_FOLLOWUP3.md`. Decoded in DECOMP_LOG "follow-up 3"; the actor handlers were decompiled headless (method there).
+
+**Done (ported)**
+- **Special weapons** (`WeaponSystem.CampaignWeapon`): every row 0–4 item now uses its decoded speed, life, arc and damage. Shots can climb and fall (`Weapon.Up`, `Gravity`), and the mortar bursts at the top of its arc. Still stand-ins: homing, road-following (bomber, multi, roller), the photon charge, the three spike mines and the Shocker's push.
+- **Headlight guns / Uzi:** a 60 m hit every 0.1 s, damage 1/2/3 by calibre. The Uzi is the same guns firing out of a side window.
+- **Wayfinder labels per job kind** (`Wayfinder.JobLabel`): 10 FOOTBALL, 11 PACKAGE, 12 ZOMBIES! (were guessed by name).
+
+**Verified**
+- WeaponTest PASS, with a new lobbed check: the mortar bursts at 0.57 s and the gel lands.
+- CampaignTest Jobs and Shops PASS. MapTest RadarBatch PASS.
+
+**Decoded, not ported**
+- The hoverboy: its states, a JCITY homing missile every 4 s, and bumper bombs kill it on contact.
+- The steering-wheel indicator (WHEELSPR), the armour icon (RADAR2) and the nitro count (WAYP2).
+- The map's arrow-key waypoint picking.
+- The integrity digits: the decomp's "speed" label was wrong; the port already shows integrity.
+- DS:7158 is not a shift table (the shift is effectively 0).
+
+**Unknown / not attempted**
+- The vidcom, the fare reply lines, WAVE.SPR's drawing, class 17, the volley patterns, the bumper bombs on cars, and the Shocker's effect.
+- This EXE has no cheat flags.
+- The DOSBox checks at the end of DECOMP_LOG "follow-up 3".
+
 ## Dashboard motion blur (2026-11-29, user request)
 - Settings ▸ Enhanced ▸ "Dashboard motion blur" (0–1, default 0.3): with Enhanced motion blur on, `CockpitOverlay` enqueues a pass after post-processing (`DashSharpPass`, RenderGraph raster pass, the dash shader's new "Sharp" pass) that redraws the dash at 1 − that opacity, so the blur shows on the dash only that much (0 = a sharp dash). The Display filter still runs after it.
 - Checked in the build: Enhanced + motion blur during the benchmark spin, dash blur 1 vs 0: the sharp copy lines up exactly and the wayfinder reads cleanly; 0 exceptions.
