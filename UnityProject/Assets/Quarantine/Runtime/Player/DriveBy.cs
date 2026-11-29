@@ -8,9 +8,10 @@ namespace Quarantine
 {
     /// <summary>
     /// The drive-by screen (manual: with a side arm, looking out of the side of the cab (F1 / F3) gives "the drive by shooting
-    /// screen"; reference card: Space fires the Uzi in a side view). The frame is LDOOR35.IMG (the left door window; mirrored for
-    /// the right, our design), the arm UZISPR.SPR frames 0-2 with the muzzle flashes 3-5, all read from the player's data at run
-    /// time. Our improvement: a crosshair the mouse (or the right stick) moves inside the window, and the Uzi fires along it.
+    /// screen"; reference card: Space fires the Uzi in a side view). The frame is LDOOR35.IMG (the left door window; the original
+    /// mirrors it for the right view, 0x2B9A4), the Uzi UZISPR.SPR frames 0-2 with the muzzle flashes 3-5, all read from the player's data at run
+    /// time. The gun and flash sit where the original draws them (see GunAt). Our improvement: a crosshair the mouse (or the right
+    /// stick) moves inside the window, and the Uzi fires along it (the original has no aim).
     /// The side arm is the free sub machine gun of the 33 / 50 cal hood guns (their shop texts; WeaponSystem.HasSideArm). Unknown,
     /// so our design: what the Uzi spends (the hood guns' rounds). See docs/MANUAL_FACTS.md and FORMATS open questions 31 and 33.
     /// </summary>
@@ -73,7 +74,14 @@ namespace Quarantine
                 if (w > 0 && h > 0) { t.SetPixels32(px); t.Apply(false, false); }
                 uzi[f] = t; uziSize[f] = new Vector2Int(w, h);
             }
+            uziRight = Array.ConvertAll(uzi, Mirror);
         }
+
+        // The original's placement (0x27258, DECOMP_LOG "follow-up 2 ▸ 6", Verified): UZISPR frame k (0–2, stepping each shot) centred
+        // at GunAt[k]; when k wraps to 0 the flash frame 3 + j (j stepping) centred at FlashAt[j]. Left view (F1) as is; the right
+        // view (F3) uses the mirrored draw at 321 − x (Likely: 0x3D0A0 mirrors). UZISPR2 (the arm, planar) is not drawn yet.
+        static readonly Vector2Int[] GunAt = { new(127, 130), new(128, 130), new(125, 131) }, FlashAt = { new(159, 107), new(160, 105), new(159, 107) };
+        Texture2D[] uziRight;
 
         /// <summary>Bounding box of the 4-connected region of <paramref name="index"/> pixels round (x, y), in image pixels + offset.</summary>
         static RectInt Region(ImgFile img, int index, int x0, int y0)
@@ -106,6 +114,7 @@ namespace Quarantine
             if (door != null) Destroy(door);
             if (doorRight != null) Destroy(doorRight);
             if (uzi != null) foreach (var t in uzi) if (t != null) Destroy(t);
+            if (uziRight != null) foreach (var t in uziRight) if (t != null) Destroy(t);
         }
 
         /// <summary>The 4:3 box the frame is drawn in (pillarboxed like the dash), in GUI pixels (y down).</summary>
@@ -149,23 +158,18 @@ namespace Quarantine
             }
             GUI.DrawTexture(b, rig.SideLook > 0 ? doorRight : door);
             float ax = Aim.x * Screen.width, ay = (1 - Aim.y) * Screen.height;
-            // The arm: from the bottom of the window toward the aim point (frame 0; 1-2 alternate while firing), our placement.
             if (weapons == null) weapons = rig.GetComponent<WeaponSystem>();
-            bool firing = weapons != null && weapons.UziFlashing;
-            int f = firing ? 1 + weapons.ShotsFired % 2 : 0;
-            if (uzi != null && f < uzi.Length)
+            bool firing = weapons != null && weapons.UziFlashing, right = rig.SideLook > 0;
+            int k = firing ? weapons.ShotsFired % 3 : 0;
+            void Put(int frame, Vector2Int at)
             {
-                var size = uziSize[f] * 2; // the arm is drawn at twice the frame's scale (our design: it is a close-up)
-                float w = size.x * s, h = size.y * s;
-                float x = Mathf.Clamp(ax - w * 0.45f, b.x, b.xMax - w), y = Mathf.Min(b.yMax - h, Mathf.Max(ay + 12 * s, b.y + b.height * 0.45f));
-                GUI.DrawTexture(new Rect(x, y, w, h), uzi[f]);
-                if (firing && uzi.Length > 5)
-                {
-                    int ff = 3 + weapons.ShotsFired % 3;
-                    var fs = uziSize[ff] * 2;
-                    GUI.DrawTexture(new Rect(x + w * 0.42f, y - fs.y * s * 0.55f, fs.x * s, fs.y * s), uzi[ff]);
-                }
+                if (uzi == null || frame >= uzi.Length) return;
+                var size = uziSize[frame];
+                float cx = right ? 321 - at.x : at.x;
+                GUI.DrawTexture(new Rect(b.x + (cx - size.x / 2f) * s, b.y + (at.y - size.y / 2f) * s, size.x * s, size.y * s), (right ? uziRight : uzi)[frame]);
             }
+            Put(k, GunAt[k]);
+            if (firing && k == 0) { int j = weapons.ShotsFired / 3 % 3; Put(3 + j, FlashAt[j]); }
             // Crosshair (our design): a small amber cross with a dark outline.
             float c = Mathf.Max(6f, 4 * s), t = Mathf.Max(2f, s * 0.6f);
             GUI.color = new Color(0, 0, 0, 0.7f);
