@@ -1,5 +1,17 @@
 # Progress
 
+## Original ambient pedestrians spawn everywhere they should (2026-11-29, user request)
+- **Cause 1, PCITY:** all its TRIGDAT ped blocks are parkland (COLLDAT 14/15). Our walk graph left parkland out, so no ambient ped could ever spawn there.
+  - **Fix:** the walk graph now treats 14 and 17 as open ground, as the original's walker class switches do (DECOMP_LOG follow-up 4); `TrafficMap.IsOpenGround`, used by `SidewalkGraph.Build`. Tags are unchanged, so the map and cars are unaffected.
+  - PCITY walk nodes went from 5,481 to 11,517, so peds walk the parks in every ped AI profile.
+- **Cause 2, KCITY (a test artefact):** the soak's random drive circled the east end, where every block is cars-only. Over the whole map, 12% of KCITY spawn walks end on a ped block (offline simulation of `OriginalAi.WalkRoad` from every road cell).
+  - **Fix:** the soak now jumps to a random road every 20 s and logs `OriginalSpawned`.
+- **Faithful rarity (Likely):** WCITY's ped blocks are almost all plazas off the road, so only about 0.2% of the original's walks end on one; JCITY 5%, PCITY 3%, KCITY 12%, CITY 42%. Ambient peds stay rare there by the decoded rule; markers and job spawners still add theirs. Whether the original looks that empty is a DOSBox check.
+- **Verified:**
+  - `PedTest.PedSoakBatch -pedAi Original`, 5 min per district: PASS. Ambient spawns: CITY 192, KCITY 62, PCITY 17, JCITY 19, WCITY 0. No off-floor or car overlaps.
+  - Calm soak: PASS.
+  - `AiProfileTest` Original, Marker and PedCombat soaks: PASS. `PedHitTest`: PASS. Formats tests: 659 PASS.
+
 ## Pedestrian types: jaywalkers, dropped gang members (2026-11-29, user request)
 - **Already ported, found while checking:** under the Original ped AI the ambient mix is the decoded one (standing figures = type 4, walkers = type 7, armed thugs = type 8; PCITY walkers are thugs), marker 43 standers, 42/45 thugs, 36 gunners, 44 grenadiers and the 37/40 rooftop droppers (type 6, landing as a thug facing the cab). DECOMP_LOG's "types 4 and 6 and wandering thugs are not ported" was out of date.
 - **New: jaywalking** (type 7, `0x1F2BC`): a plain walker on a sidewalk edge has the original's 1/128 chance per frame to cross the road at speed 4 to the other sidewalk, then walks on (`PedestrianSystem.TryJaywalk` / `StepJaywalk`, Original profile only).
@@ -9,7 +21,7 @@
   - `PedTest.PedSoakBatch -pedAi Original` (new option, plus `-districts`), 5 min per district: PASS. CITY: 33 jaywalks, 0 off-floor, 0 car overlaps.
   - Calm soak: PASS.
   - `CampaignTest.JobsBatch` PASS, with the kill jobs' 30 / 40 kills now made with dropped thugs.
-- **Found, not fixed:** under Original, ambient peds almost never spawn in KCITY, PCITY or WCITY. In the soak every spawn try there failed the TRIGDAT ped-block test (1,199 of 1,199).
+- **Found (fixed in the next entry above):** under Original, ambient peds almost never spawn in KCITY, PCITY or WCITY. In the soak every spawn try there failed the TRIGDAT ped-block test (1,199 of 1,199).
   - Ped-block road cells: CITY 863 of 2,102, KCITY 431 of 3,324, JCITY 99 of 1,948, WCITY 82 of 2,659, PCITY 0 of 909 (its ped blocks are all parkland, COLLDAT 14/15, which has no walk graph).
   - The spawn walk (4–5 road cells ahead) Likely misses them, or our TRIGDAT block lookup differs from the original's. Needs checking against `0x25828`. Debug: `PedestrianSystem.PedRoadCells`, and the soak logs `OriginalSpawnFails`.
 

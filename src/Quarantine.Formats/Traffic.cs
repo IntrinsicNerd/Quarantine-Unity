@@ -45,6 +45,14 @@ namespace Quarantine.Formats
         public int Mask(int x, int y) => Masks[x + y * Width];
         public bool IsRoad(int x, int y) => x >= 0 && y >= 0 && x < Width && y < Height && IsRoadTag(Tags[x + y * Width]);
         public static bool IsRoadTag(RoadTag t) => t >= RoadTag.Road && t <= RoadTag.Junction;
+        /// <summary>Open ground pedestrians walk: plazas (Open, COLLDAT 12) and parkland 14 and 17, which the original's walker
+        /// class switches treat like 12 (DECOMP_LOG follow-up 4). The tags stay apart so the map still draws parks as parks.</summary>
+        public bool IsOpenGround(int x, int y)
+        {
+            if (x < 0 || y < 0 || x >= Width || y >= Height) return false;
+            int i = x + y * Width;
+            return Tags[i] == RoadTag.Open || Pieces[i] == 14 || Pieces[i] == 17;
+        }
 
         public static RoadTag TagOf(int piece)
         {
@@ -56,7 +64,7 @@ namespace Quarantine.Formats
             if (piece == 13) return RoadTag.Building;
             // 0 is off-map, 16 water. 14/15 are parkland (battery drain) and 17 PCITY's block 113 (fast recharge). The original's class
             // switches treat 14 and 17 as open areas like 12 for cars and walkers, and 15 like 13 for cars (DECOMP_LOG follow-up 4).
-            // shortcut: left untagged, so our pedestrians don't walk parkland; tag them Open if PCITY's parks should fill with walkers.
+            // Left untagged for the map and cars; pedestrians walk 14 and 17 as open ground (IsOpenGround).
             return RoadTag.None;
         }
 

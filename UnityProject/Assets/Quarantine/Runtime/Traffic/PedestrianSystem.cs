@@ -273,6 +273,9 @@ namespace Quarantine
             return (road, ped);
         }
 
+        /// <summary>Ambient peds the Original spawn window has placed (tests).</summary>
+        public int OriginalSpawned { get; private set; }
+
         bool TrySpawnOriginal(int cx, int cy)
         {
             int side = traffic != null ? traffic.CabSide() : 0;
@@ -286,7 +289,9 @@ namespace Quarantine
             if (deg == 0) return false;
             int e = adjList[adjStart[node] + rng.Next(deg)];
             if (edgeCross[e]) { OriginalSpawnFails[3]++; return false; }
-            return Spawn(node, e, OriginalAi.RollPed(rng.Next(3), district), -1) != null;
+            if (Spawn(node, e, OriginalAi.RollPed(rng.Next(3), district), -1) == null) return false;
+            OriginalSpawned++;
+            return true;
         }
 
         /// <summary>Roadmap B2: a marker pedestrian (42/45 armed, 43 standing) on a walkway node of MAP cell (x, y). False

@@ -53,7 +53,7 @@ namespace Quarantine.Editor
             }
             log.AppendLine("   time  live  target  off-floor  in-wall  flee(+30s)  car-ped<1m  waiting  hailing  ped-stops(car)");
             float dt = 1f / t.tuning.tickRate;
-            int ticks = Mathf.RoundToInt(minutes * 60 / dt), every = Mathf.RoundToInt(30 / dt), sample = Mathf.Max(1, Mathf.RoundToInt(0.25f / dt));
+            int ticks = Mathf.RoundToInt(minutes * 60 / dt), every = Mathf.RoundToInt(30 / dt), jump = Mathf.RoundToInt(20 / dt), sample = Mathf.Max(1, Mathf.RoundToInt(0.25f / dt));
             var rnd = new System.Random(7);
             int edge = t.RandomLaneEdge(rnd); float s = 0; const float cabSpeed = 20;
             var badFloor = new Dictionary<PedestrianSystem.Ped, float>();
@@ -66,6 +66,7 @@ namespace Quarantine.Editor
             for (int k = 1; k <= ticks; k++)
             {
                 // Scripted cab: along the lanes at 20 m/s (traffic's own random turns).
+                if (k % jump == 0 && k + jump <= ticks) { edge = t.RandomLaneEdge(rnd); s = 0; } // a random drive can circle one area for minutes
                 s += cabSpeed * dt;
                 while (s >= t.LaneEdgeLength(edge)) { s -= t.LaneEdgeLength(edge); int n = t.NextLaneEdge(edge); edge = n >= 0 ? n : t.RandomLaneEdge(rnd); }
                 var cp = t.Eval(edge, s, out var cf);
@@ -123,7 +124,7 @@ namespace Quarantine.Editor
             // walkers. 400 samples = 100 walker-seconds ≈ 15 jaywalk rolls at 1/128 per 1/20 s frame, so then one must happen.
             (original ? walkers < 400 || p.Jaywalks > 0 : p.FleeEvents > 0 && p.LivePeds > 0);
             log.AppendLine($"  {stem}: off-floor samples {offTotal} (longest {worstFloor:0.00} s), in-wall samples {wallTotal} (longest {worstWall:0.00} s), " +
-                           $"car-ped overlaps {overlapTotal}, flee events {p.FleeEvents}, jaywalks {p.Jaywalks} (no crossing {p.JaywalkFails[0]}, car {p.JaywalkFails[1]}), walkers {walkers}, original spawn fails (road/trig/no node/other) {string.Join("/", p.OriginalSpawnFails)}, marker cars {t.LiveMarkerCars}, road cells (all, ped blocks) {p.PedRoadCells()}, thugs dropped {p.ThugsDropped}, run down {p.Killed} (shoved {p.Shoved}), car stuck respawns {t.StuckRespawns} (ped-caused {t.StuckBy[4]}), {sw.Elapsed.TotalSeconds:0} s wall → {(ok ? "PASS" : "FAIL")}");
+                           $"car-ped overlaps {overlapTotal}, flee events {p.FleeEvents}, jaywalks {p.Jaywalks} (no crossing {p.JaywalkFails[0]}, car {p.JaywalkFails[1]}), walkers {walkers}, original spawn fails (road/trig/no node/other) {string.Join("/", p.OriginalSpawnFails)}, marker cars {t.LiveMarkerCars}, road cells (all, ped blocks) {p.PedRoadCells()}, original spawns {p.OriginalSpawned}, thugs dropped {p.ThugsDropped}, run down {p.Killed} (shoved {p.Shoved}), car stuck respawns {t.StuckRespawns} (ped-caused {t.StuckBy[4]}), {sw.Elapsed.TotalSeconds:0} s wall → {(ok ? "PASS" : "FAIL")}");
             return ok;
         }
 

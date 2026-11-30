@@ -196,14 +196,14 @@ namespace Quarantine.Formats
                             if (open >= 3) Link(c1, c2, true);
                         }
                     }
-                    else if (openGround && map.Tag(cx, cy) == RoadTag.Open)
+                    else if (openGround && map.IsOpenGround(cx, cy))
                     {
                         int centre = Node(ox, oy, cx, cy);
                         for (int s = 0; s < 4; s++)
                         {
                             int nx = cx + TrafficMap.Dx[s], ny = cy + TrafficMap.Dy[s];
                             if (nx < 0 || ny < 0 || nx >= map.Width || ny >= map.Height) continue;
-                            if (map.Tag(nx, ny) == RoadTag.Open) Link(centre, Node(ox + S * TrafficMap.Dx[s], oy + S * TrafficMap.Dy[s], nx, ny), false);
+                            if (map.IsOpenGround(nx, ny)) Link(centre, Node(ox + S * TrafficMap.Dx[s], oy + S * TrafficMap.Dy[s], nx, ny), false);
                             else if (map.IsRoad(nx, ny) && (map.Mask(nx, ny) & 1 << ((s + 2) & 3)) == 0)
                             {
                                 // The road neighbour's closed side facing us: its two corners.
