@@ -2,14 +2,25 @@
 
 ## Full test re-run, class 17 (2026-11-29)
 - **Every batch re-run** (44 Unity batches plus the 659 Formats tests), after follow-ups 3 and 4:
-  - all pass except the CITY traffic soak;
+  - all pass except the CITY traffic soak (fixed below);
   - three tests were fixed:
     - `WeaponTest` homing: it now picks a car with a clear lane behind it. The decoded volleys change which cars live, and the old pick put the launch point behind a corner.
     - `DriveTest.PlayModeBatch`: it places the camera itself (as `CleanHudTest` does), because a batch-mode editor doesn't run LateUpdate between its steps.
     - `CleanHudTest` only needed its output folder.
   - `SmokeTest` needs `-smokeOut`, and the six play-mode batches must run without `-quit`.
-- **Still failing: `TrafficTest.TrafficSoakBatch`, in CITY only.** Calm traffic, minute 2–2.5: 10 junction stuck-respawns against a limit of 7.5. KCITY, PCITY, JCITY and WCITY pass.
-  - The Calm car code hasn't changed since the last recorded pass (2026-11-27); every traffic change since is gated to job targets or the hoverboy. So the cause is elsewhere (the CITY scene, the tuning, or an older change), not found yet.
+- **The CITY traffic soak failure is fixed:** junction starvation at CITY's double-width crossings.
+  - A car waiting inside one junction for the next junction edge was starved by steady cross traffic until the 8 s stuck respawn: 4 times in one minute at cell (34,48).
+  - **Fix (`TrafficSystem.TryReserve`):** a car may not reserve a junction edge that conflicts with one another car has waited longer for (over 2 s). The longest waiter never yields, so waiters can't deadlock.
+  - CITY stuck respawns went from 33 to 19 per 10 minutes; all five districts pass.
+- **Two fixes the re-run turned up:**
+  - **Pedestrians:** a pedestrian on a crosswalk now holds while a car body stands across its next step. Before, a car that braked late for it could stop on the crosswalk, and the pedestrian walked through it (Gentle, CITY: 40 overlap ticks). `PedestrianSystem.Step`.
+  - **Road-following shots:** the roller mine, remote bomber and multi-target missile could pick a lane on another road. `LaneEdgeAlong` took the nearest graph node's out-edges, and on CITY's long straight edges that node can be on a cross street: the roller headed 251 m to the side and hit a wall. It now takes the nearest edge running the same way.
+- **Soak diagnostics:**
+  - `TrafficSoakBatch` takes `-districts CITY` and lists each stuck respawn's time and cell;
+  - `-probeCell x,y -probeFrom s` dumps the cars at one junction (`TrafficSystem.DebugJunction`).
+- **Verified (2026-11-29, after the fixes):**
+  - every Unity batch passes: 33 edit-mode, 7 play-mode, plus the renders;
+  - the Formats tests pass (659).
 - **COLLDAT class 17 decoded:** an open area like 12/14 (DECOMP_LOG follow-up 4). Our pedestrians still don't walk 14/15/17 parkland (`TrafficMap.TagOf`, a choice for you).
 
 ## Decomp follow-up 4: hoverboy hit points, drowning waves (2026-11-29)

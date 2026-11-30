@@ -502,6 +502,13 @@ namespace Quarantine
                     Enter(p, go, p.to); p.s = 0; p.state = State.Walk;
                     break;
             }
+            // On a crosswalk, hold while a car body stands across the next step (a car that braked for us late, or one waiting at a
+            // junction): walking on would go through it. The car isn't braking for a ped beside it, so it leaves and we go on.
+            if (!p.fleeing && edgeCross[p.edge] && traffic != null)
+            {
+                var ahead = nodePos[p.to] - p.pos; ahead.y = 0;
+                if (ahead.sqrMagnitude > 0.01f) { ahead.Normalize(); if (traffic.AnyCarNear(p.pos + ahead * 0.3f, p.pos + ahead * 1.3f, CarBodyAhead)) { UpdatePos(p); return; } }
+            }
             float speed = p.fleeing ? tuning.fleeSpeed : p.speed;
             p.s += speed * dt;
             p.anim += speed * dt / tuning.strideLength;
@@ -632,7 +639,7 @@ namespace Quarantine
             return !Profile.cabAware || traffic.GapClear(a, b, 6f, tuning.crossClearance, false, true);
         }
 
-        const float CarOnCrosswalk = 3f;
+        const float CarOnCrosswalk = 3f, CarBodyAhead = 2f;
         const float CrossRadius = 12f; // Smart: a car this close blocks the crosswalk whatever its speed or heading (it may be about to turn onto it)
 
         void UpdatePos(Ped p)

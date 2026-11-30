@@ -166,13 +166,26 @@ namespace Quarantine.Editor
             var rw = WeaponSystem.CampaignWeapon(3, 3, shop.Weapon(3, 3), out int rlook);
             rw.Damage = 0; rw.LockRange = 0;
             int before = ws.shots.Count;
-            var lane0 = new Vector3(car.fwd.x, 0, car.fwd.z).normalized;
-            launch.Invoke(ws, new object[] { rw, rlook, car.pos + lane0 * 10f + Vector3.up, lane0 });
+            var rcar = car; // a car with no other car in the 30 m of lane the roller starts on (one there would stop it at once)
+            foreach (var c in t.cars)
+            {
+                if (!c.active || c.parked) continue;
+                var l = new Vector3(c.fwd.x, 0, c.fwd.z).normalized;
+                var from = c.pos + l * 10f + Vector3.up; int e = t.LaneEdgeAlong(from, l);
+                // and a straight run to its lane's end: the roller flies node to node at a fixed height, so a ramp or a bend would stop it
+                if (e >= 0 && !t.AnyCarNear(c.pos + l * 10f, c.pos + l * 40f, 3f) && Clear(from, t.LaneEnd(e) + Vector3.up)) { rcar = c; break; }
+            }
+            var lane0 = new Vector3(rcar.fwd.x, 0, rcar.fwd.z).normalized;
+            launch.Invoke(ws, new object[] { rw, rlook, rcar.pos + lane0 * 10f + Vector3.up, lane0 });
             WeaponSystem.Shot roller = null;
             foreach (var p in ws.shots) if (p.active && p.lane >= 0) roller = p;
             var lanes = new System.Collections.Generic.HashSet<int>();
-            for (float s = 0; s < 3 && roller != null && roller.active; s += Dt) { ws.Tick(Dt); if (roller.lane >= 0) lanes.Add(roller.lane); }
-            bool follows = roller != null && lanes.Count >= 3;
+            if (roller != null && roller.lane >= 0) lanes.Add(roller.lane);
+            int rh = ws.TargetHits, rw0 = ws.WallHits; float rs = 0; var r0 = roller != null ? roller.pos : Vector3.zero;
+            for (; rs < 3 && roller != null && roller.active; rs += Dt) { ws.Tick(Dt); if (roller.lane >= 0) lanes.Add(roller.lane); }
+            log.AppendLine($"    roller: {(roller == null ? "none" : $"ran {rs:0.00} s, {(roller.active ? "still going" : "ended")}, moved {Vector3.Distance(roller.pos, r0):0.0} m from {r0} to {roller.pos} dir {roller.dir} speed {roller.speed:0.0} vy {roller.vy:0.0} grav {roller.gravity:0.0}, lane {roller.lane} end {(roller.lane >= 0 ? t.LaneEnd(roller.lane).ToString() : "-")}")}, hits +{ws.TargetHits - rh}, wall hits +{ws.WallHits - rw0}, other car chosen {rcar != car}");
+            // It stays on the road for 3 s, taking the next lane edge when its own ends (CITY's straights can be one 2 km edge).
+            bool follows = roller != null && ws.WallHits == rw0 && (lanes.Count >= 2 || roller.active);
             bool ok = homed && !straight && follows;
             log.AppendLine($"  homing: targeted missile hit {homed}, straight ballistic hit {straight}; roller took {lanes.Count} lane edges → {(ok ? "PASS" : "FAIL")}");
             return ok;

@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
@@ -55,7 +56,8 @@ namespace Quarantine.Editor
             try
             {
                 var g = Data();
-                foreach (var stem in Districts) pass &= Soak(stem, g, minutes, log);
+                var only = BatchArgs.Get("-districts")?.Split(','); // e.g. -districts CITY
+                foreach (var stem in Districts) if (only == null || Array.IndexOf(only, stem) >= 0) pass &= Soak(stem, g, minutes, log);
             }
             catch (Exception e) { log.AppendLine("EXCEPTION " + e); pass = false; }
             log.AppendLine(pass ? "TRAFFIC SOAK PASS" : "TRAFFIC SOAK FAIL");
@@ -77,11 +79,14 @@ namespace Quarantine.Editor
             int offRoadTotal = 0, floorTotal = 0, lastStuck = 0, stuckFails = 0, minuteStart = 0;
             float liveSum = 0; int liveSamples = 0;
             var floorHits = new RaycastHit[16];
-            bool ok = true;
+            var probe = BatchArgs.Get("-probeCell")?.Split(',').Select(int.Parse).ToArray(); float probeFrom = float.TryParse(BatchArgs.Get("-probeFrom"), out var pf) ? pf : 100;
+            bool ok = true; int eventCount = 0; var events = new List<string>();
             for (int k = 1; k <= ticks; k++)
             {
                 t.Tick(dt, rig.cam);
                 float now = k * dt;
+                if (probe != null && k % Mathf.RoundToInt(2.5f / dt) == 0 && now >= probeFrom && now <= probeFrom + 30) { log.AppendLine($"    probe {now:0.0}s"); log.Append(t.DebugJunction(probe[0], probe[1])); }
+                if (t.StuckRespawns > eventCount) { eventCount = t.StuckRespawns; events.Add($"{now:0}s ({t.LastStuckCell % t.MapWidth},{t.LastStuckCell / t.MapWidth})"); }
                 // Overlap pairs every tick (n² over ≤150 cars).
                 seen.Clear();
                 var cars = t.cars;
@@ -130,6 +135,9 @@ namespace Quarantine.Editor
                 }
             }
             ok = offRoadTotal == 0 && worstOverlap <= 2f && stuckFails == 0 && t.LiveCars > 0;
+            log.AppendLine("    stuck events: " + string.Join(", ", events));
+            foreach (var kv in t.StuckAt.OrderByDescending(kv => kv.Value).Take(8))
+                log.AppendLine($"    stuck at cell ({kv.Key.cell % t.MapWidth},{kv.Key.cell / t.MapWidth}) cause {kv.Key.cause}: {kv.Value}");
             log.AppendLine($"  {stem}: off-road {offRoadTotal}, floor mismatches {floorTotal} (info), longest overlap {worstOverlap:0.00} s, stuck respawns {t.StuckRespawns} " +
                            $"(by cause none/junction/car/player {string.Join("/", t.StuckBy)}; minutes over 5%: {stuckFails}), {sw.Elapsed.TotalSeconds:0} s wall → {(ok ? "PASS" : "FAIL")}");
             return ok;

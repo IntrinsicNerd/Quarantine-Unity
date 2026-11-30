@@ -4,7 +4,7 @@ Current step: 29
 Updated: 2026-11-29
 
 ## Next action
-Wait for the user (2026-11-29): steps 01-29 done; decomp follow-ups 2-4 ported and merged (docs/DECOMP_LOG.md); all batches re-run 2026-11-29 (docs/PROGRESS.md top). Open: the CITY Calm traffic soak fails one minute on junction stuck-respawns (not from the follow-up ports; cause unknown); optional: tag COLLDAT 14/15/17 parkland as open ground for pedestrians; play-test the drowning waves, hoverboy hit points and upscaled textures; frame rate and side-arm/text swap (FORMATS Q33) still open.
+Wait for the user (2026-11-29): steps 01-29 done; decomp follow-ups 2-4 ported and merged (docs/DECOMP_LOG.md); all batches re-run 2026-11-29 (docs/PROGRESS.md top). All batches pass after the junction-fairness fix. Open, optional: tag COLLDAT 14/15/17 parkland as open ground for pedestrians; play-test the drowning waves, hoverboy hit points and upscaled textures; frame rate and side-arm/text swap (FORMATS Q33) still open.
 
 ## Open question
 (none blocking) S10-T06 texture upscaling built 2026-11-29 (tools/upscale_textures.ps1; the user runs it). Optional: check step 20 open map questions in the running original (FORMATS.md Open questions 0, 0b, 1).

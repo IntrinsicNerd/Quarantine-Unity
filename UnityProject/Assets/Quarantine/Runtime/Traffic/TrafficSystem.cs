@@ -33,6 +33,10 @@ namespace Quarantine
         public float AverageSpeed { get; private set; }
         /// <summary>Stuck respawns by cause: none/turn, junction wait, car ahead, player, pedestrian.</summary>
         public readonly int[] StuckBy = new int[5];
+        /// <summary>Debug: stuck respawns per (cell index of the car's next edge or its own, cause), for the soak's report.</summary>
+        public int LastStuckCell { get; private set; } = -1;
+        public int MapWidth => map != null ? map.Width : 1;
+        public readonly Dictionary<(int cell, int cause), int> StuckAt = new Dictionary<(int, int), int>();
         public bool Ready => graph != null;
         public string Status { get; private set; } = "not initialised";
         public int NodeCount => nodePos?.Length ?? 0;
@@ -147,6 +151,9 @@ namespace Quarantine
         bool[] edgeJunction;
         int[][] conflicts;
         int[] occupancy;
+        // Junction fairness (2026-11-29): the longest wait for each junction edge, last tick's and this tick's (see TryReserve).
+        float[] waitPrev, waitCur;
+        const float WaitPriority = 2f;
         int[] island, islandSize; int[] eligible;  // eligible: edges (non-junction cells, in a big island) used for spawning
         bool[] edgeEligible;
         int[] edgeHead, carNextOnEdge;
@@ -255,7 +262,7 @@ namespace Quarantine
             for (int i = 0; i < n; i++) { outStart[i] = tmp.Count; var o = graph.OutEdges(i); for (int k = 0; k < o.Count; k++) tmp.Add(o[k]); }
             outStart[n] = tmp.Count; outList = tmp.ToArray();
             edgeFrom = new int[m]; edgeTo = new int[m]; edgeCell = new int[m]; edgeTurn = new TurnKind[m]; edgeLen = new float[m];
-            edgeJunction = new bool[m]; occupancy = new int[m]; edgeHead = new int[m];
+            edgeJunction = new bool[m]; occupancy = new int[m]; waitPrev = new float[m]; waitCur = new float[m]; edgeHead = new int[m];
             for (int e = 0; e < m; e++)
             {
                 var ed = graph.Edges[e];
@@ -432,20 +439,30 @@ namespace Quarantine
 
         // ---------- Road-following shots (follow-up 3: the remote bomber, multi-target and roller mine use the cars' lane routines) ----------
         /// <summary>The outgoing lane edge of the node nearest p that best matches fwd, or -1.</summary>
+        /// <summary>The lane edge a shot at p heading fwd is on: the nearest edge (as a straight chord, height counted) running within
+        /// ~45° of fwd. Not the nearest node's out-edges: on CITY's long straight edges that node can be on a cross street, and the
+        /// shot would head for a node a block or more to the side (2026-11-29). -1 when none.</summary>
         public int LaneEdgeAlong(Vector3 p, Vector3 fwd)
         {
-            int n = Ready ? NearestNode(p) : -1;
-            if (n < 0) return -1;
-            int best = -1; float bd = -2;
-            for (int k = outStart[n]; k < outStart[n + 1]; k++)
+            if (!Ready) return -1;
+            var f = new Vector3(fwd.x, 0, fwd.z);
+            if (f.sqrMagnitude < 1e-6f) return -1;
+            f.Normalize();
+            int best = -1; float bd = float.MaxValue;
+            for (int e = 0; e < edgeTo.Length; e++)
             {
-                var d = nodePos[edgeTo[outList[k]]] - nodePos[n]; d.y = 0;
-                float dot = Vector3.Dot(d.normalized, new Vector3(fwd.x, 0, fwd.z).normalized);
-                if (dot > bd) { bd = dot; best = outList[k]; }
+                Vector3 a = nodePos[edgeFrom[e]], d = nodePos[edgeTo[e]] - a; d.y = 0;
+                float len = d.magnitude;
+                if (len < 0.1f) continue;
+                d /= len;
+                if (Vector3.Dot(d, f) < 0.7f) continue;
+                float t = Mathf.Clamp(Vector3.Dot(p - a, d), 0, len);
+                var q = a + d * t; q.y = Mathf.Lerp(a.y, nodePos[edgeTo[e]].y, t / len);
+                float dist = (p - q).sqrMagnitude;
+                if (dist < bd) { bd = dist; best = e; }
             }
             return best;
         }
-        /// <summary>Where lane edge e ends.</summary>
         public Vector3 LaneEnd(int e) => nodePos[edgeTo[e]];
 
         // ---------- Fare destinations (step 17) ----------
@@ -1173,6 +1190,7 @@ namespace Quarantine
             if (peds != null) peds.Tick(dt, cam); // first, so the ped grid the cars sense is current
             if (!Ready || eligible.Length == 0) return;
             viewCam = cam;
+            (waitPrev, waitCur) = (waitCur, waitPrev); System.Array.Clear(waitCur, 0, waitCur.Length);
             if (cam != null) GeometryUtility.CalculateFrustumPlanes(cam, frustum);
             var s = Settings;
             if (s != null && !s.traffic)
@@ -1270,10 +1288,31 @@ namespace Quarantine
             return true;
         }
 
-        bool TryReserve(int e)
+        /// <summary>Debug (soak -probeCell): the cars waiting for or holding the junction edges of one cell.</summary>
+        public string DebugJunction(int cx, int cy)
+        {
+            int cell = cx + cy * map.Width;
+            var sb = new System.Text.StringBuilder();
+            for (int i = 0; i < cars.Count; i++)
+            {
+                var c = cars[i];
+                if (!c.active) continue;
+                bool here = edgeCell[c.edge] == cell || (c.next >= 0 && edgeCell[c.next] == cell) || (c.holdPrev >= 0 && edgeCell[c.holdPrev] == cell);
+                if (!here) continue;
+                string Conf(int e) { if (e < 0) return "-"; var l = new List<string>(); foreach (var x in conflicts[e]) if (occupancy[x] > 0) l.Add(x + "(" + edgeCell[x] % map.Width + "," + edgeCell[x] / map.Width + ")"); return string.Join(" ", l); }
+                sb.AppendLine($"      car {i}: edge {c.edge}{(edgeJunction[c.edge] ? "J" : "")} s {c.s:0.0}/{edgeLen[c.edge]:0.0} v {c.speed:0.0} stuck {c.stuck:0.0} block {c.block} next {c.next}{(c.next >= 0 && edgeJunction[c.next] ? "J" : "")} next2 {c.next2} " +
+                              $"holdNext {c.holdNext} holdCur {c.holdCur} holdPrev {c.holdPrev} exitClear {ExitClear(c.next2)} occupied conflicts of next: [{Conf(c.next)}]");
+            }
+            return sb.ToString();
+        }
+
+        /// <summary>Takes junction edge e when no conflicting edge is occupied. Fairness (our design, 2026-11-29): nor may it take e while a car
+        /// has waited longer (over 2 s) for a conflicting edge; without that, steady cross traffic starved a car at CITY's double
+        /// crossings until the 8 s stuck respawn. The longest waiter never yields, so waiters can't deadlock each other.</summary>
+        bool TryReserve(int e, float waited)
         {
             var c = conflicts[e];
-            for (int k = 0; k < c.Length; k++) if (occupancy[c[k]] > 0) return false;
+            for (int k = 0; k < c.Length; k++) if (occupancy[c[k]] > 0 || (waitPrev[c[k]] > WaitPriority && waitPrev[c[k]] > waited)) return false;
             occupancy[e]++;
             return true;
         }
@@ -1310,9 +1349,10 @@ namespace Quarantine
             if (c.next >= 0 && edgeJunction[c.next] && !c.holdNext)
             {
                 // "Don't block the box": the exit edge must have room for this car, or it would stop inside the junction.
-                if (remain < t.reserveDistance && gap == float.MaxValue && ExitClear(c.next2) && !(Profile.yieldToCab && !chasing && CabClaims(c.next))) c.holdNext = TryReserve(c.next);
+                if (remain < t.reserveDistance && gap == float.MaxValue && ExitClear(c.next2) && !(Profile.yieldToCab && !chasing && CabClaims(c.next))) c.holdNext = TryReserve(c.next, c.stuck);
                 if (!c.holdNext)
                 {
+                    waitCur[c.next] = Mathf.Max(waitCur[c.next], c.stuck);
                     // Waiting a while: try another way out of the junction (once per wait; stuck still respawns at stuckSeconds).
                     if (c.stuck > t.stuckSeconds * 0.5f && !c.rerouted)
                     {
@@ -1395,7 +1435,11 @@ namespace Quarantine
 
             c.stuck = c.speed < t.stuckSpeed ? c.stuck + dt : 0;
             if (c.stuck == 0) c.rerouted = false;
-            if (c.stuck > t.stuckSeconds) { StuckBy[c.block]++; Release(c); StuckRespawns++; }
+            if (c.stuck > t.stuckSeconds)
+            {
+                var key = (edgeCell[c.next >= 0 ? c.next : c.edge], c.block); StuckAt[key] = StuckAt.TryGetValue(key, out int k) ? k + 1 : 1; LastStuckCell = key.Item1;
+                StuckBy[c.block]++; Release(c); StuckRespawns++;
+            }
         }
 
         // ---------- Impacts with the cab (step 13, our design) ----------
