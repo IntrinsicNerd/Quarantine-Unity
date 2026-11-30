@@ -1,5 +1,18 @@
 # Progress
 
+## Pedestrian types: jaywalkers, dropped gang members (2026-11-29, user request)
+- **Already ported, found while checking:** under the Original ped AI the ambient mix is the decoded one (standing figures = type 4, walkers = type 7, armed thugs = type 8; PCITY walkers are thugs), marker 43 standers, 42/45 thugs, 36 gunners, 44 grenadiers and the 37/40 rooftop droppers (type 6, landing as a thug facing the cab). DECOMP_LOG's "types 4 and 6 and wandering thugs are not ported" was out of date.
+- **New: jaywalking** (type 7, `0x1F2BC`): a plain walker on a sidewalk edge has the original's 1/128 chance per frame to cross the road at speed 4 to the other sidewalk, then walks on (`PedestrianSystem.TryJaywalk` / `StepJaywalk`, Original profile only).
+  - Our design: it needs straight road (`RoadTag.Road`) all the way across, a floor within a kerb's step and no wall; the far side is the nearest walk node straight across (the original walks to its fixed sidewalk line). It won't step out with a car body on the line and holds while one stands right ahead; cars brake for it as for any ped.
+- **New: job gang members drop from the sky** (the job spawners `0x20DD4` / `0x2106C` / `0x212B0` make type 6): `SpawnJobThug` drops them like the rooftop droppers.
+- **Verified:**
+  - `PedTest.PedSoakBatch -pedAi Original` (new option, plus `-districts`), 5 min per district: PASS. CITY: 33 jaywalks, 0 off-floor, 0 car overlaps.
+  - Calm soak: PASS.
+  - `CampaignTest.JobsBatch` PASS, with the kill jobs' 30 / 40 kills now made with dropped thugs.
+- **Found, not fixed:** under Original, ambient peds almost never spawn in KCITY, PCITY or WCITY. In the soak every spawn try there failed the TRIGDAT ped-block test (1,199 of 1,199).
+  - Ped-block road cells: CITY 863 of 2,102, KCITY 431 of 3,324, JCITY 99 of 1,948, WCITY 82 of 2,659, PCITY 0 of 909 (its ped blocks are all parkland, COLLDAT 14/15, which has no walk graph).
+  - The spawn walk (4–5 road cells ahead) Likely misses them, or our TRIGDAT block lookup differs from the original's. Needs checking against `0x25828`. Debug: `PedestrianSystem.PedRoadCells`, and the soak logs `OriginalSpawnFails`.
+
 ## Full test re-run, class 17 (2026-11-29)
 - **Every batch re-run** (44 Unity batches plus the 659 Formats tests), after follow-ups 3 and 4:
   - all pass except the CITY traffic soak (fixed below);

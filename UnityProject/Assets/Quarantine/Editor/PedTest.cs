@@ -17,7 +17,8 @@ namespace Quarantine.Editor
         static readonly string[] Districts = { "CITY", "KCITY", "PCITY", "JCITY", "WCITY", "SCITY" };
 
         // ---------- Soak ----------
-        /// <summary>-executeMethod Quarantine.Editor.PedTest.PedSoakBatch -dataPath dir [-minutes 10] [-out log]. Exit 0 = pass.
+        /// <summary>-executeMethod Quarantine.Editor.PedTest.PedSoakBatch -dataPath dir [-minutes 10] [-pedAi Original] [-districts A,B] [-out log]. Exit 0 = pass.
+        /// With -pedAi Original the peds don't flee; the soak then needs jaywalks instead (and checks the jaywalkers' floor and walls).
         /// Traffic on, the cab driven along lanes at 20 m/s so peds flee. Fails if a ped is off the floor (&gt; 0.3 m) or
         /// within 0.9 m of a wall for 1 s or more, or if a car comes within 1 m of a ped.</summary>
         public static void PedSoakBatch()
@@ -28,7 +29,8 @@ namespace Quarantine.Editor
             try
             {
                 var g = TrafficTest.Data();
-                foreach (var stem in Districts) pass &= Soak(stem, g, minutes, log);
+                var only = BatchArgs.Get("-districts");
+                foreach (var stem in only != null ? only.Split(',') : Districts) pass &= Soak(stem, g, minutes, log);
             }
             catch (Exception e) { log.AppendLine("EXCEPTION " + e); pass = false; }
             log.AppendLine(pass ? "PED SOAK PASS" : "PED SOAK FAIL");
@@ -40,6 +42,8 @@ namespace Quarantine.Editor
             var sw = System.Diagnostics.Stopwatch.StartNew();
             var t = TrafficTest.Open(stem, g, out var rig);
             var p = t.peds;
+            bool original = string.Equals(BatchArgs.Get("-pedAi"), "Original", StringComparison.OrdinalIgnoreCase);
+            if (original) rig.Settings.pedAi = AiProfile.Original;
             log.AppendLine($"{stem}: {p.Status}; ped height {p.StandingHeight(g):0.00} m; init {sw.Elapsed.TotalSeconds:0.0} s");
             if (!p.Ready)
             {
@@ -55,7 +59,7 @@ namespace Quarantine.Editor
             var badFloor = new Dictionary<PedestrianSystem.Ped, float>();
             var badWall = new Dictionary<PedestrianSystem.Ped, float>();
             var hits = new RaycastHit[16];
-            int offTotal = 0, wallTotal = 0, overlapTotal = 0, lastFlee = 0, worstOverlapLogged = 0;
+            int walkers = 0, offTotal = 0, wallTotal = 0, overlapTotal = 0, lastFlee = 0, worstOverlapLogged = 0;
             float worstFloor = 0, worstWall = 0;
             int offWindow = 0, wallWindow = 0, overlapWindow = 0;
             bool ok = true;
@@ -92,6 +96,7 @@ namespace Quarantine.Editor
                     foreach (var ped in p.peds)
                     {
                         if (!ped.active) { badFloor.Remove(ped); badWall.Remove(ped); continue; }
+                        if (ped.combat == OriginalAi.PedCombat.None && ped.state != PedestrianSystem.State.Idle) walkers++; // samples of walking non-fighters
                         // Floor: the highest upward non-traffic hit below the ped's head.
                         int n = Physics.RaycastNonAlloc(ped.pos + Vector3.up * 1.5f, Vector3.down, hits, 50f, rig.cab.mask, QueryTriggerInteraction.Ignore);
                         float best = float.NaN;
@@ -114,9 +119,11 @@ namespace Quarantine.Editor
                     lastFlee = p.FleeEvents; offWindow = wallWindow = overlapWindow = 0;
                 }
             }
-            ok = worstFloor < 1f && worstWall < 1f && overlapTotal == 0 && p.FleeEvents > 0 && p.LivePeds > 0;
+            ok = worstFloor < 1f && worstWall < 1f && overlapTotal == 0 && // Original: peds only spawn on TRIGDAT ped blocks, which a random drive may hardly pass (KCITY), and PCITY has no plain
+            // walkers. 400 samples = 100 walker-seconds ≈ 15 jaywalk rolls at 1/128 per 1/20 s frame, so then one must happen.
+            (original ? walkers < 400 || p.Jaywalks > 0 : p.FleeEvents > 0 && p.LivePeds > 0);
             log.AppendLine($"  {stem}: off-floor samples {offTotal} (longest {worstFloor:0.00} s), in-wall samples {wallTotal} (longest {worstWall:0.00} s), " +
-                           $"car-ped overlaps {overlapTotal}, flee events {p.FleeEvents}, run down {p.Killed} (shoved {p.Shoved}), car stuck respawns {t.StuckRespawns} (ped-caused {t.StuckBy[4]}), {sw.Elapsed.TotalSeconds:0} s wall → {(ok ? "PASS" : "FAIL")}");
+                           $"car-ped overlaps {overlapTotal}, flee events {p.FleeEvents}, jaywalks {p.Jaywalks} (no crossing {p.JaywalkFails[0]}, car {p.JaywalkFails[1]}), walkers {walkers}, original spawn fails (road/trig/no node/other) {string.Join("/", p.OriginalSpawnFails)}, marker cars {t.LiveMarkerCars}, road cells (all, ped blocks) {p.PedRoadCells()}, thugs dropped {p.ThugsDropped}, run down {p.Killed} (shoved {p.Shoved}), car stuck respawns {t.StuckRespawns} (ped-caused {t.StuckBy[4]}), {sw.Elapsed.TotalSeconds:0} s wall → {(ok ? "PASS" : "FAIL")}");
             return ok;
         }
 

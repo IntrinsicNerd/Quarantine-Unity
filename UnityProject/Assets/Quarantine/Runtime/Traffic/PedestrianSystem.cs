@@ -11,8 +11,9 @@ namespace Quarantine
     /// Ambient pedestrians on the Formats SidewalkGraph (docs/TRAFFIC.md "Pedestrians"). Our own behaviour; the original's
     /// ped AI is not recovered. Peds wander node to node at walk speed (walk frames advance with distance walked), sometimes
     /// stand for a few seconds, take crosswalks only when no car is near, and scatter from the cab when it comes close and
-    /// fast (they run along the graph, so never into walls). A few stand at the kerb waving (the hail frames). No combat,
-    /// "psychos", jaywalking or roof jumpers. The cab can hit them (step 14, PedHits.cs). Ticked by TrafficSystem before the cars, which brake
+    /// fast (they run along the graph, so never into walls). A few stand at the kerb waving (the hail frames). The Original
+    /// profile instead spawns the decoded mix (standing figures, walkers that jaywalk, armed thugs; PedCombat.cs has the thugs,
+    /// gunners, grenadiers and rooftop droppers). The cab can hit them (step 14, PedHits.cs). Ticked by TrafficSystem before the cars, which brake
     /// for peds via <see cref="GapAhead"/>. Pooled; Tick allocates nothing.
     /// </summary>
     public sealed partial class PedestrianSystem : MonoBehaviour
@@ -32,7 +33,7 @@ namespace Quarantine
         public WalkProbe Probe { get; private set; }
         public SidewalkGraph Graph { get; private set; }
 
-        public enum State { Walk, Idle, Hail, Wait, Stumble }
+        public enum State { Walk, Idle, Hail, Wait, Stumble, Jaywalk }
 
         public sealed class Ped
         {
@@ -262,6 +263,16 @@ namespace Quarantine
             }
         }
 
+        /// <summary>Debug: road cells, and those on a TRIGDAT ped block (where Original peds may spawn).</summary>
+        public (int road, int ped) PedRoadCells()
+        {
+            int road = 0, ped = 0;
+            for (int y = 0; y < cellMap.Height; y++)
+                for (int x = 0; x < cellMap.Width; x++)
+                    if (cellMap.IsRoad(x, y)) { road++; if (traffic != null && OriginalAi.PedsMaySpawn(traffic.SpawnClass(x, y))) ped++; }
+            return (road, ped);
+        }
+
         bool TrySpawnOriginal(int cx, int cy)
         {
             int side = traffic != null ? traffic.CabSide() : 0;
@@ -288,12 +299,16 @@ namespace Quarantine
         public int JobKills;
 
         /// <summary>Step 27: an armed thug for a special job (RING O TREES and the other crowd kinds) on a walkway node of cell (x, y),
-        /// under any ped AI profile. shortcut: it appears on the walkway; the original drops gang members from the sky.</summary>
+        /// under any ped AI profile. Dropped from above like the original's job spawners (0x20DD4 / 0x2106C / 0x212B0 spawn a
+        /// type 6 that lands as a type-8 thug facing the cab). shortcut: onto a walkway node; the original drops anywhere in its area.</summary>
         public bool SpawnJobThug(int x, int y)
         {
             var p = SpawnInCell(x, y, OriginalAi.MarkerActor.ArmedThug, -1, anyProfile: true);
             if (p == null) return false;
             p.jobTarget = true;
+            p.drop = QuarantineWorld.Metres(OriginalAi.DropHeight); p.dropVel = 0;
+            Place(p, 1);
+            ThugsDropped++;
             return true;
         }
 
@@ -456,6 +471,7 @@ namespace Quarantine
                 if (hits && TryHit(p, prevCab, cabPos, hitV)) continue; // killed: released, now a corpse
                 if (Combat(p, dt)) { AddToGrid(i); Animate(p); continue; } // shooting, throwing or still falling: stands
                 if (p.fleeing && clock > p.fleeUntil) p.fleeing = false;
+                if (Profile.originalWindow) TryJaywalk(p, dt);
                 Step(p, dt, cabPos);
                 if (p.fleeing) Fleeing++;
                 if (p.state == State.Hail) Hailing++;
@@ -501,6 +517,9 @@ namespace Quarantine
                     if (go < 0) return;
                     Enter(p, go, p.to); p.s = 0; p.state = State.Walk;
                     break;
+                case State.Jaywalk:
+                    StepJaywalk(p, dt, cab);
+                    return;
             }
             // On a crosswalk, hold while a car body stands across the next step (a car that braked for us late, or one waiting at a
             // junction): walking on would go through it. The car isn't braking for a ped beside it, so it leaves and we go on.
@@ -530,6 +549,98 @@ namespace Quarantine
             }
             UpdatePos(p);
             if (p.state == State.Idle && p.gathered == wreckId && clock < wreckUntil) { var f = wreckPos - p.pos; f.y = 0; if (f.sqrMagnitude > 0.01f) p.fwd = f.normalized; }
+        }
+
+        // ---------- Jaywalking (Original: a type-7 walker on a straight crosses to the other sidewalk, 0x1F2BC) ----------
+        /// <summary>Jaywalks started (tests, debug).</summary>
+        public int Jaywalks { get; private set; }
+        /// <summary>Jaywalk rolls that found no crossing: 0 no straight-road node across, 1 a car on the line.</summary>
+        public readonly int[] JaywalkFails = new int[2];
+        const int JaywalkSpeedValue = 4; // 0x1F2BC crosses at speed 4 (walkers walk at 3)
+
+        /// <summary>A plain walker on a sidewalk edge starts across the road with the original's 1/128 chance per frame.</summary>
+        void TryJaywalk(Ped p, float dt)
+        {
+            if (p.state != State.Walk || p.combat != OriginalAi.PedCombat.None || p.fareMarker || p.jobTarget || p.fleeing || p.drop > 0 || edgeCross[p.edge]) return;
+            double frames = dt * Mathf.Max(1f, tuning.originalFrameRate);
+            if (rng.NextDouble() >= 1 - Math.Pow(1 - OriginalAi.CrossChancePerFrame, frames)) return;
+            int target = JaywalkTarget(p);
+            if (target < 0) { JaywalkFails[0]++; return; }
+            if (traffic != null && traffic.AnyCarNear(p.pos, nodePos[target], CarOnCrosswalk)) { JaywalkFails[1]++; return; } // the port's shared safety rule
+            p.state = State.Jaywalk; p.pending = target; Jaywalks++;
+        }
+
+        /// <summary>The other sidewalk: the nearest walk node straight across (within 17° of square to the walk) over cells that
+        /// are all straight road. shortcut: the original tests its own block's road class and walks to its fixed sidewalk line
+        /// (±160 or ±112 from the centre); we pick a graph node over there.</summary>
+        int JaywalkTarget(Ped p)
+        {
+            int cx = CellOfPos(p.pos, out int cy);
+            float min = QuarantineWorld.Metres(200), max = QuarantineWorld.Metres(1100), bestD = max * max;
+            int best = -1;
+            for (int y = cy - 3; y <= cy + 3; y++)
+                for (int x = cx - 3; x <= cx + 3; x++)
+                {
+                    if (x < 0 || y < 0 || x >= cellMap.Width || y >= cellMap.Height) continue;
+                    foreach (int n in cellNodes[x + y * cellMap.Width])
+                    {
+                        var d = nodePos[n] - p.pos;
+                        if (Mathf.Abs(d.y) > 1.5f) continue;
+                        d.y = 0;
+                        float d2 = d.sqrMagnitude;
+                        if (d2 < min * min || d2 >= bestD || Mathf.Abs(Vector3.Dot(d, p.fwd)) > 0.3f * Mathf.Sqrt(d2) || adjStart[n + 1] == adjStart[n]) continue;
+                        if (!StraightRoadBetween(p.pos, nodePos[n])) continue;
+                        best = n; bestD = d2;
+                    }
+                }
+            return best;
+        }
+
+        /// <summary>Every point along ab is straight road, with a floor no more than a kerb's step from the last and no wall near.</summary>
+        bool StraightRoadBetween(Vector3 a, Vector3 b)
+        {
+            var e = Engine(a); float z = e.Z;
+            const int Samples = 8;
+            for (int k = 1; k <= Samples; k++)
+            {
+                var p = Vector3.Lerp(a, b, k / (float)Samples);
+                int x = CellOfPos(p, out int y);
+                if (k < Samples && (x < 0 || y < 0 || x >= cellMap.Width || y >= cellMap.Height || cellMap.Tag(x, y) != RoadTag.Road)) return false;
+                e = Engine(p);
+                float f = Probe.FloorZ(e.X, e.Y, z);
+                if (float.IsNaN(f) || Mathf.Abs(f - z) > 24 || Probe.WallDistance(e.X, e.Y, f) < SidewalkGraph.Clearance * 0.9f) return false;
+                z = f;
+            }
+            return true;
+        }
+
+        static NVec3 Engine(Vector3 p) => DistrictLayout.UnityToEngine(new NVec3(p.x, p.y, p.z) * QuarantineWorld.EngineUnitsPerMetre);
+
+        /// <summary>The floor under p nearest its height (y unchanged when there is none).</summary>
+        float FloorY(Vector3 p)
+        {
+            var e = Engine(p);
+            float z = Probe.FloorZ(e.X, e.Y, e.Z);
+            return float.IsNaN(z) ? p.y : QuarantineWorld.Position(new NVec3(e.X, e.Y, z)).y;
+        }
+
+        /// <summary>Straight across at speed 4; on the far side it carries on along the walkway from node p.pending.</summary>
+        void StepJaywalk(Ped p, float dt, Vector3 cab)
+        {
+            var to = nodePos[p.pending] - p.pos; to.y = 0;
+            float left = to.magnitude;
+            if (left > 0.01f) p.fwd = to / left;
+            // Hold while a car body stands right ahead (the same rule as on a crosswalk); cars brake for us via GapAhead.
+            if (traffic != null && left > 0.5f && traffic.AnyCarNear(p.pos + p.fwd * 0.3f, p.pos + p.fwd * 1.3f, CarBodyAhead)) return;
+            float step = QuarantineWorld.Metres(JaywalkSpeedValue * OriginalAi.UnitsPerSecondPerSpeed) * dt;
+            p.anim += step / tuning.strideLength;
+            if (step < left) { p.pos += p.fwd * step; p.pos.y = FloorY(p.pos); return; }
+            int at = p.pending;
+            p.edge = -1; // no edge to come back along
+            int next = Choose(p, at, cab, avoidCross: true);
+            if (next < 0) next = adjList[adjStart[at]];
+            Enter(p, next, at); p.s = 0; p.state = State.Walk;
+            UpdatePos(p);
         }
 
         /// <summary>Step 22: a wreck or corpse at p (Smart peds walk over and look for <see cref="WreckSeconds"/>).</summary>
@@ -657,7 +768,7 @@ namespace Quarantine
             if (p.state == State.Hail) { p.bb.fixedFrame = PedSprites.Wave(p.walker, (int)(clock * 2.5f)); return; }
             if (p.state == State.Stumble) { p.bb.fixedFrame = PedSprites.Cower; return; }
             p.bb.fixedFrame = -1;
-            int phase = p.state == State.Walk ? (int)p.anim & 1 : 0;
+            int phase = p.state == State.Walk || p.state == State.Jaywalk ? (int)p.anim & 1 : 0;
             p.bb.frameOffset = PedSprites.WalkBase(p.walker) + phase * 8;
         }
 

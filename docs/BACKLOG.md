@@ -49,7 +49,7 @@ Every toggle lives in Settings (pause ▸ Settings, or the title screen) and app
 | Q3 | **Working toggle (step 19):** Camera ▸ Rear-view inset (off by default): a framed rear camera at the top of the windscreen (Original HUD) or top centre (Clean HUD); **B** (pad right-stick click) held = look back. |
 | Q4 | Delivered in step 15 (Traffic aggression Calm / Original, Hostile drivers %). |
 | Q5 | Delivered in steps 07/08 (World ▸ Traffic, density, radius, max cars). |
-| Q6 | Partly delivered: hailing, fleeing, crossing (step 09), hits and gore (step 14). Standing in the road, jaywalking, "psychos" and jumpers are not built (no toggle yet). |
+| Q6 | Delivered under Ped AI ▸ Original: standing figures, jaywalkers (2026-11-29), armed "psychos" (thugs, gunners, grenadiers) and rooftop jumpers. Hailing, fleeing and crossing are in every profile (step 09); hits and gore (step 14). |
 | Q7 | Delivered in step 08 (blimps; shootable since step 18). |
 | Q8 | Delivered in steps 10 and 21 (CD tracks + any number of own folders, jukebox). |
 | G1 | Delivered in steps 13/14 (Gameplay ▸ Cab durability: Fragile ½× … Tank 10×, Invulnerable). |

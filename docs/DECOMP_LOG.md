@@ -1370,7 +1370,7 @@ Word 2 is the maximum ammo, word 3 the ammo price.
   | armed "psychos" | 8 (thugs, guns) and 9 (the grenade/molotov thrower, m44) | markers |
   | people jumping off buildings | 6 (dropped from above, then a type-8 thug) | markers 37/40 and the job droppers |
 
-  The port has walkers, hailers, fleers, marker gunners and the grenadier. Types 4 and 6 (outside jobs) and wandering type-8 thugs are not ported.
+  Ported (Original ped AI): types 4, 7 (with jaywalking, 2026-11-29), 8 (ambient and markers), 5, 9 and 6 (rooftop droppers and job thugs).
 
 ### 4. Dashboard
 - **DS:1391E:** a dword whose high word is the integrity DS:13920. `>> 18` = integrity / 4, so **the big top-right digits are the integrity in percent** (100 at full). The decomp's "speed" label in follow-up 2 was wrong. The shop's repair readout uses the same dword.
