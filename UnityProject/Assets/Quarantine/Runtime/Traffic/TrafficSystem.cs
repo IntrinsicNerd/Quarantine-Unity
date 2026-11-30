@@ -163,6 +163,8 @@ namespace Quarantine
         SpriteBank[] banks;
         float[] typeCdf;
         SpriteBank blimpBank;
+        /// <summary>The district's flying boss (the 5th ped bank slot, DS:689C/68C4/68F4): HOVRSET in PCITY/WCITY, SLUMLORD in JCITY.</summary>
+        SpriteBank bossBank;
         Material material;
         readonly List<Blimp> blimps = new List<Blimp>();
         sealed class Blimp { public DirectionalBillboard bb; public Vector3 pos; public float yaw, speed, hp = BlimpHitPoints, dead; }
@@ -202,6 +204,7 @@ namespace Quarantine
             if (rig != null && rig.cab != null) rig.cab.Impact -= OnCabImpact;
             if (banks != null) foreach (var b in banks) if (b != null && b != blimpBank) Destroy(b.Texture);
             if (blimpBank != null) Destroy(blimpBank.Texture);
+            if (bossBank != null) Destroy(bossBank.Texture);
             if (material != null) Destroy(material);
         }
 
@@ -368,6 +371,10 @@ namespace Quarantine
             }
             banks = ground.ToArray();
             bankFile = files.ToArray();
+            if (bossBank != null) { Destroy(bossBank.Texture); bossBank = null; }
+            string boss = districtIndex == 3 ? "SLUMLORD" : districtIndex == 2 || districtIndex == 4 ? "HOVRSET" : null;
+            if (boss != null && g.Has(boss + ".SPR"))
+                bossBank = VehicleSprites.Build(boss, new List<SprFrame>(g.GetSprite(boss + ".SPR").Frames), new[] { 0 }, pal, mpp * tuning.pedScale);
             int others = banks.Length - 1;
             typeCdf = new float[banks.Length];
             float acc = 0;
@@ -711,7 +718,7 @@ namespace Quarantine
             car.speed = Mathf.Min(car.cruise, MaxSpeed(e));
             car.pos = car.prevPos = p; car.fwd = car.prevFwd = fwd;
             car.active = true;
-            car.billboard.Init(banks[car.type], rng.Next(banks[car.type].Colours), material);
+            car.billboard.Init(banks[car.type], rng.Next(banks[car.type].Colours), material); car.billboard.fixedFrame = -1; // a pooled hoverboy's
             car.go.SetActive(true);
             Place(car, 1);
             LiveCars++;
@@ -945,7 +952,7 @@ namespace Quarantine
             car.speed = 0; car.parked = true; car.markerCell = cell; car.flyer = false;
             car.pos = car.prevPos = p; car.fwd = car.prevFwd = fwd;
             car.active = true;
-            car.billboard.Init(banks[car.type], rng.Next(banks[car.type].Colours), material);
+            car.billboard.Init(banks[car.type], rng.Next(banks[car.type].Colours), material); car.billboard.fixedFrame = -1; // a pooled hoverboy's
             car.go.SetActive(true);
             Place(car, 1);
             LiveCars++;
@@ -994,7 +1001,7 @@ namespace Quarantine
             var fwd = Quaternion.Euler(0, yawDeg, 0) * Vector3.forward;
             car.pos = car.prevPos = pos; car.fwd = car.prevFwd = fwd;
             car.active = true;
-            car.billboard.Init(banks[car.type], rng.Next(banks[car.type].Colours), material);
+            car.billboard.Init(banks[car.type], rng.Next(banks[car.type].Colours), material); car.billboard.fixedFrame = -1; // a pooled hoverboy's
             car.go.SetActive(true);
             Place(car, 1);
             LiveCars++;
@@ -1004,8 +1011,8 @@ namespace Quarantine
         // ---------- The hoverboy rival (follow-up 3 ▸ 3: 0x13614, 0x13D6C, 0x46DAC) ----------
         public const float HoverboySpeedValue = 32, HoverboyHeight = 3f, HoverboyBob = 1.2f, HoverboyMissileSeconds = 4f;
 
-        /// <summary>Kind 8's rival: a job target that flies (0x13614). Our stand-in look is the record's vehicle (the HOVRSET boarder
-        /// sprite isn't used yet).</summary>
+        /// <summary>Kind 8's rival: a job target that flies (0x13614). It draws the district's boss bank (HOVRSET in PCITY, SLUMLORD in
+        /// JCITY: the 5th ped slot, Likely; a front view whose hover discs light up over 3 frames), else the record's vehicle.</summary>
         public Car SpawnHoverboy(Vector3 pos, int kind, int variant, float hp)
         {
             var c = SpawnJobTarget(pos, 0, kind, variant, hp, drives: false);
@@ -1013,6 +1020,7 @@ namespace Quarantine
             c.hoverboy = true; c.goal = pos; c.goalTimer = 0; c.bob = 0; c.flyCool = HoverboyMissileSeconds;
             c.front = 0; c.rear = 0;
             c.pos += Vector3.up * HoverboyHeight; c.prevPos = c.pos;
+            if (bossBank != null) { c.billboard.Init(bossBank, 0, material); c.billboard.fixedFrame = 0; }
             return c;
         }
 
@@ -1043,8 +1051,17 @@ namespace Quarantine
             if (flat.magnitude > 2f)
             {
                 c.fwd = Vector3.RotateTowards(new Vector3(c.fwd.x, 0, c.fwd.z).normalized, flat.normalized, 144f * Mathf.Deg2Rad * dt, 0);
-                c.pos += c.fwd * QuarantineWorld.Metres(HoverboySpeedValue * OriginalAi.UnitsPerSecondPerSpeed) * dt;
+                var move = c.fwd * QuarantineWorld.Metres(HoverboySpeedValue * OriginalAi.UnitsPerSecondPerSpeed) * dt;
+                if (WallAhead(c.pos, move, out var wall))
+                {
+                    // OUR DESIGN (the original's flight collision isn't decoded): slide along the wall, and pick a new goal.
+                    var slide = Vector3.ProjectOnPlane(move, wall); slide.y = 0;
+                    if (!WallAhead(c.pos, slide, out _)) c.pos += slide;
+                    c.goalTimer = 0; HoverboyWallHits++;
+                }
+                else c.pos += move;
             }
+            if (c.billboard.Bank == bossBank && bossBank != null) c.billboard.fixedFrame = (int)(c.bob * HoverboyDiscFps) % bossBank.Frames;
             float floor = float.NaN; // the highest flat surface below, ignoring cars (its own collider among them)
             foreach (var hit in Physics.RaycastAll(new Vector3(c.pos.x, c.pos.y + 40f, c.pos.z), Vector3.down, 200f, ~0, QueryTriggerInteraction.Ignore))
                 if (hit.collider.attachedRigidbody == null && hit.normal.y > 0.7f && (float.IsNaN(floor) || hit.point.y > floor) && hit.point.y < c.pos.y + 2f) floor = hit.point.y;
@@ -1056,6 +1073,25 @@ namespace Quarantine
                 c.flyCool = HoverboyMissileSeconds;
                 FrontShots++;
             }
+        }
+
+        /// <summary>Frames the rival met a wall in flight (tests).</summary>
+        public int HoverboyWallHits;
+        const float HoverboyRadius = 1.5f, HoverboyDiscFps = 8f; // our design: body clearance, and the discs' animation rate
+
+        /// <summary>A wall (a steep static surface, not a car or the cab) within <paramref name="move"/> + the rival's radius, at its
+        /// height and 1 m below (its feet). <paramref name="normal"/> is the nearest wall's, flattened.</summary>
+        static bool WallAhead(Vector3 from, Vector3 move, out Vector3 normal)
+        {
+            normal = default;
+            float len = move.magnitude;
+            if (len < 1e-5f) return false;
+            var dir = move / len; float best = float.MaxValue;
+            for (int k = 0; k < 2; k++)
+                foreach (var hit in Physics.RaycastAll(from + Vector3.down * k, dir, len + HoverboyRadius, ~0, QueryTriggerInteraction.Ignore))
+                    if (hit.collider.attachedRigidbody == null && Mathf.Abs(hit.normal.y) < 0.7f && hit.distance < best)
+                    { best = hit.distance; normal = new Vector3(hit.normal.x, 0, hit.normal.z).normalized; }
+            return best < float.MaxValue;
         }
 
         /// <summary>The job is over: its remaining targets go.</summary>

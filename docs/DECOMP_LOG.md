@@ -1457,7 +1457,7 @@ Word 2 is the maximum ammo, word 3 the ammo price.
   - it picks its goals as in ▸ 3 and flies at speed 32, bobbing;
   - in JCITY it fires a homing missile every 4 s;
   - our numbers: a 144°/s turn, a ±1.2 m bob and a 3 m height;
-  - not ported: the HOVRSET sprite and wall collisions in flight.
+  - since ported (2026-11-29, PROGRESS): the HOVRSET / SLUMLORD sprite (Likely, from the 5th ped bank slot) and wall sliding (our design; the original's flight collision is not decoded).
 
 - **Volley and bomb-trail patterns** (Verified; ported, `TrafficSystem.TickBurst`): both step a table one entry per frame (99 = no shot, 999 = the end).
   - **Volley** (`attack_mode4_volley` `0x22894`, DS:5B60 = 99, 99, 0, 99, 99, 99, 0, 99, 999): bullets on frames 2 and 6, at heading offset 0 (+180 for the rear mode). They come from the muzzle table DS:5B74 / DS:5B78, indexed by (step & 1) + 2 × DS:1386A: ±20° at 20 units (other rows: 25 and 10 units). The end sets the cooldown F880 (10 s).

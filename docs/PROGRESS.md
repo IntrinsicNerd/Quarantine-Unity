@@ -1,5 +1,15 @@
 # Progress
 
+## The flying boss: its own sprite, and no more flying through walls (2026-11-29)
+- **Look (Likely):** the kind-8 rival now draws the district's boss sprite, HOVRSET in PCITY (and WCITY) and SLUMLORD in JCITY: the 5th ped bank slot (DS:689C/68C4/68F4), loaded only in those districts. Both are one front view whose hover discs light up over 3 frames; we cycle them at 8 fps (our design). Other districts keep the record's vehicle. `TrafficSystem.BuildBanks` / `SpawnHoverboy` / `HoverboyTick`.
+  - Which bank the type-11 handler (`0x13614`) draws isn't decoded; the slot and the two sprites are the evidence.
+- **Walls (our design):** the original's flight collision isn't decoded. Ours checks a 1.5 m clearance ahead at body and foot height, slides along a wall it meets and picks a new goal (`TrafficSystem.WallAhead`).
+- **Fixed:** a pooled car that had been the boss kept its fixed sprite frame; car spawns now clear it.
+- **Verified:**
+  - `JobTargetTest`: PASS. With the cab parked behind a building, the rival met the wall 201 times in 15 s and passed through it 0 times. In PCITY it draws HOVRSET and cycles frames 0–2.
+  - `CampaignTest.JobsBatch` PASS (the PCITY hoverboy job, 350 hp).
+- **Not checked in play:** its size next to the cab (we scale it like a pedestrian: 66 px, about 2 m) and its hit box (still car-sized).
+
 ## Original ambient pedestrians spawn everywhere they should (2026-11-29, user request)
 - **Cause 1, PCITY:** all its TRIGDAT ped blocks are parkland (COLLDAT 14/15). Our walk graph left parkland out, so no ambient ped could ever spawn there.
   - **Fix:** the walk graph now treats 14 and 17 as open ground, as the original's walker class switches do (DECOMP_LOG follow-up 4); `TrafficMap.IsOpenGround`, used by `SidewalkGraph.Build`. Tags are unchanged, so the map and cars are unaffected.

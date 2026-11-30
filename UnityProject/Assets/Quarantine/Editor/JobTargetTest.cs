@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Text;
 using Quarantine.Formats;
 using UnityEngine;
@@ -76,10 +77,12 @@ namespace Quarantine.Editor
                 t.SetJobBox(bx - 1, bx + 1, by - 1, by + 1);
                 rig.cab.Teleport(at + Vector3.right * 30f, 0);
                 var boy = t.SpawnHoverboy(at, 0, 0, 20);
-                var boyStart = boy.pos; float boyFar = 0, lo = float.MaxValue, hi = float.MinValue;
+                var boyStart = boy.pos; int crossed = 0; float boyFar = 0, lo = float.MaxValue, hi = float.MinValue;
                 for (int i = 0; i < 10 * 35; i++)
                 {
+                    var before = boy.pos;
                     t.Tick(1f / 35f, rig.cam);
+                    if (ThroughWall(before, boy.pos)) crossed++;
                     boyFar = Mathf.Max(boyFar, Vector3.Distance(boy.pos, boyStart));
                     float floor = float.NaN; // as HoverboyTick: the highest flat non-car surface below
                     foreach (var hit in Physics.RaycastAll(boy.pos + Vector3.up * 40f, Vector3.down, 200f, ~0, QueryTriggerInteraction.Ignore))
@@ -89,11 +92,49 @@ namespace Quarantine.Editor
                 bool flies = boy.active && boyFar > 5f && lo > 1f && hi < 5f;
                 pass &= flies;
                 log.AppendLine($"hoverboy flew up to {boyFar:0.0} m, height {lo:0.0}–{hi:0.0} m above the floor: {flies}");
+
+                // Walls: with the cab parked behind the nearest building the rival keeps heading through it; it must never pass a wall.
+                Vector3 wallDir = default; float wallAt = float.MaxValue;
+                for (int a = 0; a < 16; a++)
+                {
+                    var d = Quaternion.Euler(0, a * 22.5f, 0) * Vector3.forward;
+                    if (Physics.Raycast(boy.pos, d, out var w, 40f, ~0, QueryTriggerInteraction.Ignore) && w.collider.attachedRigidbody == null && Mathf.Abs(w.normal.y) < 0.7f && w.distance < wallAt) { wallAt = w.distance; wallDir = d; }
+                }
+                bool sawWall = wallAt < float.MaxValue; int hits0 = t.HoverboyWallHits;
+                for (int i = 0; sawWall && i < 15 * 35; i++)
+                {
+                    rig.cab.Teleport(boy.pos + wallDir * (wallAt + 40f), 0);
+                    var before = boy.pos;
+                    t.Tick(1f / 35f, rig.cam);
+                    if (ThroughWall(before, boy.pos)) crossed++;
+                }
+                bool walls = sawWall && crossed == 0 && boy.active && t.HoverboyWallHits > hits0;
+                pass &= walls;
+                log.AppendLine($"hoverboy and walls: wall found {sawWall} at {wallAt:0.0} m, frames through a wall {crossed}, wall contacts {t.HoverboyWallHits - hits0}: {walls}");
                 t.ReleaseJobTargets();
+
+                // Its look: the district's boss bank (PCITY: HOVRSET), its hover discs cycling the 3 frames.
+                var tp = TrafficTest.Open("PCITY", TrafficTest.Data(), out var rigP);
+                var pb = tp.SpawnHoverboy(rigP.cab.position, 0, 0, 20);
+                var frames = new HashSet<int>();
+                for (int i = 0; i < 35; i++) { tp.Tick(1f / 35f, rigP.cam); frames.Add(pb.billboard.fixedFrame); }
+                bool look = pb.billboard.Bank != null && pb.billboard.Bank.Name == "HOVRSET" && frames.Count == 3;
+                pass &= look;
+                log.AppendLine($"PCITY hoverboy draws {pb.billboard.Bank?.Name}, frames seen {string.Join(",", frames)}: {look}");
+                tp.ReleaseJobTargets();
             }
             catch (Exception e) { log.AppendLine("EXCEPTION " + e); pass = false; }
             log.AppendLine(pass ? "JOB TARGET TEST PASS" : "JOB TARGET TEST FAIL");
             TrafficTest.Finish(log, pass);
+        }
+
+        /// <summary>A steep static surface between two positions of the flying rival (its body height and 1 m lower).</summary>
+        static bool ThroughWall(Vector3 a, Vector3 b)
+        {
+            for (int k = 0; k < 2; k++)
+                foreach (var h in Physics.RaycastAll(a + Vector3.down * k, b - a, (b - a).magnitude, ~0, QueryTriggerInteraction.Ignore))
+                    if (h.collider.attachedRigidbody == null && Mathf.Abs(h.normal.y) < 0.7f) return true;
+            return false;
         }
     }
 }
